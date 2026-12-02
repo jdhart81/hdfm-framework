@@ -46,7 +46,9 @@ export const UNITS = {
   // Cuts straight across the corridor: 100 m wide, from y=300 to y=800.
   'harvest-3': feature(rect(700, 300, 800, 800), {dfm_id: 'harvest-3', period: '2027', intensity: 'clearcut'}),
   // Same footprint, recorded as a permitted light treatment.
-  'thin-3': feature(rect(700, 300, 800, 800), {dfm_id: 'thin-3', period: '2027', intensity: 'single-tree-selection', corridor_permitted: true, reason: 'Release of advance regeneration; canopy retained above 70%.'}),
+  'thin-3': feature(rect(700, 300, 800, 800), {dfm_id: 'thin-3', period: '2027', intensity: 'light-thinning', corridor_permitted: true, reason: 'Thinning beneath the canopy to release advance regeneration; every crown tree left standing.'}),
+  // Same footprint again, as single-tree selection with a recorded permission. It cuts crown trees, so the permission is never honored (CC2).
+  'select-3': feature(rect(700, 300, 800, 800), {dfm_id: 'select-3', period: '2027', intensity: 'single-tree-selection', corridor_permitted: true, reason: 'Selection harvest of mature stems; canopy retained above 70%.'}),
   // Away from the corridor.
   'harvest-1': feature(rect(1200, 700, 1500, 950), {dfm_id: 'harvest-1', period: '2027', intensity: 'shelterwood'}),
   // Takes a 30 m bite from the corridor edge, leaving 90 m of a 120 m corridor.

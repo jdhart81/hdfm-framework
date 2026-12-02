@@ -57,15 +57,24 @@ import * as turf from './turf.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {fc, isPoly, isLine, id, union, intersect, difference, buffer, close, areaM2, meanWidthM, parts} from './geo.mjs';
 
-export const ENGINE_VERSION = 'dfm-connectivity-0.3.0';
+export const ENGINE_VERSION = 'dfm-connectivity-0.4.0';
 export const CORE_CLASSES = ['old-growth-candidate', 'old-growth-verified', 'riparian-core', 'reserve'];
 export const CROSSING_STATUS = ['verified', 'assumed', 'none'];
 /**
  * Treatments that may be permitted inside corridors and cores; anything else removes habitat.
  * Forest treatments first, then the upkeep that fire- and grazing-dependent habitats (prairie,
  * savanna, other grassland) need. Each still needs corridor_permitted and a recorded reason.
+ * None of them cuts a crown tree (CC1).
  */
-export const LIGHT_INTENSITIES = ['single-tree-selection', 'light-thinning', 'invasive-removal', 'restoration-planting', 'prescribed-burn', 'prescribed-grazing', 'late-season-mowing', 'brush-management'];
+export const LIGHT_INTENSITIES = ['light-thinning', 'invasive-removal', 'restoration-planting', 'prescribed-burn', 'prescribed-grazing', 'late-season-mowing', 'brush-management'];
+/**
+ * Treatments that cut crown trees, the tall trees that make the canopy. Inside corridors and
+ * cores these are never permitted, whatever permission or reason is recorded (CC2): the unit
+ * removes habitat like any other harvest. Outside retained habitat they are ordinary treatments.
+ */
+export const CROWN_CUT_INTENSITIES = ['single-tree-selection'];
+/** Why a recorded permission for a crown-cutting treatment is not honored. */
+export const CROWN_CUT_REASON = 'cuts crown trees, and crown trees are never cut inside a corridor or core';
 export const LIMITS = {features: 2000, treatments: 100, cores: 50, extentDegrees: 0.5, species: 200};
 /**
  * How habitat was established, as defined in FAO's Global Forest Resources Assessment 2020:
@@ -185,6 +194,11 @@ export function nativePlantingProblem(f, params) {
 export function isPermittedLight(f, warnings, params = {}) {
   const pr = f.properties ?? {};
   if (pr.corridor_permitted !== true) return false;
+  // CC2: no permission covers cutting crown trees inside a corridor or core.
+  if (CROWN_CUT_INTENSITIES.includes(pr.intensity)) {
+    warnings.push(`Treatment ${id(f)} is marked corridor_permitted but ${CROWN_CUT_REASON}; treated as not permitted.`);
+    return false;
+  }
   if (!LIGHT_INTENSITIES.includes(pr.intensity) || !pr.reason) {
     warnings.push(`Treatment ${id(f)} is marked corridor_permitted but needs an intensity from ${LIGHT_INTENSITIES.join(', ')} and a recorded reason; treated as not permitted.`);
     return false;
@@ -436,7 +450,9 @@ export function checkConnectivitySync(input) {
         ...violations.map(v => {
           // N1, N2: say why a recorded permission for planting did not hold. Without planting records the wording is as in 0.2.0 (N4).
           const t = treatments.find(x => id(x) === v.unit), pr = t?.properties ?? {};
-          const why = pr.corridor_permitted === true && LIGHT_INTENSITIES.includes(pr.intensity) && pr.reason ? nativePlantingProblem(t, p) : null;
+          const why = pr.corridor_permitted !== true ? null
+            : CROWN_CUT_INTENSITIES.includes(pr.intensity) ? CROWN_CUT_REASON
+            : LIGHT_INTENSITIES.includes(pr.intensity) && pr.reason ? nativePlantingProblem(t, p) : null;
           return why
             ? `Treatment ${v.unit} overlaps retained habitat or a core by ${v.overlapM2.toFixed(0)} m²; its light-treatment permission does not hold because it ${why}.`
             : `Treatment ${v.unit} overlaps retained habitat or a core by ${v.overlapM2.toFixed(0)} m² without a recorded light-treatment permission.`;

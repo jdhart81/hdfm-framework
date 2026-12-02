@@ -7,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import Ajv2020 from 'ajv/dist/2020.js';
 import {
   deriveSpine, spineNetwork, projectSpine, climateRoutes, buildOutFrontier, checkConnectivitySync,
-  toLandscapePackage, fromLandscapePackage, canonicalJSON, LIGHT_INTENSITIES, SPINE_LINK_KINDS,
+  toLandscapePackage, fromLandscapePackage, canonicalJSON, LIGHT_INTENSITIES, CROWN_CUT_INTENSITIES, SPINE_LINK_KINDS,
 } from '../src/index.mjs';
 import {effectiveHabitat, linkedPairs} from '../src/connectivity.mjs';
 import {diskPolygon} from '../src/robust.mjs';
@@ -112,7 +112,8 @@ test('B2 B6 plowing a stepping stone breaks the chain and is named; a permitted 
 test('B6 fire, grazing, mowing and brush management are permitted upkeep only with a recorded permission and reason', () => {
   for (const t of ['prescribed-burn', 'prescribed-grazing', 'late-season-mowing', 'brush-management']) assert.ok(LIGHT_INTENSITIES.includes(t));
   const pkgIntensities = pkgSchema.properties.layers.properties.treatments.items.properties.properties.then.properties.intensity.enum;
-  assert.deepEqual(pkgIntensities, LIGHT_INTENSITIES, 'the package schema lists the same treatments');
+  // The package schema still accepts a recorded crown-cutting permission, so a 0.3.0 package reads; the engine never honors it (CC2, CC4).
+  assert.deepEqual(pkgIntensities, [...CROWN_CUT_INTENSITIES, ...LIGHT_INTENSITIES], 'the package schema lists the light treatments, plus the crown-cutting intensity it still reads');
   const noReason = plan({treatments: ['burn-2']});
   delete noReason.treatments[0].properties.reason;
   const r = checkConnectivitySync(noReason);

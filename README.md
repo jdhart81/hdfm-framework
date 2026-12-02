@@ -67,7 +67,7 @@ harvest-3 fail Link core-A–core-B is lost (caused by harvest-3). Treatment har
 thin-3 pass Treatment thin-3 overlaps retained habitat or a core as a permitted light treatment (12000 m²).
 ```
 
-The woodlot has two cores joined by a 120 m corridor that crosses a road at a verified crossing, checked at a 100 m minimum width. A clearcut across the corridor (`harvest-3`) breaks the link, and the check names it. The same footprint recorded as a permitted single-tree selection (`thin-3`) keeps the link and is reported as a warning. `packages/dfm-core/test/agent-try-it.test.mjs` fails if this output changes.
+The woodlot has two cores joined by a 120 m corridor that crosses a road at a verified crossing, checked at a 100 m minimum width. A clearcut across the corridor (`harvest-3`) breaks the link, and the check names it. The same footprint recorded as permitted light thinning beneath the canopy (`thin-3`) keeps the link and is reported as a warning. Recorded as single-tree selection it would fail however it was permitted, because crown trees are never cut inside a corridor. `packages/dfm-core/test/agent-try-it.test.mjs` fails if this output changes.
 
 To check a [Landscape Package](packages/dfm-schema/README.md) of your own, run this from the same folder with the path to your file:
 
