@@ -9,7 +9,8 @@ Crown trees are never cut inside corridors and cores, as [docs/DFM_DEFINITION.md
 - Packages (CC4): the Landscape Package schema is unchanged at 0.3.0, so a package that records the old permission still validates and reads. Its `corridor_permitted` intensity list therefore still names `single-tree-selection`; the engine does not honor it.
 - Versions (CC5): `dfm-connectivity-0.4.0`, `dfm-spine-0.4.0`, `dfm-outlook-0.4.0`.
 - Fixtures: the woodlot's `thin-3` is now `light-thinning`; `select-3` is the same footprint as single-tree selection. The dfm-mcp thinning example is regenerated from it.
-- Not in this change: publishing 0.4.0 to npm, the web workspace's vendored 0.3.0 engine, and VergeCommon's vendored copy. Until those follow, they behave as 0.3.0.
+- Web workspace: vendors the 0.4.0 engine (`web/vendor`), as the release check requires. Its 33 tests pass unchanged.
+- Not in this change: publishing 0.4.0 to npm, and VergeCommon's vendored copy. Until those follow, they behave as 0.3.0.
 - 145 tests: 10 new in `test/crown.test.mjs`.
 
 ## npm release: dfm-core 0.3.0, dfm-mcp 0.1.0
