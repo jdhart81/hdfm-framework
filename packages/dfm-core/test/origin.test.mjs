@@ -226,7 +226,7 @@ test('N4 a planting with no species list and no native-status policy is permitte
   assert.equal(r.status, 'pass', r.reasons.join(' '));
   assert.doesNotMatch(r.warnings.join(' '), /species|native/);
   // Other light treatments never read a species list.
-  const thin = checkConnectivitySync(planting({intensity: 'single-tree-selection', species: [{name: 'Acer platanoides', native: false}]}));
+  const thin = checkConnectivitySync(planting({intensity: 'light-thinning', species: [{name: 'Acer platanoides', native: false}]}));
   assert.equal(thin.status, 'pass', thin.reasons.join(' '));
 });
 

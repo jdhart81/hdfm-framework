@@ -68,7 +68,7 @@ import {canonicalHashSync} from './hash.mjs';
 import {id, isPoly, union, intersect, difference, areaM2, buffer, parts, centroid, compass} from './geo.mjs';
 import {validateInput, effectiveHabitat, linkedPairs, pairObj, checkConnectivitySync, gapOf, LIMITS, STAND_ORIGINS} from './connectivity.mjs';
 
-export const OUTLOOK_VERSION = 'dfm-outlook-0.3.0';
+export const OUTLOOK_VERSION = 'dfm-outlook-0.4.0';
 const MAX_MILESTONES = 12;
 const isYear = y => Number.isInteger(y) && y >= 1800 && y <= 3000;
 const hasText = s => typeof s === 'string' && s.trim().length > 0;

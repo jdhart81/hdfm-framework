@@ -1,5 +1,17 @@
 # Releases
 
+## dfm-core 0.4.0 — unreleased
+
+Crown trees are never cut inside corridors and cores, as [docs/DFM_DEFINITION.md](docs/DFM_DEFINITION.md) defines.
+
+- Breaking (CC1, CC2): `single-tree-selection` is no longer in `LIGHT_INTENSITIES`. A unit that records it with `corridor_permitted` and a `reason` passed as a warning in 0.3.0; it now removes habitat like any other harvest, and the check fails wherever it overlaps retained habitat or a core. The warning and the reason say why. New exports: `CROWN_CUT_INTENSITIES`, `CROWN_CUT_REASON`.
+- Unchanged (CC3): every other treatment, and single-tree selection outside retained habitat. Compared with 0.3.0 on 31 fixture cases (woodlot, prairie, watershed check, spine, network, projection, climate routes and frontier): identical apart from the engine versions.
+- Packages (CC4): the Landscape Package schema is unchanged at 0.3.0, so a package that records the old permission still validates and reads. Its `corridor_permitted` intensity list therefore still names `single-tree-selection`; the engine does not honor it.
+- Versions (CC5): `dfm-connectivity-0.4.0`, `dfm-spine-0.4.0`, `dfm-outlook-0.4.0`.
+- Fixtures: the woodlot's `thin-3` is now `light-thinning`; `select-3` is the same footprint as single-tree selection. The dfm-mcp thinning example is regenerated from it.
+- Not in this change: publishing 0.4.0 to npm, the web workspace's vendored 0.3.0 engine, and VergeCommon's vendored copy. Until those follow, they behave as 0.3.0.
+- 145 tests: 10 new in `test/crown.test.mjs`.
+
 ## npm release: dfm-core 0.3.0, dfm-mcp 0.1.0
 
 - Published to npm under the `@viridisconservation` scope as `@viridisconservation/dfm-core` and `@viridisconservation/dfm-mcp` (`npx -y @viridisconservation/dfm-mcp`). The `@viridis` npm scope belongs to another account, so the earlier `@viridis/dfm-*` names in this file were never published. Imports change from `@viridis/dfm-core` to `@viridisconservation/dfm-core`; results are unchanged.

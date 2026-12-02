@@ -2,7 +2,7 @@
 
 Pure analysis functions for Dendritic Forest Management (DFM). No storage, no network, no UI. Used by the DFM workspace and by VergeCommon's woodland projects, so both run the same calculation.
 
-**Status: 0.3.0, experimental.** Install with `npm install @viridisconservation/dfm-core` (Node 22+). Structural connectivity only; it does not establish species movement, genetic viability, regulatory compliance or old-growth condition.
+**Status: 0.4.0 in this repository, not yet on npm; experimental.** `npm install @viridisconservation/dfm-core` (Node 22+) installs 0.3.0, which still permits single-tree selection inside corridors (see [Crown trees](#crown-trees-are-never-cut)). Structural connectivity only; it does not establish species movement, genetic viability, regulatory compliance or old-growth condition.
 
 - [Corridor connectivity check](#corridor-connectivity-check): does a treatment plan break a link between core areas?
 - [The old-growth spine](#the-old-growth-spine): draft the spine from streams, ridges and other natural lines, test it as a network, project it forward in time, find climate routes and the next holdings to join.
@@ -40,7 +40,7 @@ The check compares the current state (no proposed treatments) with the proposed 
 
 1. Habitat = retained polygons and core areas, unioned; seams under 0.8 m between adjacent polygons are closed.
 2. Road surfaces and open water are removed. A crossing recorded as `verified` or `assumed` (assumed warns) restores the road strip only on the road part it sits on, and only where habitat lies straight across the road on both sides.
-3. Proposed treatment units are removed, except permitted light treatments: `corridor_permitted: true`, an `intensity` from `LIGHT_INTENSITIES` and a `reason`. The list holds forest treatments (`single-tree-selection`, `light-thinning`, `invasive-removal`, `restoration-planting`) and the upkeep that fire- and grazing-dependent habitat needs (`prescribed-burn`, `prescribed-grazing`, `late-season-mowing`, `brush-management`). A restoration planting that lists its species stays permitted only when every species is native, with a recorded source for native status (N1).
+3. Proposed treatment units are removed, except permitted light treatments: `corridor_permitted: true`, an `intensity` from `LIGHT_INTENSITIES` and a `reason`. The list holds forest treatments (`light-thinning`, `invasive-removal`, `restoration-planting`) and the upkeep that fire- and grazing-dependent habitat needs (`prescribed-burn`, `prescribed-grazing`, `late-season-mowing`, `brush-management`). A restoration planting that lists its species stays permitted only when every species is native, with a recorded source for native status (N1). A treatment that cuts crown trees is never permitted here, whatever is recorded (CC2, below).
 4. Two cores are linked when a disk `minWidthM` across can travel between them inside the habitat (morphological erosion by half the width). A core counts only while at least half of it remains. With stepping stones (`params.gapCrossingM`), pieces of habitat at least the minimum width across also link when the gap between them is at most that distance and crosses no road.
 5. The check fails when a link is lost, naming each unit that alone breaks it (`causes`) and the units overlapping the lost corridor (`contributing`). Any unpermitted overlap with retained habitat or a core also fails, even when every link holds.
 6. Links that hold at the minimum but not at the minimum + 10% are reported as `pinchedLinks`.
@@ -50,6 +50,18 @@ Inputs of the wrong geometry type, projected coordinates, extents over 0.5° and
 All lengths are meters and all areas square meters. Results include the engine version and a SHA-256 checksum of the canonical input (computed in plain JS, identical to Node's `crypto`), so a stored result can be reproduced. Without `gapCrossingM`, results are identical to engine 0.1.0 apart from the version string.
 
 Dependencies are individual Turf.js 7 modules, so a bundle includes only what the check uses (about 100 KB gzipped, mostly the polygon clipping and buffering libraries).
+
+### Crown trees are never cut
+
+Inside corridors and cores the crown trees, the tall trees that make the canopy, are never cut ([what DFM is](../../docs/DFM_DEFINITION.md)). From 0.4.0:
+
+- **CC1** `LIGHT_INTENSITIES` holds no treatment that cuts crown trees. `CROWN_CUT_INTENSITIES` (`single-tree-selection`) names the ones that do.
+- **CC2** A crown-cutting unit is never a permitted light treatment, whatever `corridor_permitted` and `reason` it records. It removes habitat like any other harvest, and the result says why: a warning, and the reason "its light-treatment permission does not hold because it cuts crown trees, and crown trees are never cut inside a corridor or core".
+- **CC3** Every other treatment is judged as in 0.3.0. Single-tree selection outside retained habitat is an ordinary treatment. Light thinning beneath the canopy (`light-thinning`) stays a permitted light treatment.
+- **CC4** A Landscape Package that records the old permission still validates and reads; the schema is unchanged. The engine does not honor the permission.
+- **CC5** Results carry `dfm-connectivity-0.4.0`, `dfm-spine-0.4.0` and `dfm-outlook-0.4.0`, because the answer for such a unit changed. On every fixture, every other result is identical to 0.3.0 apart from those strings.
+
+The engine reads what a plan records. It cannot see whether work recorded as light thinning left every crown tree standing; that is for a forester on the ground.
 
 ## The old-growth spine
 

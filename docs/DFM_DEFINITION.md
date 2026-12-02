@@ -59,7 +59,7 @@ A route is chosen over a cost surface built from the land and the people on it.
 
 ## What is built and what is not
 
-| Element | In the research | In the engine today (dfm-core 0.3.0) |
+| Element | In the research | In the engine today (dfm-core 0.4.0, unreleased) |
 |---|---|---|
 | Dendritic hierarchy, width by order | Manuscript; 2025 planner | Yes, for streams |
 | Branches from streams | System map, September 2026 | Yes |
@@ -70,7 +70,7 @@ A route is chosen over a cost surface built from the land and the people on it.
 | Connection test, weak points, age projection | Engine specification | Yes |
 | Loops for robustness | Manuscript | Reported, not designed |
 | Consent re-routing | Not in the research | No |
-| Crown trees never cut inside the backbone | Owner decision, 30 November 2026 | Not yet: `LIGHT_INTENSITIES` still lists single-tree selection as a permitted light treatment. VergeCommon enforces the rule itself |
+| Crown trees never cut inside the backbone | Owner decision, 30 November 2026 | Yes, from 0.4.0: a treatment that cuts crown trees is never a permitted light treatment. The published 0.3.0 still permits single-tree selection; VergeCommon enforces the rule itself |
 | Landscapes larger than one town | Not tested | Partly: the connection test and weak-point search need tiling first |
 
 ## Limits
