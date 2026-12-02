@@ -95,7 +95,7 @@ Prompts to paste into a coding agent (for example Claude Code) opened in this re
 
 Waterways organize riparian study zones. Existing roads identify access and crossing questions. Forest, terrain, boundaries, management objectives and field evidence determine how these networks can inform a plan. A road surface is not retained forest, and a waterway centerline is not automatically a wildlife corridor.
 
-See the [system mapping](docs/SYSTEM_MAP.md), [release notes](CHANGELOG.md) and [pilot assessment scope](docs/PILOT_ASSESSMENT.md).
+See [what DFM is](docs/DFM_DEFINITION.md), the [system mapping](docs/SYSTEM_MAP.md), [release notes](CHANGELOG.md) and [pilot assessment scope](docs/PILOT_ASSESSMENT.md).
 
 ## Research toolkit
 
