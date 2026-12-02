@@ -18,6 +18,18 @@ Three consequences follow, and they are what make a layout "dendritic":
 
 A pure tree has one weakness: cut any branch and everything beyond it is cut off. DFM therefore adds a small number of loops where one loss would split the network. This is the entropy-against-robustness trade-off in the HDFM manuscript.
 
+### A tree-shaped backbone does not divide the land around it
+
+This is the result in *Trees Cannot Cut* (J. Hart, 2026, [doi:10.5281/zenodo.21708530](https://doi.org/10.5281/zenodo.21708530)). A corridor network lying inside a landscape separates the surrounding land into exactly one more piece than it has independent loops. A tree has no loops. So a tree-shaped backbone, however much land it takes, leaves the land around it in one piece: every field, woodlot, road and house can still be reached from every other without crossing it.
+
+Three working rules follow:
+
+1. **People and working land are never walled in** by a dendritic backbone. This is why the pattern fits a settled landscape.
+2. **Every loop has a price.** Each loop added for robustness encloses one piece of land. Loops go where enclosing a piece is harmless or wanted, such as around a reserve, and not around a farm or a neighborhood.
+3. **Reaching the edge divides.** A backbone that meets the edge of the planning area in several places splits the land between those places. Where that matters, cross the edge once.
+
+The paper was written about fuel breaks, and the same count holds for any land use around the backbone. Its scope is narrow and should be quoted that way: the graph arithmetic is machine-checked in Lean; the step from the graph to the land (one piece per loop, plus one) is a standard theorem of plane topology that the proof assumes and does not re-derive; the fire results come from a simple lattice model; and it is a preprint, not peer reviewed.
+
 **Status of the claim.** The pattern is a design philosophy drawn from flow networks in nature. That it carries organisms and genes better than other layouts is the hypothesis DFM exists to test. It has not been shown in the field. [RESEARCH_STATUS.md](RESEARCH_STATUS.md) records that the manuscript's optimisation objective is unvalidated.
 
 ## Where the branches come from
@@ -69,6 +81,7 @@ A route is chosen over a cost surface built from the land and the people on it.
 | Homes, yards, farmland and consent in the cost surface | Not in the research | No |
 | Connection test, weak points, age projection | Engine specification | Yes |
 | Loops for robustness | Manuscript | Reported, not designed |
+| The backbone does not divide the surrounding land | *Trees Cannot Cut* preprint | No: the engine does not yet count the pieces of land a layout encloses |
 | Consent re-routing | Not in the research | No |
 | Crown trees never cut inside the backbone | Owner decision, 30 November 2026 | Yes, from 0.4.0: a treatment that cuts crown trees is never a permitted light treatment. The published 0.3.0 still permits single-tree selection; VergeCommon enforces the rule itself |
 | Landscapes larger than one town | Not tested | Partly: the connection test and weak-point search need tiling first |
@@ -78,6 +91,8 @@ A route is chosen over a cost surface built from the land and the people on it.
 Structural connectivity only. Not a claim about species movement, genetics, regulatory compliance or old-growth condition. The cost weights have no field basis, so a suggested route is a suggestion for a person to accept or change.
 
 ## Sources
+
+- *Trees Cannot Cut: circuit rank, habitat connectivity and fuel discontinuity* (J. Hart, 2026), preprint, [doi:10.5281/zenodo.21708530](https://doi.org/10.5281/zenodo.21708530). Lean module `DualCorridor` in the [Viridis canon](https://github.com/jdhart81/viridis-canon).
 
 - *Hierarchical Dendritic Forest Management: Mathematical Framework for Entropy-Minimizing Corridor Networks* (J. Hart), working paper, with [HDFM_MANUSCRIPT_ERRATUM.md](HDFM_MANUSCRIPT_ERRATUM.md).
 - The 2025 DFM Project working papers and prototypes (genetic corridors principle, the DFM Planner paper, the one-file raster planner and the multi-objective prototype). Unpublished; synthetic data only.
