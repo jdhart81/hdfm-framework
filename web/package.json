@@ -15,9 +15,9 @@
   "dependencies": {
     "@turf/turf": "7.4.0",
     "@viridisconservation/dfm-core": "file:vendor/viridisconservation-dfm-core-0.4.0.tgz",
-    "maplibre-gl": "6.16.0",
+    "maplibre-gl": "6.19.0",
     "pg": "8.23.1",
-    "sql.js": "1.15.1"
+    "sql.js": "1.17.0"
   },
   "devDependencies": {
     "drizzle-kit": "0.31.11",
