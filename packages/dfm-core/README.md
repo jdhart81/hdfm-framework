@@ -139,6 +139,29 @@ The parcels without consent whose spine touches the committed spine, with the co
 - **FR2** Links each parcel would complete are computed through committed habitat, with the proposed treatment units applied.
 - **FR3** Ordered by links completed, then spine area, then ID. Parcel IDs must be unique.
 
+### `clipSpineToWooded(input)`
+
+A drafted spine follows lines on a map. This function says how much of it stands on wooded ground today. It takes the drafted sections, a layer of wooded polygons with its source (`params.woodedSource`) and an optional boundary, and returns:
+
+- `features`: the wooded part of each section, with `drafted_m2`, `wooded_m2` and `wooded_share`, for review as retained habitat;
+- `gaps`: the unwooded parts, marked `habitat: false`. A gap is ground to restore, never retained habitat;
+- `summary`: the wooded backbone, the gap, and `backboneShareOfWoodedGround` (the share of all wooded ground the backbone takes, inside the boundary when one is given). With `params.targetShare: [low, high]` and its source, the share is reported as below, within or above that band.
+
+Wooded ground is whatever the layer maps as wooded on its date. It says nothing about stand age, condition or species (invariants WG1 to WG6 in `src/ground.mjs`).
+
+### `crossingsFromInventory(input)`
+
+Builds the `crossings` layer from data in place of a blanket assumption. It finds every place a stream line crosses a road line and looks for a recorded bridge or culvert within `params.matchM` (default 30 m). Passage never exceeds the evidence:
+
+| What the inventory records | Passage |
+|---|---|
+| A bridge, or a culvert rated `full`, with the date it was assessed | `verified` |
+| A structure without an assessment date, or rated `partial` or `unknown` | `assumed` |
+| A structure rated `none` | `none` |
+| No structure at the crossing | `none` (or `assumed` with `params.unmatched: 'assumed'`) |
+
+Every crossing records its stream, road, structure and source, and the summary lists the crossings to check in the field and the structures that matched nothing (invariants XR1 to XR6). The result goes straight into `checkConnectivity` or `spineNetwork`.
+
 ### Performance
 
 The polygon operations dominate. Measured on one core of a cloud build machine:
