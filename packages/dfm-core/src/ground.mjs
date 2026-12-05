@@ -34,8 +34,11 @@
 //   XR2 Passage never exceeds the evidence. 'verified' needs a recorded structure that passes
 //       (a bridge, or a culvert rated 'full') with the date it was assessed; a recorded structure
 //       without that is 'assumed'; a structure rated 'none' is 'none'.
-//   XR3 Each structure matches at most one stream crossing: the nearest, within params.matchM
-//       (default 30 m). Structures that match nothing are listed, not dropped silently.
+//   XR3 Each structure matches at most one stream crossing, within params.matchM (default 30 m).
+//       A record that says something about passage (a bridge, or a culvert rated full, partial or
+//       none) is matched before one that does not, so a nearer unrated record never displaces a
+//       rated one; within each group the nearest wins. Structures that match nothing are listed,
+//       not dropped silently.
 //   XR4 A stream crossing with no recorded structure gets params.unmatched: 'none' by default (the
 //       road severs the corridor there), or 'assumed' when the steward says so. Each is listed for
 //       a field check.
@@ -246,7 +249,8 @@ export function crossingsFromInventory(input) {
       const d = meters(place.at, s.geometry.coordinates);
       if (d <= matchM) pairs.push({pi, s, d});
     }
-    pairs.sort((a, b) => a.d - b.d || (id(a.s) < id(b.s) ? -1 : id(a.s) > id(b.s) ? 1 : a.pi - b.pi));
+    const silent = s => (s.properties.kind === 'bridge' || ['full', 'partial', 'none'].includes(s.properties.passage_rating) ? 0 : 1);
+    pairs.sort((a, b) => silent(a.s) - silent(b.s) || a.d - b.d || (id(a.s) < id(b.s) ? -1 : id(a.s) > id(b.s) ? 1 : a.pi - b.pi));
     const used = new Set();
     for (const {pi, s, d} of pairs) {
       if (places[pi].structure || used.has(id(s))) continue;

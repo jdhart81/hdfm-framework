@@ -204,6 +204,21 @@ test('XR3: each structure matches at most one crossing, the nearest, within matc
   assert.equal(pair.summary.withStructure, 1);
 });
 
+test('XR3: a nearer unrated record never displaces a rated one', () => {
+  const rated = at('rated', 1015, 500, {kind: 'culvert', passage_rating: 'none', assessed_on: '2024', source: S});     // 15 m
+  const drain = at('drain', 1002, 501, {kind: 'culvert', passage_rating: 'unknown', source: S});                       // 2 m
+  const bare = at('bare', 1003, 500, {kind: 'culvert', source: S});                                                    // 3 m, no rating at all
+  for (const structures of [[rated, drain], [drain, rated], [bare, drain, rated]]) {
+    const c = where(crossingsFromInventory(xing(structures))).mid;
+    assert.deepEqual([c.properties.structure_id, c.properties.passage], ['rated', 'none']);
+  }
+  // with no rated record in reach, the nearest unrated one is used
+  assert.equal(where(crossingsFromInventory(xing([drain, bare]))).mid.properties.structure_id, 'drain');
+  // a bridge counts as saying something, and the nearer of two informative records still wins
+  const bridge = at('bridge', 1004, 500, {kind: 'bridge', assessed_on: '2025', source: S});
+  assert.equal(where(crossingsFromInventory(xing([rated, bridge, drain]))).mid.properties.structure_id, 'bridge');
+});
+
 test('XR4: a crossing with no recorded structure is no passage by default, assumed only when asked, and listed', () => {
   const r = crossingsFromInventory(xing([at('br', 1000, 500, {kind: 'bridge', assessed_on: '2025', source: S})]));
   const w = where(r);
