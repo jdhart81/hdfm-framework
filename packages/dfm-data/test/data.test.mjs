@@ -2,7 +2,8 @@
 // service stands in for ArcGIS, including the behaviours that bite (row limits, per-query row numbers).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fetchLayer, esriToGeoJSON, checkBox, FetchError, MAX_BOX_DEG, VERMONT, AOP_SCREEN, mapStreams, mapRoads, mapStructures, assessmentDate, sourceLine, loadVermont} from '../src/index.mjs';
+import {fetchLayer, esriToGeoJSON, checkBox, FetchError, MAX_BOX_DEG, VERMONT, STRUCTURE_LAYERS, AOP_SCREEN, mapStreams, mapRoads, mapStructures, mapTransportStructures,
+  mapSmallCulverts, mergeStructures, assessmentDate, inspectionMonth, sourceLine, loadVermont} from '../src/index.mjs';
 import {CROSSING_STATUS} from '../../dfm-core/src/index.mjs';
 
 const URL0 = 'https://example.test/arcgis/rest/services/Layer/FeatureServer/0';
@@ -108,13 +109,50 @@ test('VT2, VT3: structure evidence is never upgraded', () => {
   const m = mapStructures(cases.map(([id, type, screen, date]) => row(id, type, screen, date)), 'Test source');
   for (const [i, [id, , , , kind, rating, assessed]] of cases.entries()) {
     const p = m.features[i].properties;
-    assert.deepEqual([p.dfm_id, p.kind, p.passage_rating, p.assessed_on, p.source], [`anr-${id}`, kind, rating, assessed, 'Test source'], id);
+    assert.deepEqual([p.dfm_id, p.kind, p.passage_rating, p.assessed_on, p.source], [`vt-${id}`, kind, rating, assessed, 'Test source'], id);
   }
   assert.deepEqual(AOP_SCREEN, {green: 'full', gray: 'partial', grey: 'partial', orange: 'none', red: 'none'});
   const bad = mapStructures([row('', 'Culvert', 'Green', null), row('z', 'Ford', 'Green', null), feat(esriLine([[0, 0], [1, 1]]), {SgaID: 'y', STRUCTURETYPE: 'Bridge'})], 's');
   assert.deepEqual([bad.features.length, bad.dropped], [0, {'no id': 1, 'unknown structure type': 1, 'no point geometry': 1}]);
   for (const [v, want] of [['07-17-2008', '2008-07-17'], ['2/29/2012', '2012-02-29'], ['2/30/2012', null], ['2008', null], ['', null], [null, null], [1215993600000, '2008-07-14'], ['01-01-1800', null]])
     assert.equal(assessmentDate(v), want, String(v));
+});
+
+test('VT7: transportation records say a structure exists, not how well it passes', () => {
+  const at = {type: 'Point', coordinates: [-72.8, 44.9]};
+  const t = mapTransportStructures([
+    feat(at, {BID01_BrNum: 'B1', A800_BrTyp: 'ROLLED BEAM', N43B_TypofDesignConstMain: '2 - Stringer/Multi-beam or girder', N90_InspDateMMyyyy: '072025'}),
+    feat(at, {BID01_BrNum: 'C1', A800_BrTyp: 'CGMPP', N43B_TypofDesignConstMain: '19 - Culvert', N90_InspDateMMyyyy: '132022'}),
+    feat(at, {BID01_BrNum: 'X1', N43B_TypofDesignConstMain: null}), feat(at, {N43B_TypofDesignConstMain: '1 - Slab'}),
+  ], 'T');
+  assert.deepEqual(t.features.map(f => [f.properties.dfm_id, f.properties.kind, f.properties.passage_rating, f.properties.assessed_on]),
+    [['vt-B1', 'bridge', undefined, '2025-07'], ['vt-C1', 'culvert', 'unknown', undefined]]);
+  assert.deepEqual(t.dropped, {'no design type': 1, 'no id': 1});
+  const line = {type: 'LineString', coordinates: [[-72.8, 44.9], [-72.7998, 44.9002]]};
+  const c = mapSmallCulverts([feat(line, {PID: 5, MATERIAL: 'CMP', INSPECTION_DATE: 1215993600000}), feat(line, {PID: 6, RETIRE_DATE: 1215993600000}), feat(at, {PID: 7})], 'C');
+  assert.equal(c.features.length, 1);
+  const p = c.features[0];
+  assert.deepEqual([p.properties.dfm_id, p.properties.kind, p.properties.passage_rating, p.properties.assessed_on], ['sci-5', 'culvert', 'unknown', '2008-07-14']);
+  assert.ok(Math.abs(p.geometry.coordinates[0] + 72.7999) < 1e-9 && Math.abs(p.geometry.coordinates[1] - 44.9001) < 1e-9);   // the line's midpoint
+  assert.deepEqual(c.dropped, {retired: 1, 'no line geometry': 1});
+  for (const [v, want] of [['072025', '2025-07'], ['132022', null], ['2025', null], [null, null], ['001999', null]]) assert.equal(inspectionMonth(v), want, String(v));
+});
+
+test('VT8: a structure in two inventories is one record, and the assessment stands', () => {
+  const at = {type: 'Point', coordinates: [-72.8, 44.9]};
+  const assessed = mapStructures([feat(at, {SgaID: 'N1', STRUCTURETYPE: 'Culvert', AOPCOURSESCREEN: 'Red', ASSESSMENTDate: '07-17-2008'}),
+    feat(at, {SgaID: 'N2', STRUCTURETYPE: 'Bridge', AOPCOURSESCREEN: 'Missing Data', ASSESSMENTDate: ''})], 'Assessed');
+  const transport = mapTransportStructures([feat(at, {BID01_BrNum: 'N1', N43B_TypofDesignConstMain: '2 - Stringer/Multi-beam or girder', N90_InspDateMMyyyy: '072025'}),
+    feat(at, {BID01_BrNum: 'N2', N43B_TypofDesignConstMain: '1 - Slab', N90_InspDateMMyyyy: '062024'}),
+    feat(at, {BID01_BrNum: 'N3', N43B_TypofDesignConstMain: '19 - Culvert', N90_InspDateMMyyyy: '062024'})], 'Transport');
+  const m = mergeStructures([assessed.features, transport.features]);
+  assert.equal(m.merged, 2);
+  assert.deepEqual(m.features.map(f => f.properties.dfm_id), ['vt-N1', 'vt-N2', 'vt-N3']);
+  const [n1, n2, n3] = m.features.map(f => f.properties);
+  assert.deepEqual([n1.kind, n1.passage_rating, n1.assessed_on, n1.source], ['culvert', 'none', '2025-07', 'Assessed; Transport']);   // the Red screen is not softened
+  assert.deepEqual([n2.kind, n2.passage_rating, n2.assessed_on], ['bridge', undefined, '2024-06']);
+  assert.deepEqual([n3.kind, n3.source], ['culvert', 'Transport']);
+  assert.deepEqual(STRUCTURE_LAYERS, ['structures', 'transportStructures', 'smallCulverts']);
 });
 
 test('VT6: every Vermont layer names its publisher, title, https URL and stable key', () => {
@@ -134,24 +172,26 @@ test('LD1, LD2: a box becomes layers, a sources record and crossings from the en
     [VERMONT.roads.url]: [{attributes: {SEGMENTID: 10, PRIMARYNAME: 'HILL RD', RoadClass: 'Local'}, geometry: line([[-72.8, 44.82], [-72.8, 44.94]]), at: [-72.8, 44.9]}],
     [VERMONT.structures.url]: [{attributes: {SgaID: 'S1', STRUCTURETYPE: 'Bridge', AOPCOURSESCREEN: 'Missing Data', ASSESSMENTDate: '07-17-2008'}, geometry: {x: -72.80005, y: 44.90003}, at: [-72.80005, 44.90003]},
       {attributes: {SgaID: 'S2', STRUCTURETYPE: 'Culvert', AOPCOURSESCREEN: 'Red', ASSESSMENTDate: '07-17-2008'}, geometry: {x: -72.78, y: 44.93}, at: [-72.78, 44.93]}],
+    [VERMONT.transportStructures.url]: [], [VERMONT.smallCulverts.url]: [],
   };
   const r = await loadVermont({bbox: BOX, fetch: service(layers), today: '2026-12-04'});
   assert.deepEqual([r.streams.length, r.roads.length, r.structures.length], [1, 1, 2]);
+  assert.deepEqual(Object.keys(r.sources).sort(), ['roads', 'smallCulverts', 'streams', 'structures', 'structuresMerged', 'transportStructures']);
   assert.deepEqual(r.sources.streams.dropped, {'not a natural channel': 1});
   assert.deepEqual([r.sources.streams.received, r.sources.streams.kept, r.sources.structures.fetched_on], [2, 1, '2026-12-04']);
   assert.equal(r.crossings.status, 'ok');
   assert.equal(r.crossings.crossings.length, 1);
   const c = r.crossings.crossings[0].properties;
-  assert.deepEqual([c.passage, c.stream_id, c.road_id, c.structure_id], ['verified', 'vhd-1', 'rcl-10', 'anr-S1']);
+  assert.deepEqual([c.passage, c.stream_id, c.road_id, c.structure_id], ['verified', 'vhd-1', 'rcl-10', 'vt-S1']);
   assert.ok(CROSSING_STATUS.includes(c.passage));
   assert.ok(c.source.includes('Vermont Agency of Natural Resources') && c.source.includes('2026-12-04'));
-  assert.deepEqual(r.crossings.summary.structuresUnmatched, ['anr-S2']);
+  assert.deepEqual(r.crossings.summary.structuresUnmatched, ['vt-S2']);
   // with the bridge gone the same crossing is no passage: the loader adds no rule of its own
   const bare = await loadVermont({bbox: BOX, fetch: service({...layers, [VERMONT.structures.url]: []}), today: '2026-12-04'});
   assert.equal(bare.crossings.crossings[0].properties.passage, 'none');
   const lenient = await loadVermont({bbox: BOX, fetch: service({...layers, [VERMONT.structures.url]: []}), today: '2026-12-04', unmatched: 'assumed'});
   assert.equal(lenient.crossings.crossings[0].properties.passage, 'assumed');
-  const empty = await loadVermont({bbox: BOX, fetch: service({[VERMONT.streams.url]: [], [VERMONT.roads.url]: [], [VERMONT.structures.url]: []}), today: '2026-12-04'});
+  const empty = await loadVermont({bbox: BOX, fetch: service({[VERMONT.streams.url]: [], [VERMONT.roads.url]: [], [VERMONT.structures.url]: [], [VERMONT.transportStructures.url]: [], [VERMONT.smallCulverts.url]: []}), today: '2026-12-04'});
   assert.equal(empty.crossings.status, 'incomplete');
 });
 

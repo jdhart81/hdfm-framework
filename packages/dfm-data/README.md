@@ -17,7 +17,7 @@ writes, for a box up to half a degree on a side:
 |---|---|---|
 | `streams.geojson` | VT Hydrography Dataset, cartographic extract lines (Vermont Center for Geographic Information) | spine `streams`, with `stream_order` |
 | `roads.geojson` | VT E911 Road Centerlines (Vermont Center for Geographic Information) | `roads` |
-| `structures.geojson` | Stream Crossings: bridge and culvert assessments with the AOP coarse screen (Vermont Agency of Natural Resources) | input to `crossingsFromInventory` |
+| `structures.geojson` | Three inventories merged into one record per structure: Stream Crossings with the AOP coarse screen (Vermont Agency of Natural Resources), VTrans Structures, and the VTrans Small Culvert Inventory (Vermont Agency of Transportation) | input to `crossingsFromInventory` |
 | `crossings.geojson` | dfm-core's `crossingsFromInventory` on the three layers | the `crossings` layer |
 | `sources.json` | | publisher, title, URL, fetch date, counts in and out, what was dropped, and the crossing summary |
 
@@ -31,11 +31,13 @@ How a structure record is read (invariants VT2 and VT3 in `src/vermont.mjs`):
 | A culvert or arch with no screen result | `unknown` |
 | A bridge with no screen result | no rating: the screen is a culvert measure |
 
+The transportation inventories record that a structure exists and when it was inspected, not how well it passes (VT7): a transportation bridge is a bridge with its inspection month, and a transportation culvert of any size is rated `unknown`. Where two inventories carry the same structure number they become one record and the assessment stands (VT8).
+
 The engine then decides passage: `verified` only for an assessed bridge or a culvert rated `full`; `none` where a structure is rated `none` or where no structure is recorded at a stream crossing.
 
 ## What to know before using a result
 
-- The state inventory covers structures that have been assessed, not every structure. A crossing with no record is treated as no passage until one is recorded; `--unmatched assumed` treats it as assumed. Either way it is listed for a field check.
+- Even three inventories do not hold every structure: town and private crossings are often missing. A crossing with no record is treated as no passage until one is recorded; `--unmatched assumed` treats it as assumed. Either way it is listed for a field check.
 - The AOP screen measures passage for aquatic organisms at low flow. It is used here as recorded evidence about the structure, not as a finding about wildlife movement.
 - Canals, ditches and pipelines are left out of the streams and counted in `sources.json`.
 - Layers for someone's land belong outside this repository. The command writes only where `--out` points and refuses an existing directory.

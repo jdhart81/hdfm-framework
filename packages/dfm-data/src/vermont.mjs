@@ -13,6 +13,12 @@
 //       out and counted), and carry stream_order. Roads keep their class.
 //   VT5 Features with no usable geometry or id are dropped and counted, never guessed.
 //   VT6 Each layer has a source record: publisher, title, URL and the date it was fetched.
+//   VT7 The transportation inventories record that a structure exists and when it was inspected,
+//       not how well it passes. A transportation bridge is a bridge with its inspection month; a
+//       transportation culvert, of any size, is a culvert rated unknown.
+//   VT8 One structure, one record. Where the assessed inventory and the transportation inventory
+//       carry the same structure number, they are merged: the assessment's kind and rating stand,
+//       the later date is kept, and both sources are named. Nothing is counted twice.
 
 const VCGI = 'https://services1.arcgis.com/BkFxaEFNwHqX3tAw/arcgis/rest/services';
 
@@ -32,7 +38,18 @@ export const VERMONT = {
     url: 'https://anrmaps.vermont.gov/arcgis/rest/services/Open_Data/OPENDATA_ANR_FACILITIES_SP_NOCACHE_v2/MapServer/163',
     key: 'SgaID', fields: ['SgaID', 'STRUCT_NUM', 'STRUCTURETYPE', 'ASSESSMENTDate', 'AOPCOURSESCREEN', 'STREAMNAME', 'GISROADNAME'],
   },
+  transportStructures: {
+    title: 'VTrans Structures (bridges and culverts of 6 feet and over)', publisher: 'Vermont Agency of Transportation',
+    url: 'https://services1.arcgis.com/NXmBVyW5TaiCXqFs/arcgis/rest/services/Structures_FLV_External/FeatureServer/0',
+    key: 'BID01_BrNum', fields: ['BID01_BrNum', 'AssetTyp', 'A800_BrTyp', 'N43B_TypofDesignConstMain', 'N90_InspDateMMyyyy'],
+  },
+  smallCulverts: {
+    title: 'VTrans Small Culvert Inventory, with latest inspection', publisher: 'Vermont Agency of Transportation',
+    url: 'https://services1.arcgis.com/NXmBVyW5TaiCXqFs/arcgis/rest/services/VTrans_Small_Culvert_Inventory/FeatureServer/0',
+    key: 'PID', fields: ['PID', 'STATUS', 'RETIRE_DATE', 'INSPECTION_DATE', 'MATERIAL'],
+  },
 };
+export const STRUCTURE_LAYERS = ['structures', 'transportStructures', 'smallCulverts'];
 
 // The state's AOP coarse screen: Green full passage, Gray reduced, Orange none except adult
 // salmonids, Red none. A corridor reads the two "none" classes as no passage (VT2).
@@ -111,12 +128,69 @@ export function mapStructures(features, source) {
     const screened = AOP_SCREEN[String(p.AOPCOURSESCREEN ?? '').trim().toLowerCase()];
     const rating = screened ?? (kind === 'bridge' ? null : 'unknown');
     return {type: 'Feature', geometry: f.geometry, properties: {
-      dfm_id: `anr-${sid}`, sga_id: clean(p.SgaID) || null, struct_num: clean(p.STRUCT_NUM) || null, kind, structure_type: clean(p.STRUCTURETYPE),
+      dfm_id: `vt-${sid}`, sga_id: clean(p.SgaID) || null, struct_num: clean(p.STRUCT_NUM) || null, kind, structure_type: clean(p.STRUCTURETYPE),
       ...(rating ? {passage_rating: rating} : {}), aop_coarse_screen: clean(p.AOPCOURSESCREEN) || null,
       ...(assessed ? {assessed_on: assessed} : {}),
       stream_name: clean(p.STREAMNAME) || null, road_name: clean(p.GISROADNAME) || null, source,
     }};
   });
+}
+
+/** MMYYYY (the transportation inspection month) as YYYY-MM, or null. */
+export function inspectionMonth(v) {
+  const m = typeof v === 'string' ? v.trim().match(/^(\d{2})(\d{4})$/) : null;
+  if (!m || +m[1] < 1 || +m[1] > 12 || +m[2] < 1990 || +m[2] > 2100) return null;
+  return `${m[2]}-${m[1]}`;
+}
+
+/** VT7: transportation bridges and large culverts. */
+export function mapTransportStructures(features, source) {
+  return collect(features, (f, drop) => {
+    const p = f.properties ?? {};
+    if (!f.geometry || f.geometry.type !== 'Point') return drop('no point geometry');
+    const num = clean(p.BID01_BrNum);
+    if (!num) return drop('no id');
+    const design = String(p.N43B_TypofDesignConstMain ?? '').trim();
+    if (!design) return drop('no design type');
+    const kind = /^19\b/.test(design) ? 'culvert' : 'bridge';
+    const inspected = inspectionMonth(p.N90_InspDateMMyyyy);
+    return {type: 'Feature', geometry: f.geometry, properties: {
+      dfm_id: `vt-${num}`, struct_num: num, kind, structure_type: clean(p.A800_BrTyp) || design,
+      ...(kind === 'culvert' ? {passage_rating: 'unknown'} : {}), ...(inspected ? {assessed_on: inspected} : {}), source,
+    }};
+  });
+}
+
+/** VT7: small culverts (under 6 feet). Lines become their midpoint; retired culverts are left out. */
+export function mapSmallCulverts(features, source) {
+  return collect(features, (f, drop) => {
+    const p = f.properties ?? {};
+    if (!hasLine(f)) return drop('no line geometry');
+    if (p.PID == null) return drop('no id');
+    if (p.RETIRE_DATE != null) return drop('retired');
+    const line = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates[0];
+    const [a, b] = [line[0], line[line.length - 1]];
+    const inspected = assessmentDate(p.INSPECTION_DATE);
+    return {type: 'Feature', geometry: {type: 'Point', coordinates: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]}, properties: {
+      dfm_id: `sci-${p.PID}`, pid: p.PID, kind: 'culvert', structure_type: clean(p.MATERIAL) || 'small culvert', passage_rating: 'unknown',
+      ...(inspected ? {assessed_on: inspected} : {}), source,
+    }};
+  });
+}
+
+/** VT8: one record per structure. Lists are given assessed inventory first. */
+export function mergeStructures(lists) {
+  const byId = new Map();
+  let merged = 0;
+  for (const list of lists) for (const f of list) {
+    const k = f.properties.dfm_id, had = byId.get(k);
+    if (!had) { byId.set(k, f); continue; }
+    merged++;
+    const a = had.properties, b = f.properties;
+    const later = [a.assessed_on, b.assessed_on].filter(Boolean).sort().pop();
+    byId.set(k, {...had, properties: {...a, ...(later ? {assessed_on: later} : {}), source: a.source === b.source ? a.source : `${a.source}; ${b.source}`}});
+  }
+  return {features: [...byId.values()].sort((x, y) => (x.properties.dfm_id < y.properties.dfm_id ? -1 : 1)), merged};
 }
 
 /** VT6: the source line recorded on a layer. */
