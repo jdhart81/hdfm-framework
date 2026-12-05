@@ -11,7 +11,8 @@ Crown trees are never cut inside corridors and cores, as [docs/DFM_DEFINITION.md
 - Fixtures: the woodlot's `thin-3` is now `light-thinning`; `select-3` is the same footprint as single-tree selection. The dfm-mcp thinning example is regenerated from it.
 - Web workspace: vendors the 0.4.0 engine (`web/vendor`), as the release check requires. Its 33 tests pass unchanged.
 - Not in this change: publishing 0.4.0 to npm, and VergeCommon's vendored copy. Until those follow, they behave as 0.3.0.
-- 145 tests: 10 new in `test/crown.test.mjs`.
+- Ground truth for a drafted spine (WG1-WG6, XR1-XR6), new in `src/ground.mjs`: `clipSpineToWooded` clips drafted sections to a wooded-ground layer, returns the unwooded parts as gaps that are never habitat, and reports the backbone's share of wooded ground against an optional target band. `crossingsFromInventory` places a crossing where each stream line crosses a road line and sets its passage from a bridge and culvert inventory: `verified` only for an assessed structure that passes, `none` where no structure is recorded. New exports: `clipSpineToWooded`, `crossingsFromInventory`, `GROUND_VERSION` (`dfm-ground-0.4.0`), `STRUCTURE_KINDS`, `PASSAGE_RATINGS`. Additive: the check, the spine and the outlook do not read the module, so their results are unchanged. The results schema in `packages/dfm-schema` does not cover the two new results yet.
+- 159 tests: 10 new in `test/crown.test.mjs`, 14 new in `test/ground.test.mjs`.
 
 ## npm release: dfm-core 0.3.0, dfm-mcp 0.1.0
 

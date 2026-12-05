@@ -4,3 +4,4 @@ export {canonicalJSON, canonicalHash, canonicalHashSync, sha256Hex} from './hash
 export {SCHEMA_VERSION, LAYERS, toLandscapePackage, fromLandscapePackage} from './package.mjs';
 export {deriveSpine, spineNetwork, SPINE_VERSION, SPINE_LINK_KINDS} from './spine.mjs';
 export {projectSpine, climateRoutes, buildOutFrontier, OUTLOOK_VERSION} from './outlook.mjs';
+export {clipSpineToWooded, crossingsFromInventory, GROUND_VERSION, STRUCTURE_KINDS, PASSAGE_RATINGS} from './ground.mjs';
