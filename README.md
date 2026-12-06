@@ -44,7 +44,7 @@ The [Viridis-hosted pilot](https://dendritic-forest-management.jdhart.chatgpt.si
 
 ## Try it from your agent
 
-**Fastest: add the published MCP server.** No clone and no account; it needs Node 22 or later. In Claude Desktop, Cursor or any MCP client:
+**Fastest: add the published MCP server.** No clone and no account; it needs Node 22 or later. The server and the engine are experimental 0.x releases. In Claude Desktop, Cursor or any MCP client:
 
 ```json
 {"mcpServers": {"dfm": {"command": "npx", "args": ["-y", "@viridisconservation/dfm-mcp"]}}}
