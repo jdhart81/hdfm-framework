@@ -2,7 +2,7 @@
 
 # Dendritic Forest Management
 
-[![DFM checks](https://github.com/jdhart81/hdfm-framework/actions/workflows/dfm-checks.yml/badge.svg)](https://github.com/jdhart81/hdfm-framework/actions/workflows/dfm-checks.yml)
+[![DFM checks](https://github.com/jdhart81/hdfm-framework/actions/workflows/dfm-checks.yml/badge.svg)](https://github.com/jdhart81/hdfm-framework/actions/workflows/dfm-checks.yml) [![npm](https://img.shields.io/npm/v/@viridisconservation/dfm-mcp?label=dfm-mcp)](https://www.npmjs.com/package/@viridisconservation/dfm-mcp) [![Dendritic Forest Management MCP server on Glama](https://glama.ai/mcp/servers/jdhart81/hdfm-framework/badges/score.svg)](https://glama.ai/mcp/servers/jdhart81/hdfm-framework)
 
 **Open-source landscape planning, beginning with existing roads and waterways.**
 
@@ -43,6 +43,16 @@ Open **http://127.0.0.1:4173/map**. Local projects are stored in `.data/dfm.sqli
 The [Viridis-hosted pilot](https://dendritic-forest-management.jdhart.chatgpt.site/map) currently requires owner access; it is not a public signup service. Self-hosting remains available independently.
 
 ## Try it from your agent
+
+**Fastest: add the published MCP server.** No clone and no account; it needs Node 22 or later. The server and the engine are experimental 0.x releases. In Claude Desktop, Cursor or any MCP client:
+
+```json
+{"mcpServers": {"dfm": {"command": "npx", "args": ["-y", "@viridisconservation/dfm-mcp"]}}}
+```
+
+Then ask your agent to run `check_plan` on the `woodlot-clearcut` example, then on `woodlot-thinning`. See the [MCP server README](packages/dfm-mcp/README.md) for its tools.
+
+**Or run the engine from a checkout:**
 
 A coding agent, or you, can install the engine and check harvest plans against the corridors of a bundled fictional woodlot. This needs Node 22 or later and no account.
 
