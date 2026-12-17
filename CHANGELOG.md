@@ -1,5 +1,10 @@
 # Releases
 
+## Site: release-versioned styles and scripts; the globe cannot size itself
+
+- Fix: on a high-density screen, a browser that still held an older stylesheet drew the home page as a blank, enormously wide page. The globe canvas took its layout width from its own pixel size and doubled on every pass. Its size is now capped and held to its container.
+- Every page now names the release on its stylesheet and script addresses (`?v=` plus a hash of all styles and scripts), so a page is only ever drawn with the files it was built with.
+
 ## Site: pages, styles and scripts revalidate on every visit
 
 - Fix: a returning visitor could get a new page with the previous release's stylesheet or scripts for some minutes after a release, which drew the home page wrongly (the globe and its fallback map both showing, the tour not starting). The server now sends `Cache-Control: no-cache` for everything except fonts, so the browser checks each file before reuse. Unchanged files still come back as a short 304.

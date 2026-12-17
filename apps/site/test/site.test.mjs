@@ -47,7 +47,7 @@ const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
   for (const [name, h] of Object.entries(html)) {
-    assert.deepEqual(scriptTags(h), (SCRIPT_PAGES[name] ?? []).map(src => `<script type="module" src="${src}">`), `${name}: only its first-party modules`);
+    assert.deepEqual(scriptTags(h).map(t => t.replace(/\?v=[0-9a-f]{10}"/, '"')), (SCRIPT_PAGES[name] ?? []).map(src => `<script type="module" src="${src}">`), `${name}: only its first-party modules`);
     const loaded = h.replace(/<link rel="canonical"[^>]*>/g, '');
     assert.doesNotMatch(loaded, /<(?:link|img|source)[^>]+(?:href|src)="https?:/i, name);
   }
@@ -133,7 +133,7 @@ test('no inline styles, inline scripts or event handlers, which the site CSP wou
     assert.doesNotMatch(h, /<style[\s>]/, `${name}: <style> element`);
     assert.doesNotMatch(h, /\son[a-z]+="/, `${name}: event handler attribute`);
     // A script element is a module with a src and no body, so nothing inline needs 'unsafe-inline'.
-    assert.doesNotMatch(h.replace(/<script type="module" src="\/js\/[\w-]+\.js"><\/script>/g, ''), /<script/i, `${name}: inline or non-module script`);
+    assert.doesNotMatch(h.replace(/<script type="module" src="\/js\/[\w-]+\.js\?v=[0-9a-f]{10}"><\/script>/g, ''), /<script/i, `${name}: inline or non-module script`);
   }
 });
 
@@ -629,4 +629,23 @@ test('pages, styles and scripts are revalidated on every visit, so a release is 
   // Only the fonts, which never change under the same name, may be kept without asking.
   assert.equal((conf.match(/max-age/g) || []).length, 1);
   assert.match(conf, /location \/fonts\/ \{ add_header Cache-Control "public, max-age=31536000, immutable"/);
+});
+
+test('every page names the release on its stylesheet and scripts, and the globe cannot size itself', async () => {
+  let version;
+  for (const [name, h] of Object.entries(html)) {
+    const css = h.match(/<link rel="stylesheet" href="\/styles\.css\?v=([0-9a-f]{10})">/);
+    assert.ok(css, `${name}: versioned stylesheet`);
+    version ??= css[1];
+    assert.equal(css[1], version, `${name}: one version across the release`);
+    for (const tag of scriptTags(h)) assert.ok(tag.includes(`?v=${version}"`), `${name}: ${tag}`);
+    assert.doesNotMatch(h, /\{\{version\}\}/);
+  }
+  // A canvas whose pixel size set its own layout width doubled without end on a high-density screen
+  // when the stylesheet was stale. The size is capped and the canvas is held to its container.
+  const view = await readFile(path.join(siteRoot, 'src', 'js', 'globe-view.js'), 'utf8');
+  assert.match(view, /Math\.min\(Math\.round\(box\.width\), MAX_SIZE\)/);
+  assert.match(view, /canvas\.style\.maxWidth = '100%'/);
+  const {MAX_SIZE} = await import(path.join(siteRoot, 'src', 'js', 'globe-net.js')).then(() => ({MAX_SIZE: Number(view.match(/MAX_SIZE = (\d+)/)[1])}));
+  assert.ok(MAX_SIZE <= 1200);
 });
