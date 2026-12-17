@@ -13,26 +13,27 @@ scripts: /js/tour.js
 </section>
 
 <section id="tour-section" aria-label="The system in six steps">
-<div class="tour" id="tour">
+<div class="tour" id="tour" data-tour>
 <figure class="tour-figure">
 <!--#include system-stage.html-->
 <figcaption>
-<div class="tour-controls" id="tour-controls" hidden>
-<button type="button" id="tour-prev" aria-label="Previous step">Back</button>
-<button type="button" id="tour-play" aria-pressed="true">Pause</button>
-<button type="button" id="tour-next" aria-label="Next step">Next</button>
-<span class="tour-count" id="tour-count" aria-live="polite">Step 1 of 6</span>
+<div class="tour-controls" hidden>
+<button type="button" data-act="prev" aria-label="Previous step">Back</button>
+<button type="button" data-act="play" aria-pressed="true">Pause</button>
+<button type="button" data-act="next" aria-label="Next step">Next</button>
+<span class="tour-count" aria-live="polite">Step 1 of 6</span>
 </div>
+<p class="tour-readout" aria-live="polite"></p>
 <span class="caption-note">Illustration on a fictional watershed, not a real site. The moving dots in the last step show the aim; they are not a measurement.</span>
 </figcaption>
 </figure>
 <ol class="tour-steps" id="tour-steps">
-<li><p class="chip plain">The starting point</p><h3>Islands in working woods</h3><p>Four patches of old forest, nine owners, one road. Each owner plans harvests alone, so a sensible cut on one woodlot can sever the only strip of forest between two remnants, and nobody sees it happen.</p></li>
-<li><p class="chip planned">Atlas: being designed</p><h3>Map the remnants and the lines between them</h3><p>Find every old-growth candidate, then trace the lines that could join them: streams first, because they already branch and their banks are the least-worked ground, then the ridges and saddles that link one valley to the next.</p></li>
-<li><p class="chip live">Design: running today</p><h3>Draw the spine</h3><p>Corridors follow those lines, wider where the river is larger, with links over the ridges to close loops. On this watershed the spine and its cores come to about 22 percent of the land. The engine reports the share, the weak points and the widths it can serve.</p></li>
-<li><p class="chip live">Commit: running today</p><h3>Sign it up, one woodlot at a time</h3><p>A drawn spine is a proposal. Each owner who joins commits their own stretch, and the engine names the neighbor whose land would complete the next link. No land is in the spine without its owner's consent.</p></li>
-<li><p class="chip live">Check: running today</p><h3>Keep the land working</h3><p>Harvest goes on outside the spine. Every plan is checked first: the upland stands pass, and the one stand that would cut the main river corridor is named and stopped before the saw starts. Paying owners for the ground they retain is the layer still to be built.</p></li>
-<li><p class="chip open">Prove: not started</p><h3>Measure whether genes move</h3><p>Retained forest ages toward old growth, and the aim is that populations in the remnants exchange genes along it again. That can only be shown by sampling in the field over generations. Until it is, this is the aim and not a result.</p></li>
+<li data-readout="Four remnants. No pair of them is linked."><p class="chip plain">The starting point</p><h3>Islands in working woods</h3><p>Four patches of old forest, nine owners, one road. Each owner plans harvests alone, so a sensible cut on one woodlot can sever the only strip of forest between two remnants, and nobody sees it happen.</p></li>
+<li data-readout="Fourteen candidate lines: twelve streams and two ridge links."><p class="chip planned">Atlas: being designed</p><h3>Map the remnants and the lines between them</h3><p>Find every old-growth candidate, then trace the lines that could join them: streams first, because they already branch and their banks are the least-worked ground, then the ridges and saddles that link one valley to the next.</p></li>
+<li data-readout="About 22 percent of the land. All six pairs linked on paper."><p class="chip live">Design: running today</p><h3>Draw the spine</h3><p>Corridors follow those lines, wider where the river is larger, with links over the ridges to close loops. On this watershed the spine and its cores come to about 22 percent of the land. The engine reports the share, the weak points and the widths it can serve.</p></li>
+<li data-readout="Nine of nine woodlots joined. All six pairs linked through committed ground."><p class="chip live">Commit: running today</p><h3>Sign it up, one woodlot at a time</h3><p>A drawn spine is a proposal. Each owner who joins commits their own stretch, and the engine names the neighbor whose land would complete the next link. No land is in the spine without its owner's consent.</p></li>
+<li data-readout="Six upland stands harvested. One stand stopped."><p class="chip live">Check: running today</p><h3>Keep the land working</h3><p>Harvest goes on outside the spine. Every plan is checked first: the upland stands pass, and the one stand that would cut the main river corridor is named and stopped before the saw starts. Paying owners for the ground they retain is the layer still to be built.</p></li>
+<li data-readout="Gene flow: not yet measured."><p class="chip open">Prove: not started</p><h3>Measure whether genes move</h3><p>Retained forest ages toward old growth, and the aim is that populations in the remnants exchange genes along it again. That can only be shown by sampling in the field over generations. Until it is, this is the aim and not a result.</p></li>
 </ol>
 </div>
 </section>

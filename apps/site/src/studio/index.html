@@ -13,6 +13,15 @@ scripts: /js/studio.js
 </section>
 
 <section id="studio" class="studio" aria-label="Design Studio">
+<div class="guide" id="studio-guide" hidden>
+<p class="guide-title">New here? Three presses show the whole idea.</p>
+<ol>
+<li><button type="button" id="g-break">Break the corridor</button><span>Plan a harvest across the main river and watch the check fail.</span></li>
+<li><button type="button" id="g-why">See what one loss does</button><span>Find the places where a single blowdown would split the forest.</span></li>
+<li><button type="button" id="g-fix">Fix the plan</button><span>Move the harvest to the uplands and pass.</span></li>
+</ol>
+<button type="button" class="guide-close" id="g-close">Hide this</button>
+</div>
 <div id="studio-app" class="studio-grid" data-tab="design">
 
 <div class="studio-controls">
@@ -104,6 +113,8 @@ scripts: /js/studio.js
 <p class="status-word" id="studio-status-word">Starting</p>
 <p id="studio-status-note">Loading the engine.</p>
 </div>
+<div class="progress" aria-hidden="true"><span></span></div>
+<p class="stage" id="studio-stage" aria-live="polite"></p>
 <ul id="studio-reasons" class="reasons" hidden></ul>
 <details id="studio-warnings-box" hidden><summary>Warnings from the engine</summary><ul id="studio-warnings" class="reasons"></ul></details>
 

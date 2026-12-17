@@ -94,7 +94,9 @@ jobs:
           curl -fsS http://127.0.0.1:8080/studio/ | grep -q 'Design a spine, then try to break it'
           curl -fsS http://127.0.0.1:8080/why/ | grep -q 'has not been tested in the field'
           curl -fsS http://127.0.0.1:8080/system/ | grep -q 'From scattered old growth to one connected spine'
-          for f in js/studio.js js/studio-worker.js js/system-engine.js js/tour.js vendor/dfm-engine.js; do curl -sSI "http://127.0.0.1:8080/$f" | grep -i '^content-type' | grep -qi javascript; done
+          curl -fsS http://127.0.0.1:8080/method/ | grep -q 'How the check works, and what it counts'
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'An illustration, not a map'
+          for f in js/studio.js js/studio-worker.js js/system-engine.js js/tour.js js/globe.js js/globe-view.js js/zoom.js js/globe-net.js vendor/dfm-engine.js vendor/globe-kit.js; do curl -sSI "http://127.0.0.1:8080/$f" | grep -i '^content-type' | grep -qi javascript; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/missing)" = 404
           docker rm -f site
   research-implementation:

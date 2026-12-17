@@ -1,5 +1,15 @@
 # Releases
 
+## Site: globe hero, the ladder of scales and a map-first studio (unreleased, not deployed)
+
+- Home page hero is now a turning globe with a branching network growing in each of thirty forest regions, labelled as an illustration of the aim. Networks stay inside their own region and on land; the picture comes from a fixed seed and is tested. A new section walks the scales from one tree to the Earth and marks which the software reaches today.
+- New `/method/` page takes the check's five steps, the biome rules and the native old-growth rules off the home page, which links to them. The header's "The check" link becomes "The method".
+- Design Studio: the map now leads, with controls and results in a sidebar. A progress bar and a line saying what the engine is doing show during each run. A three-press guide (break the corridor, see what one loss does, fix the plan) greets new visitors.
+- The ladder of scales is now a stepped zoom: tree, woodlot and watershed drawn from the fictional watershed, a sketched region, then the globe pulling back to the continent and the Earth. Each step marks where the step before sits.
+- The six-step tour on `/system/` shows a one-line reading of the example at each step; every figure is tested against the fixture and the engine.
+- A short offer near the top of the home page sends real-landscape work to Viridis. No price on this site.
+- `npm run vendor:globe`; 37 site tests (3 new).
+
 ## Site: Design Studio and the case for a spine (unreleased, not deployed)
 
 dendriticforest.com becomes a sales page and a design hub (`apps/site`).

@@ -3,6 +3,7 @@ title: Dendritic Forest Management: keep the woods working, reconnect the old gr
 description: An open-source check that keeps working woods connected: it maps an old-growth spine of native habitat along rivers and ridges, checks every harvest plan against it, and never counts a plantation as old growth.
 path: /
 nav: home
+scripts: /js/globe.js /js/zoom.js /js/tour.js
 ---
 <main id="main">
 <section class="hero" id="top">
@@ -15,7 +16,45 @@ nav: home
 </div>
 <p class="hero-links"><a href="/system/">Watch how the system works</a> <a href="#use">Check a harvest plan</a> <a href="/unbroken/">Join Unbroken Woods</a></p>
 </div>
-<!--#include map.svg.html-->
+<div class="hero-visual">
+<figure class="globe-figure">
+<canvas id="globe" class="globe" width="560" height="560" role="img" tabindex="0" aria-label="The Earth turning. In each of thirty forest regions a small branching network of lines grows from one point until it joins the nearby points, with one loop. Use the arrow keys to turn the globe."></canvas>
+<figcaption>What we are building toward, drawn: a spine in every forest region, grown one node at a time. An illustration, not a map. Places are approximate and no line is a mapped route. Drag to turn.</figcaption>
+</figure>
+<div class="globe-fallback"><!--#include map.svg.html--></div>
+</div>
+</section>
+
+<section id="scales">
+<p class="eyebrow">From the micro to the macro</p>
+<h2>One tree, one woodlot, one watershed, and on up</h2>
+<p class="lede">The same pattern repeats at every scale. The software works at the first three today. The larger scales are what the first three add up to, if enough owners join.</p>
+<div class="tour zoom" id="zoom" data-tour>
+<figure class="tour-figure">
+<div class="zoom-stage">
+<!--#include zoom-scenes.html-->
+<canvas id="zoom-globe" class="zoom-scene zg" width="560" height="560" role="img" aria-label="The globe seen from three distances: one forest region with its branching network, then the continent with a network in each of its forest regions, then the whole Earth turning."></canvas>
+</div>
+<figcaption>
+<div class="tour-controls" hidden>
+<button type="button" data-act="prev" aria-label="Zoom in one step">Zoom in</button>
+<button type="button" data-act="play" aria-pressed="true">Pause</button>
+<button type="button" data-act="next" aria-label="Zoom out one step">Zoom out</button>
+<span class="tour-count" aria-live="polite">Step 1 of 6</span>
+</div>
+<span class="caption-note">Drawings on a fictional watershed, then the globe. The gold outline marks where the step before sits. The region, continent and Earth are illustrations of the aim, not maps.</span>
+</figcaption>
+</figure>
+<ol class="tour-steps">
+<li><p class="chip live">A seed source</p><h3>A tree</h3><p>An old tree holds the genetics of its place and drops the seed that carries them on.</p></li>
+<li><p class="chip live">Runs today</p><h3>A woodlot</h3><p>One owner keeps their stretch of corridor standing and goes on working the rest.</p></li>
+<li><p class="chip live">Runs today</p><h3>A watershed</h3><p>Neighbors' stretches join into one branching spine, checked before every harvest.</p></li>
+<li><p class="chip planned">Being designed</p><h3>A region</h3><p>Wide trunks join the watersheds that hold the largest remnants, across the divides between them.</p></li>
+<li><p class="chip open">The aim</p><h3>A continent</h3><p>Every forest region with a spine of its own, each made of its own native species.</p></li>
+<li><p class="chip open">The aim</p><h3>The Earth</h3><p>Old-growth genetics reconnected region by region, one node at a time.</p></li>
+</ol>
+</div>
+<p class="small">Nobody has mapped where the regional and continental corridors would run; that is the atlas we have still to build. <a href="/system/">See how the system fits together.</a></p>
 </section>
 
 <section class="band tiles-band" aria-label="The method in three numbers">
@@ -36,6 +75,11 @@ nav: home
 <div class="ledger carbon"><h3>The carbon and risk ledger</h3><p>Old forest keeps taking up carbon. Retained ground can earn income that does not move with log prices, where a carbon program's rules allow it. DFM supplies the map evidence; it sells and issues nothing.</p><p class="chip depends">Depends on the program and the market</p></div>
 </div>
 <p><a class="button" href="/why/">Read the case, and run the break-even numbers</a></p>
+</section>
+
+<section class="offer" id="offer" aria-label="Bring a landscape">
+<p class="offer-text"><strong>Have a landscape in mind?</strong> Viridis maps the cores and corridors on a real ownership, runs the check and walks you through what a spine would take and what it would keep.</p>
+<p class="offer-actions"><a class="button primary" href="https://viridisconservation.com/organizations">Bring a landscape to Viridis</a> <a class="button" href="/unbroken/#pilot">Offer a woodlot for the first season</a></p>
 </section>
 
 <section id="studio-teaser" class="feature">
@@ -73,40 +117,14 @@ nav: home
 <div class="state fail"><h3>Fail <span>a link breaks</span></h3><p>A unit cuts a corridor, narrows it below the minimum width, clears a core, or enters retained forest unpermitted. The check names each unit responsible and maps the lost corridor.</p></div>
 <div class="state incomplete"><h3>Incomplete <span>inputs missing</span></h3><p>A layer is missing, a geometry is wrong, or no source is recorded for the minimum width. The check never reports a pass it could not establish.</p></div>
 </div>
+<p><a class="button" href="/method/#how">How the check works, step by step</a></p>
 </section>
 
-<section id="how">
-<h2>How the check works</h2>
-<ol class="steps">
-<li><p><strong>Map what is there.</strong> Core areas, retained corridors along streams and between stands, roads, open water and road crossings, each with its source.</p></li>
-<li><p><strong>Set the minimum width.</strong> A site parameter in meters, with a recorded reason such as a co-op policy or a forester's recommendation.</p></li>
-<li><p><strong>Remove what interrupts forest.</strong> Road surfaces and open water come out. A road keeps a corridor only where a crossing is recorded on it, and an assumed crossing is flagged for field checking.</p></li>
-<li><p><strong>Draw in the plan.</strong> Each treatment unit comes out of the forest unless it is a recorded light treatment, such as thinning beneath the canopy with a stated reason. A treatment that cuts crown trees is never one.</p></li>
-<li><p><strong>Test every link.</strong> Two cores are linked when a strip of forest the minimum width runs all the way between them. Links present today but missing after the plan fail the check.</p></li>
-</ol>
-<p class="small">Every result records the engine version and a checksum of its inputs, so the same inputs always give the same answer.</p>
-</section>
-
-<section id="biomes">
-<h2>Prairie, savanna and flat country</h2>
-<p class="lede">The same rules hold where the land is flat and the habitat is grass. A corridor is habitat at least the minimum width across, a road cuts it unless a crossing is recorded, and every number comes with its source. Old growth is not only forest: prairie and savanna that have never been plowed are old-growth grassland, and once plowed they recover slowly, if at all.</p>
-<dl class="terms">
-<dt>Stepping stones</dt><dd>Where habitat survives as patches, record the gap the species you plan for will cross, from a dispersal study. Patches within that gap count as linked. A gap never crosses a road without a recorded crossing.</dd>
-<dt>Links on flat land</dt><dd>Swales, escarpments, moraines and shorelines carry links, and so do rights-of-way, field margins and hedgerows, each as wide as the land allows.</dd>
-<dt>Never-plowed ground</dt><dd>A remnant recorded as never plowed or cleared counts at old-growth age from the start. Restored prairie waits for its age, like a replanted stand.</dd>
-<dt>Fire and grazing</dt><dd>Prescribed burns, prescribed grazing, late-season mowing and brush management keep grassland open. With a recorded permission and reason they are upkeep, not a break. Plowing a patch is a break, and the check names the unit.</dd>
-<dt>Beyond the map</dt><dd>On flat land, warming moves the conditions species need farther and faster than in hill country, so cooler ground usually lies past the edge of the landscape. An exit marks where the spine continues into the next landscape, and climate routes can end there.</dd>
-</dl>
-</section>
-
-<section id="native">
-<h2>Old growth of the place's own species</h2>
-<p class="lede">Only about a third of the world's forest is still primary forest, and nearly half of planted forest is plantation: one or two species, even-aged and in rows. Neither becomes old growth by standing long enough. The spine is meant to regrow old growth of each place's own trees and plants, so the engine records how habitat began and what it is made of.</p>
-<dl class="terms">
-<dt>Plantations</dt><dd>Record each stand's origin, with its source: naturally regenerating, planted, or plantation, as FAO defines them. A plantation still counts as a corridor today, but never counts at old-growth age in a projection, however old it gets.</dd>
-<dt>Native share</dt><dd>Record the share of each stand's cover in native species, from a vegetation survey, and set the share your co-op requires. Habitat below it never counts at old-growth age, even a never-plowed prairie overrun by introduced grasses.</dd>
-<dt>Native planting</dt><dd>A restoration planting inside a corridor can list its species, each with its native status from a source such as a state flora; your co-op can require the list. If one species is introduced, the planting is not permitted there, and the check names the unit and says why.</dd>
-</dl>
+<section id="everywhere">
+<div class="split">
+<div><h2>Forest, prairie and flat country</h2><p>The same rules hold where the habitat is grass. A corridor is habitat at least the minimum width across, a road cuts it unless a crossing is recorded, and never-plowed prairie counts as old growth from the start.</p><p><a href="/method/#biomes">How it works in other biomes</a></p></div>
+<div><h2>Old growth of the place's own species</h2><p>A plantation never becomes old growth by standing long enough. The engine records how each stand began and what it is made of, and a corridor is never replanted with introduced species.</p><p><a href="/method/#native">How native old growth is recorded</a></p></div>
+</div>
 </section>
 
 <section id="use">
