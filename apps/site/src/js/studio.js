@@ -22,6 +22,7 @@ const lotName = id => id.replace('woodlot-', 'Woodlot ');
 const COMPASS = {N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest'};
 const TABS = ['design', 'test', 'commit', 'harvest'];
 const WANT = {design: [], test: ['climate', 'network'], commit: ['frontier'], harvest: []};
+const STAGE = {climate: 'Tracing each core\'s route to cooler ground.', network: 'Testing every stretch for a single point of failure.', frontier: 'Working out which neighbor to invite next.'};
 
 const app = $('studio-app');
 const state = {...structuredClone(DEFAULT_DESIGN), reachM: 100, years: 0, term: 'contract', tab: 'design', units: Object.fromEntries(UNITS.map(u => [u.id, 'off']))};
@@ -36,12 +37,12 @@ function spawn() {
   worker.onmessage = ({data}) => {
     if (data.type === 'init') { if (!base) { base = data; drawBase(); $('studio-engine').textContent = `${data.engine} and ${data.spineEngine}, bundled from ${data.bundledFrom}`; run(); } return; }
     if (data.type === 'error') { busy = false; fail(`The engine stopped: ${data.message}`); return; }
-    if (data.type === 'sweep') { busy = false; showSweep(data.sweep); app.classList.remove('checking'); run(); return; }
+    if (data.type === 'sweep') { busy = false; showSweep(data.sweep); app.classList.remove('checking'); stage(''); run(); return; }
     if (data.key !== got.key) return;
-    if (data.type === 'spine') { spine = data; drawSpine(); drawReach(); showGeometry(); if (data.status !== 'ok') showIncomplete(data.reasons); }
-    else if (data.type === 'check') { got.check = data; showCheck(); }
-    else if (data.type === 'done') { busy = false; app.classList.remove('checking'); }
-    else { got[data.type] = data[data.type]; ({network: showNetwork, climate: showClimate, frontier: showFrontier})[data.type](); }
+    if (data.type === 'spine') { spine = data; drawSpine(); drawReach(); showGeometry(); if (data.status !== 'ok') showIncomplete(data.reasons); else stage('Checking every link between core areas.'); }
+    else if (data.type === 'check') { got.check = data; showCheck(); const rest = WANT[state.tab].filter(w => !got[w]); stage(rest.length ? STAGE[rest[0]] : ''); }
+    else if (data.type === 'done') { busy = false; app.classList.remove('checking'); stage(''); }
+    else { got[data.type] = data[data.type]; ({network: showNetwork, climate: showClimate, frontier: showFrontier})[data.type](); const rest = WANT[state.tab].filter(w => !got[w]); if (rest.length) stage(STAGE[rest[0]]); }
   };
   worker.postMessage({type: 'init', seq: 0});
 }
@@ -58,8 +59,10 @@ function run() {
   busy = true;
   app.classList.add('checking');
   if (!got.check) { $('studio-status').className = 'status working'; $('studio-status-word').textContent = 'Checking'; $('studio-status-note').textContent = 'The engine is testing every link between core areas.'; }
+  stage(got.check ? STAGE[want[0]] : 'Drafting the spine along the streams.');
   worker.postMessage({type: 'run', seq: ++seq, key, design: d, want});
 }
+const stage = text => { $('studio-stage').textContent = text; };
 function fail(message) { app.classList.remove('checking'); $('studio-status').className = 'status incomplete'; $('studio-status-word').textContent = 'Not run'; $('studio-status-note').textContent = message; }
 
 // ---- Map ----
@@ -340,11 +343,17 @@ $('c-term').addEventListener('change', e => { state.term = e.target.value; showT
 $('c-sweep').addEventListener('click', () => {
   if (busy) { worker.terminate(); spawn(); }
   busy = true; app.classList.add('checking');
-  $('m-sweep-box').hidden = false; $('m-sweep-note').textContent = 'Running the check at 50, 100, 150 and 200 m.';
+  $('m-sweep-box').hidden = false; $('m-sweep-note').textContent = 'Running the check at 50, 100, 150 and 200 m.'; stage('Running the check at four corridor widths.');
   worker.postMessage({type: 'sweep', seq: ++seq, design: design()});
 });
 for (const [key, preset] of Object.entries(PRESETS)) $(`p-${key}`).addEventListener('click', () => { for (const u of UNITS) state.units[u.id] = preset.units[u.id] ?? 'off'; drawUnits(); run(); });
 $('p-clear').addEventListener('click', () => { for (const u of UNITS) state.units[u.id] = 'off'; drawUnits(); run(); });
 for (const [id, lots] of [['j-three', DEFAULT_DESIGN.joined], ['j-all', WOODLOTS], ['j-none', []]]) $(id).addEventListener('click', () => { state.joined = [...lots]; drawLots(); run(); });
 $('studio-download').addEventListener('click', e => { if (!pkgUrl) e.preventDefault(); });
+// The guide: three presses that walk a new visitor through fail, why, and pass.
+const plan = key => { for (const u of UNITS) state.units[u.id] = PRESETS[key].units[u.id] ?? 'off'; drawUnits(); };
+const guide = {'g-break': () => { plan('fail'); setTab('harvest'); }, 'g-why': () => setTab('test'), 'g-fix': () => { plan('pass'); setTab('harvest'); }};
+for (const [id, act] of Object.entries(guide)) $(id).addEventListener('click', () => { act(); $(id).classList.add('done'); $('studio-svg').scrollIntoView({block: 'nearest'}); });
+$('g-close').addEventListener('click', () => { $('studio-guide').hidden = true; });
+$('studio-guide').hidden = false;
 document.documentElement.classList.add('studio-on');
