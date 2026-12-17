@@ -18,6 +18,9 @@ const ease = t => t * t * (3 - 2 * t);
  *   rotation is d3's [lambda, phi]: the view is centered on [-lambda, -phi]. grow: false shows every network complete.
  * @returns {{setView(view: {rotation?, zoom?, spin?}, ms?: number): void, restart(): void}}
  */
+/** Largest globe drawn, in CSS pixels. */
+export const MAX_SIZE = 1000;
+
 export function createGlobe(canvas, {rotation = [62, -22], zoom = 1, spin = true, grow = true, drag = true} = {}) {
   const ctx = canvas.getContext('2d');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -67,7 +70,12 @@ export function createGlobe(canvas, {rotation = [62, -22], zoom = 1, spin = true
   function fit() {
     const box = canvas.getBoundingClientRect();
     if (!box.width) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 2); size = Math.round(box.width);
+    // Never let the drawing size feed the layout size: if the stylesheet is missing or old, a canvas whose
+    // pixel size sets its own width would double on every pass on a high-density screen. Bounded twice over.
+    const next = Math.min(Math.round(box.width), MAX_SIZE);
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (next === size && nextDpr === dpr && canvas.width === Math.round(size * dpr)) return;
+    dpr = nextDpr; size = next;
     canvas.width = canvas.height = Math.round(size * dpr);
     draw(performance.now());
   }
@@ -103,6 +111,7 @@ export function createGlobe(canvas, {rotation = [62, -22], zoom = 1, spin = true
       draw(performance.now());
     });
   }
+  canvas.style.maxWidth = '100%'; canvas.style.height = 'auto';
   new ResizeObserver(fit).observe(canvas);
   new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); }).observe(canvas);
   still.addEventListener('change', () => { draw(performance.now()); wake(); });

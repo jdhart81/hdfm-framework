@@ -2,6 +2,7 @@
 // the Design Studio and the break-even calculator add first-party modules named in front matter.
 import {readFile, writeFile, mkdir, rm, cp, readdir} from 'node:fs/promises';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const src = path.join(root, 'src'), dist = path.join(root, 'dist');
@@ -13,12 +14,24 @@ if (!/^https:\/\/[a-z0-9.-]+\/$/.test(config.vergecommon ?? '')) throw new Error
 // its #first-woodlot section is the Unbroken Woods pilot contact.
 const vergecommonWoodland = new URL('woodland/', config.vergecommon).href;
 const read = f => readFile(path.join(src, f), 'utf8');
+/**
+ * One short hash of every stylesheet and script in the release. It goes on the stylesheet and entry-script
+ * addresses, so a page can only ever be drawn with the styles and scripts it was built with, whatever a
+ * browser has kept from an earlier release.
+ */
+async function releaseVersion() {
+  const h = createHash('sha256');
+  h.update(await readFile(path.join(src, 'styles.css')));
+  for (const dir of ['js', 'vendor']) for (const f of (await readdir(path.join(src, dir))).sort()) { h.update(f); h.update(await readFile(path.join(src, dir, f))); }
+  return h.digest('hex').slice(0, 10);
+}
+const VERSION = await releaseVersion();
 const [head, foot] = await Promise.all([read('partials/head.html'), read('partials/foot.html')]);
 /** Front matter `scripts`: space-separated first-party module paths under /js/. Nothing else can be loaded. */
 function scripts(list, page) {
   return (list ?? '').split(/\s+/).filter(Boolean).map(src => {
     if (!/^\/js\/[\w-]+\.js$/.test(src)) throw new Error(`${page}: script ${src} must be a first-party module under /js/`);
-    return `<script type="module" src="${src}"></script>\n`;
+    return `<script type="module" src="${src}?v=${VERSION}"></script>\n`;
   }).join('');
 }
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -64,7 +77,7 @@ for (const page of await pages()) {
   const html = (head + body + foot)
     .replaceAll('{{title}}', esc(meta.title)).replaceAll('{{description}}', esc(meta.description)).replaceAll('{{path}}', meta.path)
     .replaceAll('{{nav-check}}', nav('check')).replaceAll('{{nav-unbroken}}', nav('unbroken')).replaceAll('{{nav-format}}', nav('format'))
-    .replaceAll('{{nav-why}}', nav('why')).replaceAll('{{nav-studio}}', nav('studio')).replaceAll('{{nav-system}}', nav('system')).replaceAll('{{nav-method}}', nav('method')).replaceAll('{{scripts}}', scripts(meta.scripts, page))
+    .replaceAll('{{version}}', VERSION).replaceAll('{{nav-why}}', nav('why')).replaceAll('{{nav-studio}}', nav('studio')).replaceAll('{{nav-system}}', nav('system')).replaceAll('{{nav-method}}', nav('method')).replaceAll('{{scripts}}', scripts(meta.scripts, page))
     .replaceAll('{{vergecommon}}', esc(config.vergecommon))
     .replaceAll('{{vergecommon-woodland}}', esc(vergecommonWoodland)).replaceAll('{{vergecommon-first-woodlot}}', esc(vergecommonWoodland + '#first-woodlot'))
     // The 404 page is served for every missing address: never indexed, no canonical.
