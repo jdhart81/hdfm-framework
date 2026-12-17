@@ -1,5 +1,13 @@
 # Releases
 
+## Site: open your own landscape
+
+- New page `/studio/open/`: choose or drop a DFM Landscape Package and the page draws it and runs the engine on it in the browser: the corridor check, a spine drafted from the file's stream and link lines, weak points, climate routes, the next holdings to invite and commitment terms. Treatment units can be taken in and out of the plan and each parcel's consent and commitment changed; the changed package, the check result and its receipt download from the page.
+- The file is read by the page and never uploaded. The page makes no network request, uses no storage and puts nothing about the file in its address; a test holds its scripts to that, and the site's Content-Security-Policy (`connect-src 'none'`) refuses a request in any case.
+- Three fictional example packages from the agent server are bundled (`npm run vendor:engine` writes `src/vendor/dfm-examples.js`).
+- Drawing and editing shapes in the browser is not built; the page says so.
+- 41 site tests (1 new).
+
 ## Commitment records, and a studio that saves, shares and prints
 
 Engine (dfm-core, unreleased 0.4.0):

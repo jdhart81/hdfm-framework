@@ -114,6 +114,7 @@ await writeFile(path.join(dist, 'llms.txt'), [
   '',
   `- [Quickstart](${repo}/blob/main/QUICKSTART.md): exact commands and expected output for a landscape assessment, a corridor check and the research toolkit`,
   `- [Design Studio](${config.origin}/studio/): set corridor widths and a harvest plan on a fictional watershed and run the corridor check in the browser; an example for learning, not a tool for real land`,
+  `- [Open your own landscape](${config.origin}/studio/open/): open a DFM Landscape Package in the browser and run the corridor check, weak points, climate routes, next holdings and commitment terms on it; the file is not uploaded`,
   `- [Web workspace](${repo}/blob/main/web/README.md): draw or import layers, compare retention scenarios and export reports; runs locally with no account`,
   `- [MCP server](${repo}/blob/main/packages/dfm-mcp/README.md): run the corridor check and spine analyses from an AI agent on your own machine; read-only, with fictional examples to try`,
   `- [Woodland co-ops on VergeCommon](${vergecommonWoodland}): neighbors check every harvest plan against shared corridor layers; that page says whether woodland projects are open`,

@@ -84,7 +84,8 @@ export function runNetwork(input, engine) {
     loops: n.summary.loops, dendritic: n.summary.dendritic, lengthM: n.summary.lengthM,
     linkedPairs: n.summary.linkedPairs, robustPairs: n.summary.robustPairs, totalPairs: n.summary.totalPairs,
     disturbanceWidthM: n.summary.disturbanceWidthM,
-    weakPoints: n.singlePointsOfFailure.map(w => ({location: w.location, separates: w.separates, nearLines: w.nearLines, extentM: w.extentM})),
+    // Null when the search could not run (no spine lines and no disturbance width to test with).
+    weakPoints: n.singlePointsOfFailure?.map(w => ({location: w.location, separates: w.separates, nearLines: w.nearLines, extentM: w.extentM})) ?? null,
   };
 }
 

@@ -1,0 +1,273 @@
+// Open your own landscape: read a Landscape Package the visitor chooses, draw it, and show what
+// the dfm-core engine says about it. The worker reads the file and runs the engine
+// (own-engine.js); this file draws. The file's contents never leave the page: nothing here makes
+// a network request, and the site's Content-Security-Policy would refuse one.
+import {extentOf, projector, pathOf, areaM2, labelPoint} from './map-fit.js';
+import {PARCEL_CHOICES, MAX_BYTES} from './own-engine.js';
+
+const SVG = 'http://www.w3.org/2000/svg';
+const $ = id => document.getElementById(id);
+const el = (name, attrs = {}, text) => { const n = document.createElementNS(SVG, name); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+const html = (name, cls, text) => { const n = document.createElement(name); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+const pct = n => `${Math.round(n * 100)}%`;
+const ha = m2 => (m2 >= 1e5 ? Math.round(m2 / 1e4).toLocaleString('en-US') : (Math.round(m2 / 1e3) / 10).toLocaleString('en-US'));
+const r1 = n => Math.round(n * 10) / 10;
+const and = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
+const pair = l => `${l.a} and ${l.b}`;
+const WANTS = ['network', 'climate', 'frontier', 'commitments'];
+const STAGE = {network: 'Testing every stretch for a single point of failure.', climate: 'Tracing each core\'s route to cooler ground.', frontier: 'Working out which holding to invite next.', commitments: 'Reading what each commitment holds, and for how long.'};
+
+const app = $('open-app');
+let worker = null, seq = 0, busy = false, file = null; // file: what the worker read
+let plan = {skip: [], parcels: {}, draft: false}, asked = new Set(), got = {key: null};
+let fit = null, pkgUrl = null, resultUrl = null, source = null; // source: {text} or {example}, to reload after a restart
+const layer = {};
+
+function spawn() {
+  worker = new Worker('/js/studio-worker.js', {type: 'module'});
+  worker.onerror = () => fail('The engine could not start in this browser. The mapping workspace runs the same check on your own machine.');
+  worker.onmessage = ({data}) => {
+    if (data.type === 'own-examples') { showExamples(data.examples); return; }
+    if (data.type === 'own-loaded') { opened(data); return; }
+    if (data.type === 'error') { busy = false; fail(`The engine stopped: ${data.message}`); return; }
+    if (data.key !== got.key) return;
+    if (data.type === 'own-draft') { if (data.status !== 'ok') incomplete('The engine could not draft a spine from this file\'s lines, so it reports no result.', data.reasons); else stage('Checking every link between core areas.'); }
+    else if (data.type === 'own-check') { got.check = data; showCheck(); next(); }
+    else if (data.type === 'done') { busy = false; app.classList.remove('checking'); stage(''); }
+    else { got[data.type] = data[data.type]; show[data.type](); next(); }
+  };
+}
+const next = () => { const rest = WANTS.filter(w => asked.has(w) && !got[w]); stage(rest.length ? STAGE[rest[0]] : ''); };
+const stage = text => { $('o-stage').textContent = text; };
+function status(cls, word, note) { $('o-status').className = `status ${cls}`; $('o-status-word').textContent = word; $('o-status-note').textContent = note; }
+function fail(message) { app.classList.remove('checking'); status('incomplete', 'Not run', message); }
+function list(node, items, limit = 8) {
+  node.replaceChildren();
+  for (const t of items.slice(0, limit)) node.append(html('li', '', t));
+  if (items.length > limit) node.append(html('li', 'more', `and ${items.length - limit} more`));
+  node.hidden = !items.length;
+}
+function incomplete(note, reasons) { status('incomplete', 'Incomplete', note); list($('o-reasons'), reasons ?? []); $('o-results').hidden = true; }
+
+// ---- Opening ----
+function load(what) {
+  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false};
+  if (busy) { worker.terminate(); spawn(); busy = false; }
+  app.classList.add('checking');
+  status('working', 'Reading', 'Reading the file in your browser.');
+  list($('o-reasons'), []); $('o-warnings-box').hidden = true; $('o-results').hidden = true; $('o-plan').hidden = true; $('o-facts').hidden = true;
+  worker.postMessage({type: 'own-load', seq: ++seq, ...what});
+}
+async function openFile(f) {
+  if (!f) return;
+  if (f.size > MAX_BYTES) { fail(`That file is ${Math.round(f.size / 1e5) / 10} MB. This page reads packages up to ${MAX_BYTES / 1e6} MB.`); return; }
+  load({text: await f.text()});
+}
+function opened(data) {
+  app.classList.remove('checking');
+  if (data.status !== 'ok') { status('incomplete', 'Not opened', 'This file could not be read as a Landscape Package.'); list($('o-reasons'), data.reasons); drawEmpty(); return; }
+  file = data; plan.draft = data.drafts;
+  const facts = $('o-facts');
+  facts.replaceChildren();
+  const row = (k, v) => { if (v) facts.append(html('dt', '', k), html('dd', '', v)); };
+  row('Landscape', data.name); row('Written by', data.generator); row('Created', data.created?.slice(0, 10));
+  row('Layers', Object.entries(data.counts).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || 'none');
+  facts.hidden = false;
+  drawBase(); drawPlan();
+  $('o-plan').hidden = false;
+  run();
+}
+function showExamples(examples) {
+  const box = $('o-examples');
+  box.replaceChildren();
+  for (const e of examples) { const b = html('button', '', e.name); b.type = 'button'; b.title = e.about; b.addEventListener('click', () => { $('o-file').value = ''; load({example: e.id}); }); box.append(b); }
+}
+
+// ---- Running ----
+function run() {
+  if (!file) return;
+  const key = JSON.stringify(plan);
+  if (key !== got.key) { got = {key}; for (const w of WANTS) $(`o-${w}-box`).hidden = true; for (const name of ['weak', 'routes']) layer[name]?.replaceChildren(); }
+  const want = WANTS.filter(w => asked.has(w) && !got[w]);
+  if (got.check && !want.length) return;
+  if (busy) { worker.terminate(); spawn(); worker.postMessage({type: 'own-load', seq: ++seq, ...source, quiet: true}); }
+  busy = true; app.classList.add('checking');
+  if (!got.check) status('working', 'Checking', 'The engine is testing every link between core areas.');
+  stage(got.check ? STAGE[want[0]] : plan.draft ? 'Drafting the spine along the lines.' : 'Checking every link between core areas.');
+  worker.postMessage({type: 'own-run', seq: ++seq, key, plan, want});
+}
+
+// ---- Map ----
+function drawEmpty() {
+  const svg = $('o-svg');
+  svg.setAttribute('viewBox', '0 0 560 360');
+  svg.replaceChildren(el('title', {id: 'o-svg-title'}, 'No landscape is open.'), el('rect', {class: 'ground', width: 560, height: 360}), el('text', {x: 280, y: 184, 'text-anchor': 'middle', class: 'empty'}, 'Open a file, or drop one here'));
+}
+function drawBase() {
+  const all = Object.values(file.layers).flat(), extent = extentOf(all);
+  if (!extent) { drawEmpty(); return; }
+  fit = projector(extent);
+  const svg = $('o-svg'), to = fit.toXY, L = file.layers;
+  svg.setAttribute('viewBox', `0 0 ${fit.width} ${fit.height}`);
+  svg.replaceChildren(el('title', {id: 'o-svg-title'}, `Map of ${file.name}: ${L.coreAreas.length} core areas, ${L.parcels.length} parcels and ${L.treatments.length} treatment units.`), el('rect', {class: 'ground', width: fit.width, height: fit.height}));
+  for (const name of ['boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
+  for (const f of L.boundary) layer.boundary.append(el('path', {d: pathOf(f.geometry, to)}));
+  for (const f of L.parcels) layer.parcels.append(el('path', {d: pathOf(f.geometry, to), 'data-parcel': f.properties?.dfm_id ?? ''}));
+  for (const f of L.water) layer.water.append(el('path', {d: pathOf(f.geometry, to), class: /Line/.test(f.geometry.type) ? 'line' : 'area'}));
+  for (const f of [...L.streams, ...L.connectors]) layer.streams.append(el('path', {d: pathOf(f.geometry, to), class: f.properties?.stream_order ? `o${Math.min(3, f.properties.stream_order)}` : 'link'}));
+  for (const f of L.roads) layer.roads.append(el('path', {d: pathOf(f.geometry, to), class: 'road'}), el('path', {d: pathOf(f.geometry, to), class: 'road-edge'}));
+  for (const f of L.coreAreas) {
+    layer.cores.append(el('path', {d: pathOf(f.geometry, to), 'data-core': f.properties?.dfm_id ?? ''}));
+    const at = labelPoint(f.geometry, to);
+    if (at && L.coreAreas.length <= 24) layer.labels.append(el('text', {x: r1(at[0]), y: r1(at[1] + 4), 'text-anchor': 'middle'}, f.properties?.dfm_id ?? ''));
+  }
+  for (const f of L.crossings) if (f.geometry?.type === 'Point') { const [x, y] = to(f.geometry.coordinates); layer.crossings.append(el('circle', {cx: r1(x), cy: r1(y), r: 5, class: f.properties?.passage ?? ''})); }
+  const km = n => (Math.round(n / 100) / 10).toLocaleString('en-US');
+  $('o-caption').textContent = `Drawn by this page from the file: about ${km(fit.mPerUnit * (fit.width - 28))} km across at its widest. Nothing is uploaded.`;
+  drawUnits();
+}
+function drawUnits() {
+  layer.units.replaceChildren();
+  const skip = new Set(plan.skip);
+  for (const f of file.layers.treatments) {
+    const id = f.properties?.dfm_id ?? '';
+    layer.units.append(el('path', {d: pathOf(f.geometry, fit.toXY), 'data-unit': id, class: `unit ${skip.has(id) ? 'off' : f.properties?.corridor_permitted === true ? 'light' : 'harvest'}`}));
+  }
+}
+
+// ---- The plan ----
+function drawPlan() {
+  const hasLines = file.counts.streams > 0;
+  $('o-draft-row').hidden = $('o-draft-hint').hidden = !hasLines;
+  $('o-draft').checked = plan.draft;
+  const units = $('o-units');
+  units.replaceChildren();
+  for (const u of file.plan.treatments) {
+    const li = html('li'), label = html('label', 'check'), box = html('input');
+    box.type = 'checkbox'; box.checked = !plan.skip.includes(u.id);
+    box.addEventListener('change', () => { plan = {...plan, skip: box.checked ? plan.skip.filter(x => x !== u.id) : [...plan.skip, u.id].sort()}; drawUnits(); run(); });
+    label.append(box, ` ${u.id}${u.intensity ? `: ${u.intensity}` : ''}${u.permitted ? ', permitted light treatment' : ''}${u.period ? ` (${u.period})` : ''}`);
+    li.append(label); units.append(li);
+  }
+  $('o-units-box').hidden = !file.plan.treatments.length;
+  const parcels = $('o-parcels');
+  parcels.replaceChildren();
+  for (const p of file.plan.parcels.slice(0, 60)) {
+    const li = html('li'), label = html('label', '', p.id), select = html('select');
+    select.id = `o-parcel-${parcels.children.length}`; label.htmlFor = select.id;
+    for (const c of PARCEL_CHOICES) {
+      const o = html('option', '', c.id === 'recorded' ? `As recorded: ${p.consent === 'covered' ? (p.recorded ?? 'consent, nothing signed') : 'no consent'}` : c.label);
+      o.value = c.id; o.selected = (plan.parcels[p.id] ?? 'recorded') === c.id; select.append(o);
+    }
+    select.addEventListener('change', () => { plan = {...plan, parcels: {...plan.parcels, [p.id]: select.value}}; run(); });
+    li.append(label, select); parcels.append(li);
+  }
+  if (file.plan.parcels.length > 60) parcels.append(html('li', 'more', `and ${file.plan.parcels.length - 60} more parcels, kept as the file records them`));
+  $('o-parcels-box').hidden = !file.plan.parcels.length;
+}
+
+// ---- Results ----
+function showCheck() {
+  const {result, drafted, ms, pkg, receipt} = got.check;
+  const before = result.linkedBefore?.length ?? 0, after = result.linkedAfter?.length ?? 0, n = result.cores?.length ?? 0, pairs = (n * (n - 1)) / 2;
+  const planned = file.plan.treatments.length - plan.skip.length;
+  const note = {
+    pass: before ? `${before === 1 ? 'The one link between core areas holds' : `All ${before} links between core areas hold`}${planned ? ' under this plan.' : '. No treatment is in the plan.'}` : 'Nothing is broken, but no core areas are linked at this width to begin with.',
+    fail: 'This plan breaks a link or enters retained habitat without a recorded permission.',
+    incomplete: 'Inputs are missing or wrong, so the engine reports no result.',
+  }[result.status];
+  const hint = !drafted && file.counts.streams && before < pairs ? ' This file has stream and link lines: tick "Draft a spine" to add corridors along them.' : '';
+  status(result.status, {pass: 'Pass', fail: 'Fail', incomplete: 'Incomplete'}[result.status], note + (drafted ? ' The spine was drafted from the file\'s lines for this run.' : hint));
+  list($('o-reasons'), result.reasons ?? []);
+  list($('o-warnings'), result.warnings ?? [], 12);
+  $('o-warnings-box').hidden = !(result.warnings ?? []).length;
+  $('o-results').hidden = result.status === 'incomplete';
+  layer.habitat.replaceChildren(); layer.loss.replaceChildren();
+  for (const f of result.geometry?.features ?? []) {
+    const kind = f.properties?.dfm_layer;
+    if (kind === 'connectivity-loss') layer.loss.append(el('path', {d: pathOf(f.geometry, fit.toXY)}));
+    else if (kind === 'corridor-committed' || kind === 'corridor-proposed') layer.habitat.append(el('path', {d: pathOf(f.geometry, fit.toXY), class: kind === 'corridor-committed' ? 'committed' : 'proposed'}));
+  }
+  const culprits = new Set((result.lostLinks ?? []).flatMap(l => l.causes).concat((result.overlaps ?? []).filter(o => !o.permitted).map(o => o.unit)));
+  for (const p of layer.units.children) p.classList.toggle('culprit', culprits.has(p.dataset.unit));
+  if (result.status === 'incomplete') return;
+  $('o-links').textContent = `${after} of ${before}`;
+  $('o-links-note').textContent = (after < before ? `${before - after} lost under this plan: ${and((result.lostLinks ?? []).map(pair))}.` : 'None lost under this plan.')
+    + (before < pairs ? ` Before any treatment, ${before} of ${pairs} pairs of core areas are linked at ${result.parameters?.minWidthM ?? file.params.minWidthM} m.` : '');
+  if (result.areas) {
+    const b = result.areas.habitatBeforeM2, a = result.areas.habitatAfterM2;
+    const land = file.layers.boundary.length ? {m2: file.layers.boundary.reduce((t, f) => t + areaM2(f.geometry), 0), of: 'the mapped boundary'} : file.layers.parcels.length ? {m2: file.layers.parcels.reduce((t, f) => t + areaM2(f.geometry), 0), of: 'the mapped parcels'} : null;
+    $('o-area').textContent = `${ha(b)} ha${land?.m2 ? `, ${pct(b / land.m2)} of ${land.of}` : ''}`;
+    $('o-area-note').textContent = `${ha(a)} hectares after the plan.${land?.m2 ? ` The design band is 20 to 30 percent of the land; the share here is of ${land.of} (${ha(land.m2)} ha), measured by this page.` : ' The file maps no boundary or parcels, so no share of the land is given.'}`;
+  }
+  $('o-engine').textContent = `${receipt.engine}${receipt.spineEngine ? ` and ${receipt.spineEngine}` : ''}, bundled from ${receipt.bundledFrom}`;
+  $('o-checksum').textContent = `${(result.inputChecksum ?? '').slice(0, 19)}… in ${(ms / 1000).toFixed(1)} s`;
+  const dl = $('o-receipt-list');
+  dl.replaceChildren();
+  const row = (k, v) => dl.append(html('dt', '', k), html('dd', '', v));
+  row('Check engine', receipt.engine); if (receipt.spineEngine) row('Spine engine', receipt.spineEngine); row('Bundled from', receipt.bundledFrom); row('Input checksum', receipt.inputChecksum ?? 'none');
+  for (const p of receipt.parameters) row(p.name, `${typeof p.value === 'object' ? JSON.stringify(p.value) : p.value}${p.source ? ` (source: ${p.source})` : ''}`);
+  $('o-receipt').hidden = false;
+  for (const url of [pkgUrl, resultUrl]) if (url) URL.revokeObjectURL(url);
+  pkgUrl = URL.createObjectURL(new Blob([pkg], {type: 'application/json'}));
+  resultUrl = URL.createObjectURL(new Blob([JSON.stringify({receipt, result}, null, 1)], {type: 'application/json'}));
+  for (const [id, url] of [['o-download', pkgUrl], ['o-download-result', resultUrl]]) { $(id).href = url; $(id).removeAttribute('aria-disabled'); }
+}
+const box = (name, value, note) => { $(`o-${name}-box`).hidden = false; $(`o-${name}`).textContent = value; $(`o-${name}-note`).textContent = note; };
+const show = {
+  network() {
+    const n = got.network;
+    layer.weak.replaceChildren();
+    if (n.status !== 'ok') { box('network', '–', n.reasons?.[0] ?? 'The network could not be analyzed.'); return; }
+    if (!n.weakPoints) { box('network', 'Not tested', n.warnings?.[0] ?? 'The file has no spine lines to test.'); return; }
+    const r = Math.max(8, (n.disturbanceWidthM ?? 0) / 2 / fit.mPerUnit);
+    for (const w of n.weakPoints) { const [x, y] = fit.toXY(w.location); layer.weak.append(el('circle', {cx: r1(x), cy: r1(y), r: r1(r)})); }
+    box('network', String(n.weakPoints.length), n.weakPoints.length
+      ? `One disturbance up to ${n.disturbanceWidthM} m wide at any ring would separate core areas. ${n.robustPairs ?? 0} of ${n.totalPairs} pairs survive any single one. ${n.loops ? `The network has ${n.loops} loop${n.loops === 1 ? '' : 's'}.` : 'With no loops it is a pure tree.'}`
+      : `No single disturbance up to ${n.disturbanceWidthM} m wide separates any pair of core areas.`);
+  },
+  climate() {
+    const c = got.climate;
+    for (const p of layer.cores.children) p.removeAttribute('class');
+    if (c.status !== 'ok') { box('climate', '–', c.reasons?.[0] ?? 'Climate routes could not be traced.'); return; }
+    for (const id of c.flagged) layer.cores.querySelector(`[data-core="${CSS.escape(id)}"]`)?.setAttribute('class', 'flagged');
+    const ok = c.cores.filter(x => x.status === 'route' || x.status === 'coolest').length;
+    box('climate', `${ok} of ${c.cores.length}`, c.flagged.length ? `Flagged, with no linked route to ground cooler by ${c.warmingC ?? 'any amount'}${c.warmingC ? ' °C' : ''}: ${and(c.flagged)}. They are outlined on the map.` : 'Every core is the coolest or is linked to ground cooler by the target.');
+  },
+  frontier() {
+    const f = got.frontier;
+    for (const p of layer.parcels.children) p.classList.remove('next');
+    if (f.status !== 'ok') { box('frontier', '–', f.reasons?.[0] ?? 'The build-out could not be worked out.'); return; }
+    const first = f.frontier[0];
+    if (!first) { box('frontier', 'None', 'No holding without consent touches the spine that has consent.'); return; }
+    layer.parcels.querySelector(`[data-parcel="${CSS.escape(first.parcel)}"]`)?.classList.add('next');
+    box('frontier', first.direction ? `${first.parcel}, to the ${first.direction}` : first.parcel,
+      `${first.completesLinks.length ? `Joining alone, it would complete ${first.completesLinks.length} link${first.completesLinks.length === 1 ? '' : 's'}: ${and(first.completesLinks.map(pair))}.` : 'No single holding completes a link by itself yet; this one adds the most spine.'} ${pct(f.committed.share)} of the mapped spine is on parcels with consent. It is outlined on the map.`);
+  },
+  commitments() {
+    const c = got.commitments, ul = $('o-timeline');
+    ul.replaceChildren(); ul.hidden = true;
+    if (c.status !== 'ok') { box('commitments', '–', c.reasons?.[0] ?? 'The commitments could not be read.'); return; }
+    const signed = c.parcels.filter(p => p.status === 'committed'), only = c.parcels.filter(p => p.status === 'consent-only'), s = c.summary;
+    box('commitments', pct(s.share), (signed.length ? `${signed.length} parcel${signed.length === 1 ? ' has' : 's have'} an instrument and a term on record, holding ${ha(s.committedM2)} of ${ha(s.mappedSpineM2)} hectares of mapped spine and ${s.links.length} link${s.links.length === 1 ? '' : 's'}.` : 'No parcel has an instrument and a term on record, so nothing here is called committed.')
+      + (only.length ? ` ${only.length} ${only.length === 1 ? 'has' : 'have'} consent with nothing signed: counted by the check, not called committed.` : '')
+      + (s.reachesOldGrowthAgeM2 != null && signed.length ? ` ${ha(s.reachesOldGrowthAgeM2)} committed hectares reach old-growth age before their term ends.` : ''));
+    for (const t of c.timeline) ul.append(html('li', '', `${t.year === c.asOf ? `Today (${t.year})` : `From ${t.year}, after ${and(t.ended)} end${t.ended.length === 1 ? 's' : ''}`}: ${ha(t.spineM2)} hectares, ${t.links.length} link${t.links.length === 1 ? '' : 's'}.`));
+    ul.hidden = !signed.length;
+  },
+};
+
+// ---- Controls ----
+$('o-file').addEventListener('change', e => openFile(e.target.files?.[0]));
+const drop = $('o-drop');
+for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.add('dropping'); });
+for (const type of ['dragleave', 'drop']) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('dropping'); });
+drop.addEventListener('drop', e => openFile(e.dataTransfer?.files?.[0]));
+$('o-draft').addEventListener('change', e => { plan = {...plan, draft: e.target.checked}; run(); });
+for (const w of WANTS) $(`o-ask-${w}`).addEventListener('click', () => { asked.add(w); run(); });
+for (const id of ['o-download', 'o-download-result']) $(id).addEventListener('click', e => { if ($(id).getAttribute('aria-disabled')) e.preventDefault(); });
+window.addEventListener('beforeprint', () => { $('o-receipt').open = true; });
+$('o-print').addEventListener('click', () => { $('o-receipt').open = true; window.print(); });
+spawn();
+worker.postMessage({type: 'own-examples', seq: 0});
+document.documentElement.classList.add('studio-on');
