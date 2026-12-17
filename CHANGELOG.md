@@ -1,5 +1,9 @@
 # Releases
 
+## Site: pages, styles and scripts revalidate on every visit
+
+- Fix: a returning visitor could get a new page with the previous release's stylesheet or scripts for some minutes after a release, which drew the home page wrongly (the globe and its fallback map both showing, the tour not starting). The server now sends `Cache-Control: no-cache` for everything except fonts, so the browser checks each file before reuse. Unchanged files still come back as a short 304.
+
 ## Site: globe hero, the ladder of scales and a map-first studio (unreleased, not deployed)
 
 - Home page hero is now a turning globe with a branching network growing in each of thirty forest regions, labelled as an illustration of the aim. Networks stay inside their own region and on land; the picture comes from a fixed seed and is tested. A new section walks the scales from one tree to the Earth and marks which the software reaches today.

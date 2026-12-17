@@ -620,3 +620,13 @@ test('the zoom through the scales and the tour readouts say only what the exampl
     'Nine of nine woodlots joined. All six pairs linked through committed ground.', 'Six upland stands harvested. One stand stopped.', 'Gene flow: not yet measured.'])
     assert.ok(sys.includes(`data-readout="${text}"`), text);
 });
+
+test('pages, styles and scripts are revalidated on every visit, so a release is never seen half-updated', async () => {
+  const conf = await readFile(path.join(siteRoot, 'nginx.conf'), 'utf8');
+  const server = conf.replace(/^\s*location[^\n]*$/gm, '');
+  assert.match(server, /add_header Cache-Control "no-cache" always;/);
+  assert.match(conf, /location \/vendor\/ \{ add_header Cache-Control "no-cache" always;/);
+  // Only the fonts, which never change under the same name, may be kept without asking.
+  assert.equal((conf.match(/max-age/g) || []).length, 1);
+  assert.match(conf, /location \/fonts\/ \{ add_header Cache-Control "public, max-age=31536000, immutable"/);
+});
