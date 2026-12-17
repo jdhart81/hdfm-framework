@@ -18,7 +18,7 @@ const pages = (await files()).filter(f => f.endsWith('.html'));
 const html = Object.fromEntries(await Promise.all(pages.map(async f => [path.relative(dist, f), await readFile(f, 'utf8')])));
 
 test('every page has a language, one h1, a title, a description and a canonical URL', () => {
-  assert.ok(pages.length >= 4);
+  assert.ok(pages.length >= 7);
   for (const [name, h] of Object.entries(html)) {
     assert.match(h, /<html lang="en">/, name);
     assert.equal((h.match(/<h1[\s>]/g) || []).length, 1, name);
@@ -40,9 +40,14 @@ test('every internal link and asset resolves to a built file', async () => {
     }
 });
 
+// Pages work without JavaScript. Two pages add first-party modules: the Design Studio and the
+// break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
+const SCRIPT_PAGES = {'studio/index.html': ['/js/studio.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js']};
+const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
+
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
   for (const [name, h] of Object.entries(html)) {
-    assert.doesNotMatch(h, /<script/i, name);
+    assert.deepEqual(scriptTags(h), (SCRIPT_PAGES[name] ?? []).map(src => `<script type="module" src="${src}">`), `${name}: only its first-party modules`);
     const loaded = h.replace(/<link rel="canonical"[^>]*>/g, '');
     assert.doesNotMatch(loaded, /<(?:link|img|source)[^>]+(?:href|src)="https?:/i, name);
   }
@@ -74,7 +79,7 @@ test('the map illustration is labelled for screen readers and marked as not a re
 
 test('sitemap lists the public pages', async () => {
   const xml = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
-  for (const u of ['/', '/unbroken/', '/data-format/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
+  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/system/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
   assert.doesNotMatch(xml, /404/);
 });
 
@@ -122,11 +127,13 @@ test('every page links to VergeCommon, and nothing promises what is not live yet
   assert.doesNotMatch(html['index.html'], /woodland projects are open/i);
 });
 
-test('no inline styles or scripts, which the site CSP would block', () => {
+test('no inline styles, inline scripts or event handlers, which the site CSP would block', () => {
   for (const [name, h] of Object.entries(html)) {
     assert.doesNotMatch(h, /\sstyle="/, `${name}: style attribute`);
     assert.doesNotMatch(h, /<style[\s>]/, `${name}: <style> element`);
-    assert.doesNotMatch(h, /<script[\s>]|\son[a-z]+="/, `${name}: script or event handler`);
+    assert.doesNotMatch(h, /\son[a-z]+="/, `${name}: event handler attribute`);
+    // A script element is a module with a src and no body, so nothing inline needs 'unsafe-inline'.
+    assert.doesNotMatch(h.replace(/<script type="module" src="\/js\/[\w-]+\.js"><\/script>/g, ''), /<script/i, `${name}: inline or non-module script`);
   }
 });
 
@@ -285,4 +292,253 @@ test('the data format page says how a package moves to other tools, and what thi
   assert.ok(page.includes('land_package.py from-dfm') && page.includes('land_package.py to-dfm'));
   assert.match(page, /itself reads and writes Landscape Packages only/);
   assert.match(page, /records no sources is flagged/);
+});
+
+// ---------------------------------------------------------------------------
+// The sales and design-hub pages: /why/ and /studio/.
+
+const siteRoot = path.join(dist, '..');
+
+test('the server policy allows first-party scripts only, and no network requests from them', async () => {
+  const conf = await readFile(path.join(siteRoot, 'nginx.conf'), 'utf8');
+  const csp = conf.match(/Content-Security-Policy "([^"]+)"/)[1];
+  for (const d of ["default-src 'self'", "script-src 'self'", "worker-src 'self'", "connect-src 'none'", "style-src 'self'", "frame-ancestors 'none'", "form-action 'none'"]) assert.ok(csp.includes(d), d);
+  assert.doesNotMatch(csp, /unsafe-inline|unsafe-eval|https?:|\*/);
+  // The local preview serves the same policy, so a preview fails the way production would.
+  assert.ok((await readFile(path.join(siteRoot, 'scripts', 'serve.mjs'), 'utf8')).includes(csp));
+  for (const f of (await files(path.join(dist, 'js'))).concat(path.join(dist, 'vendor', 'dfm-engine.js'))) {
+    const js = await readFile(f, 'utf8'), name = path.relative(dist, f);
+    assert.doesNotMatch(js, /\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|localStorage|sessionStorage|document\.cookie|\beval\s*\(|new Function/, `${name}: no network, storage or eval`);
+    assert.doesNotMatch(js, /from\s+['"]https?:|import\s*\(\s*['"]https?:/, `${name}: no remote imports`);
+  }
+});
+
+test('the home page sells the method without overstating it, and leads to the studio and the case', () => {
+  const h = html['index.html'];
+  for (const href of ['/studio/', '/why/', '/why/#explorer']) assert.ok(h.includes(`href="${href}"`), href);
+  assert.match(h, /A design target you set and record, not a rule in the engine/);
+  assert.match(h, /The whole of it has not been tested on a working woodlot/);
+  assert.match(h, /DFM supplies the map evidence; it sells and issues nothing/);
+  // Every ledger carries its evidence status.
+  const ledgers = h.slice(h.indexOf('<div class="ledgers">'), h.indexOf('</section>', h.indexOf('<div class="ledgers">')));
+  assert.equal((ledgers.match(/class="ledger /g) || []).length, 3);
+  assert.equal((ledgers.match(/class="chip (?:supported|mixed|depends)"/g) || []).length, 3);
+});
+
+test('the case page labels the thesis as untested, grades every claim, and cites its sources', () => {
+  const h = html['why/index.html'];
+  assert.match(h, /This is a working thesis/);
+  assert.match(h, /has not been tested in the field/);
+  assert.match(h, /Nothing here is a forecast for your land/);
+  assert.match(h, /It is a design target, not a finding/);
+  assert.match(h, /The engine has no built-in share/);
+  const evidence = h.slice(h.indexOf('<div class="evidence">'), h.indexOf('</section>', h.indexOf('<div class="evidence">')));
+  const articles = evidence.match(/<article>/g).length, chips = [...evidence.matchAll(/<article><p class="chip (\w+)">/g)].map(m => m[1]);
+  assert.equal(chips.length, articles, 'every claim opens with its evidence status');
+  for (const c of chips) assert.ok(['supported', 'mixed', 'cost', 'depends', 'open'].includes(c), c);
+  // The costs and the open questions are on the page, not only the gains.
+  for (const c of ['cost', 'open', 'mixed']) assert.ok(chips.includes(c), `a claim graded ${c}`);
+  assert.match(evidence, /Retained strips lose trees to wind/);
+  assert.match(evidence, /DFM issues no credits and makes no carbon claim/);
+  assert.match(evidence, /That study has been designed and has not started/);
+  // Each numbered source the text points to is in the list.
+  const sources = h.slice(h.indexOf('<ol class="sources">'), h.indexOf('</ol>', h.indexOf('<ol class="sources">')));
+  const count = (sources.match(/<li>/g) || []).length;
+  assert.equal(count, 10);
+  for (const [, n] of evidence.matchAll(/Sources? (\d+)/g)) assert.ok(+n >= 1 && +n <= count, `source ${n}`);
+});
+
+test('the layout figure is generated from the measured geometry and matches the committed partial', async () => {
+  const {render, layouts} = await import(path.join(siteRoot, 'scripts', 'layout-figure.mjs'));
+  assert.equal(await readFile(path.join(siteRoot, 'src', 'partials', 'layouts.html'), 'utf8'), render(), 'run npm run figure:layouts');
+  const [block, patches, veins] = layouts();
+  // Same area in each layout (within a grid cell's worth), so the comparison is fair.
+  for (const l of [block, patches]) assert.ok(Math.abs(l.m.retainedShare - veins.m.retainedShare) < 0.005, l.name);
+  // What the page says in words: veins reach about as much as patches and several times a block, at the cost of interior.
+  assert.ok(veins.m.reachShare > 3 * block.m.reachShare);
+  assert.ok(Math.abs(veins.m.reachShare - patches.m.reachShare) < 0.05);
+  assert.ok(veins.m.interiorShare < patches.m.interiorShare && patches.m.interiorShare < block.m.interiorShare);
+  assert.match(html['why/index.html'], /Veins put about as much working ground near retained forest as scattered patches do, and several times more than a single block/);
+  assert.match(html['why/index.html'], /A network of corridors is mostly edge/);
+  assert.match(html['why/index.html'], /they do not show that seedlings establish or that animals move/);
+});
+
+test('the break-even calculator predicts nothing, and its worked examples match its arithmetic', async () => {
+  const {net, breakEvenIncome, breakEvenUplift} = await import(path.join(siteRoot, 'src', 'js', 'explorer.js'));
+  const h = html['why/index.html'];
+  assert.match(h, /This calculator does not predict a gain/);
+  assert.match(h, /It is not financial advice/);
+  assert.match(h, /Better regeneration alone is unlikely to pay for a quarter of the land/);
+  const base = {r: 0.25, f: 0.35};
+  // The page opens on the cost: a quarter retained, nothing back, three quarters of the income.
+  assert.equal(net({...base, o: 0, g: 0, c: 0}), 0.75);
+  assert.match(h, /<strong id="x-net">75%<\/strong>/);
+  // The four rows of the worked-examples table.
+  assert.ok(Math.abs(breakEvenIncome({...base, o: 0, g: 0}) - 1) < 1e-9);
+  assert.equal(Math.round(breakEvenUplift({...base, o: 0, c: 0.5}) * 100), 48);
+  assert.equal(Math.round(breakEvenUplift({...base, o: 0.5, c: 0}) * 100), 48);
+  assert.ok(Math.abs(breakEvenUplift({...base, o: 0.5, c: 0.5})) < 1e-9);
+  assert.equal((h.match(/yield on reached ground rises by 48 percent/g) || []).length, 2);
+  // Break-even values put back into the model give exactly the baseline.
+  const a = {r: 0.3, o: 0.2, f: 0.4, g: 0.1, c: 0.3};
+  assert.ok(Math.abs(net({...a, c: breakEvenIncome(a)}) - 1) < 1e-9);
+  assert.ok(Math.abs(net({...a, g: breakEvenUplift(a)}) - 1) < 1e-9);
+});
+
+test('the studio page says what it is: a fictional example, the real engine, and limits on what a pass means', () => {
+  const h = html['studio/index.html'];
+  assert.match(h, /running in your browser on a fictional watershed/);
+  assert.match(h, /Nothing you do here leaves your device/);
+  assert.match(h, /Not a real site/);
+  assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
+  assert.match(h, /studio geometry on a 20 m grid; not part of the corridor check/);
+  assert.match(h, /They do not predict whether species move/);
+  assert.match(h, /Example terms, to show how commitment length compares with the time old growth takes/);
+  assert.match(h, /The studio needs JavaScript/);
+  // Tools not built yet are marked planned, and the page says none is available.
+  const bench = h.slice(h.indexOf('<section id="bench">'), h.indexOf('</section>', h.indexOf('<section id="bench">')));
+  assert.match(bench, /None is available here yet/);
+  assert.equal((bench.match(/<div class="card planned"><p class="chip planned">Planned<\/p>/g) || []).length, (bench.match(/<div class="card[ "]/g) || []).length);
+  // Every control the script binds exists once.
+  for (const id of ['studio-app', 'studio-svg', 'studio-units', 'studio-status', 'studio-status-word', 'studio-status-note', 'studio-reasons', 'studio-warnings', 'studio-warnings-box', 'studio-engine', 'studio-checksum', 'studio-download', 'studio-to-why',
+    'tab-design', 'tab-test', 'tab-commit', 'tab-harvest', 'panel-design', 'panel-test', 'panel-commit', 'panel-harvest',
+    'c-min', 'c-min-out', 'c-scale', 'c-scale-out', 'c-saddle-nw', 'c-saddle-e', 'c-crossing', 'c-reach', 'c-reach-out', 'c-years', 'c-years-out', 'c-warming', 'c-warming-out', 'c-sweep', 'c-term',
+    'p-pass', 'p-fail', 'p-light', 'p-clear', 'j-three', 'j-all', 'j-none',
+    'm-share', 'm-share-mark', 'm-share-band-note', 'm-share-ha', 'm-links', 'm-links-note', 'm-reach', 'm-reach-block', 'm-interior', 'm-interior-block', 'm-distance',
+    'm-weak', 'm-weak-note', 'm-robust', 'm-robust-note', 'm-climate', 'm-climate-note', 'm-sweep', 'm-sweep-box', 'm-sweep-note', 'm-committed', 'm-committed-note', 'm-held', 'm-held-note', 'm-next', 'm-next-note', 'm-term', 'm-term-note'])
+    assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
+});
+
+test('every element id the page scripts look up exists on their page', async () => {
+  for (const [page, file, prefix] of [['studio/index.html', 'studio.js', ''], ['why/index.html', 'explorer.js', ''], ['system/index.html', 'tour.js', '']]) {
+    for (const [, id] of (await readFile(path.join(dist, 'js', file), 'utf8')).matchAll(/getElementById\('([\w-]+)'\)/g)) assert.match(html[page], new RegExp(`\\sid="${id}"`), `${file}: #${id}`);
+    const js = await readFile(path.join(dist, 'js', file), 'utf8');
+    for (const [, id] of js.matchAll(/\$\('([\w-]+)'\)/g)) assert.match(html[page], new RegExp(`\\sid="${prefix}${id}"`), `${file}: #${id}`);
+  }
+  for (const id of ['retained', 'offlimits', 'reach', 'uplift', 'income']) for (const sfx of ['', '-out']) assert.match(html['why/index.html'], new RegExp(`\\sid="x-${id}${sfx}"`));
+});
+
+test('the studio runs the bundled engine: its presets pass and fail as the page says', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const {runDesign, DEFAULT_DESIGN} = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const {UNITS, PRESETS} = await import(path.join(siteRoot, 'src', 'js', 'studio-units.js'));
+  const plan = key => ({...DEFAULT_DESIGN, units: Object.entries(PRESETS[key].units).map(([id, mode]) => ({id, mode}))});
+  const landscape = 2800 * 2600;
+
+  const pass = runDesign(plan('pass'), engine);
+  assert.equal(pass.result.status, 'pass');
+  assert.equal(pass.result.linkedBefore.length, 6, 'all four cores are linked at the default widths');
+  // The default design sits inside the band the page describes ("about 22 percent").
+  const share = pass.result.areas.habitatBeforeM2 / landscape;
+  assert.ok(share > 0.2 && share < 0.3, `retained share ${share}`);
+  assert.equal(Math.round(share * 100), 22);
+  assert.match(html['why/index.html'], /come to about 22 percent of the land/);
+
+  const fail = runDesign(plan('fail'), engine);
+  assert.equal(fail.result.status, 'fail');
+  assert.ok(fail.result.lostLinks.length > 0 && fail.result.lostLinks.every(l => l.causes.includes('main-stem')), 'the main-stem block is named');
+  assert.ok(fail.result.geometry.features.some(f => f.properties.dfm_layer === 'connectivity-loss'), 'the lost corridor is mapped');
+
+  // A recorded light thinning inside a corridor keeps the plan passing; the same stand harvested does not.
+  assert.equal(runDesign(plan('light'), engine).result.status, 'pass');
+  const brook = runDesign({...DEFAULT_DESIGN, units: [{id: 'west-brook', mode: 'harvest'}]}, engine);
+  assert.equal(brook.result.status, 'fail');
+
+  // The saddle block cuts a ridge link: the loop keeps every core joined, and the plan still fails for entering retained forest.
+  const saddle = runDesign({...DEFAULT_DESIGN, units: [{id: 'saddle', mode: 'harvest'}]}, engine);
+  assert.equal(saddle.result.status, 'fail');
+  assert.equal(saddle.result.lostLinks.length, 0);
+  assert.match(html['studio/index.html'], /the loop keeps the cores joined, yet the plan still fails/);
+
+  // The six upland stands never touch the spine, as the page says.
+  const uplands = UNITS.filter(u => u.where === 'Upland, clear of the spine');
+  assert.equal(uplands.length, 6);
+  const all = runDesign({...DEFAULT_DESIGN, units: uplands.map(u => ({id: u.id, mode: 'harvest'}))}, engine);
+  assert.equal(all.result.status, 'pass');
+  assert.equal(all.result.overlaps.length, 0);
+});
+
+test('the bundled engine is the repository engine', async t => {
+  const core = path.join(siteRoot, '..', '..', 'packages', 'dfm-core');
+  const bundle = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  assert.match(bundle.BUNDLED_FROM, /^@viridisconservation\/dfm-core@\d+\.\d+\.\d+$/);
+  assert.ok(bundle.ENGINE_VERSION.endsWith(bundle.BUNDLED_FROM.split('@').at(-1)));
+  // The container build copies apps/site alone; a full checkout also checks the bundle is current.
+  if (!existsSync(path.join(core, 'package.json'))) return t.skip('packages/dfm-core is outside this build context');
+  const pkg = JSON.parse(await readFile(path.join(core, 'package.json'), 'utf8'));
+  assert.equal(bundle.BUNDLED_FROM, `${pkg.name}@${pkg.version}`, 'run npm run vendor:engine');
+  if (!existsSync(path.join(core, 'node_modules'))) return t.skip('dfm-core dependencies are not installed');
+  const source = await import(path.join(core, 'src', 'index.mjs'));
+  assert.equal(bundle.ENGINE_VERSION, source.ENGINE_VERSION);
+  assert.equal(bundle.SPINE_VERSION, source.SPINE_VERSION);
+});
+
+test('the system engine: woodlots joining, weak points, climate routes and commitment terms come out as the pages say', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const base = S.runDesign(S.DEFAULT_DESIGN, engine);
+
+  // Consent (S2): only joined woodlots are committed; the rest of the spine is reported as proposed.
+  const three = S.runFrontier(base.input, engine);
+  assert.deepEqual(three.committed.parcels, ['woodlot-1', 'woodlot-2', 'woodlot-3']);
+  assert.ok(three.committed.share > 0.4 && three.committed.share < 0.6);
+  assert.equal(three.committed.links.length, 1);
+  assert.ok(base.result.geometry.features.some(f => f.properties.dfm_layer === 'corridor-proposed'));
+  // The engine names the neighbor that completes the most links, and joining it adds them.
+  assert.ok(three.frontier[0].completesLinks.length >= 2);
+  const more = S.runFrontier(S.runDesign({...S.DEFAULT_DESIGN, joined: [...S.DEFAULT_DESIGN.joined, three.frontier[0].parcel]}, engine).input, engine);
+  assert.ok(more.committed.links.length > three.committed.links.length);
+  // Nobody joined: nothing is committed, and nothing is linked through committed ground.
+  const none = S.runFrontier(S.runDesign({...S.DEFAULT_DESIGN, joined: []}, engine).input, engine);
+  assert.equal(none.committed.share, 0);
+  assert.equal(none.committed.links.length, 0);
+
+  // Shape (S4): the /system/ page says seven weak points as a pure tree and three with both ridge links.
+  const looped = S.runNetwork(base.input, engine);
+  const tree = S.runNetwork(S.runDesign({...S.DEFAULT_DESIGN, links: {}}, engine).input, engine);
+  assert.equal(tree.dendritic, true);
+  assert.equal(tree.loops, 0);
+  assert.equal(tree.robustPairs, 0);
+  assert.equal(looped.loops, 2);
+  assert.ok(looped.robustPairs > tree.robustPairs);
+  assert.deepEqual([tree.weakPoints.length, looped.weakPoints.length], [7, 3]);
+  assert.match(html['system/index.html'], /seven places where one disturbance separates core areas when the spine is a pure tree, and three once two ridge links are added/);
+
+  // Climate routes follow the warming planned for: a smaller target flags fewer cores.
+  const at2 = S.runClimate(base.input, base.result, engine);
+  const at1 = S.runClimate(S.runDesign({...S.DEFAULT_DESIGN, warmingC: 1}, engine).input, null, engine);
+  assert.equal(at2.warmingC, 2);
+  assert.ok(at1.flagged.length < at2.flagged.length);
+
+  // Commitment terms against the wait for old-growth age: arithmetic on recorded ages.
+  const short = S.durability(base.input.retained, base.input.params, 40), long = S.durability(base.input.retained, base.input.params, 100);
+  assert.deepEqual([short.shortestWait, short.longestWait, short.reachedInTerm], [60, 120, 0]);
+  assert.ok(long.reachedInTerm > 0 && long.reachedInTerm < long.sections);
+  assert.equal(S.durability(base.input.retained, base.input.params, Infinity).reachedInTerm, long.sections);
+
+  // The width test asks the same spine of users with different needs; a wider need never finds more links.
+  const sweep = S.widthSweep(S.DEFAULT_DESIGN, engine, [100, 150]);
+  assert.equal(sweep.rows[0].linked, 6);
+  assert.ok(sweep.rows[1].linked <= sweep.rows[0].linked);
+});
+
+test('the system page tells aim from result, and its figures are generated from the watershed', async () => {
+  const h = html['system/index.html'];
+  const {stage, loopFigure} = await import(path.join(siteRoot, 'scripts', 'system-figure.mjs'));
+  assert.equal(await readFile(path.join(siteRoot, 'src', 'partials', 'system-stage.html'), 'utf8'), stage(), 'run npm run figure:system');
+  assert.equal(await readFile(path.join(siteRoot, 'src', 'partials', 'loop-figure.html'), 'utf8'), loopFigure(), 'run npm run figure:system');
+  assert.match(h, /<svg class="tour-stage"[^>]+role="img"[^>]+aria-labelledby="tour-title tour-desc"/);
+  assert.match(h, /The moving dots in the last step show the aim; they are not a measurement/);
+  assert.match(h, /Until it is, this is the aim and not a result/);
+  assert.match(h, /No land is in the spine without its owner's consent/);
+  // Six steps, each labelled with whether it runs today.
+  const steps = h.slice(h.indexOf('<ol class="tour-steps"'), h.indexOf('</ol>', h.indexOf('<ol class="tour-steps"')));
+  assert.equal((steps.match(/<li><p class="chip (?:plain|planned|live|open)">/g) || []).length, 6);
+  assert.match(steps, /Atlas: being designed/);
+  assert.match(steps, /Prove: not started/);
+  assert.match(h, /Two run today\. Three are a design we are building toward/);
+  // Motion is opt-out: moving dots are hidden for people who ask for reduced motion, and the page needs no script to be read.
+  const css = await readFile(path.join(dist, 'styles.css'), 'utf8');
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.tour-stage \.s-flow,\.loop-map \.flow\{display:none!important\}/);
+  assert.match(h, /id="tour-controls" hidden/);
 });

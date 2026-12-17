@@ -1,0 +1,232 @@
+---
+title: Design Studio: draw an old-growth spine and test a harvest plan against it
+description: An interactive example of Dendritic Forest Management. Set corridor widths on a fictional watershed, choose harvest units, and see the open-source corridor check pass or fail the plan in your browser.
+path: /studio/
+nav: studio
+scripts: /js/studio.js
+---
+<main id="main" class="studio-page">
+<section class="page-head">
+<p class="eyebrow">Design Studio</p>
+<h1>Design a spine, then try to break it</h1>
+<p class="lede">Lay out a spine, stress it, sign up the woodlots it crosses, then plan a harvest and see whether the corridors hold. This is the open-source engine itself, running in your browser on a fictional watershed. Nothing you do here leaves your device.</p>
+</section>
+
+<section id="studio" class="studio" aria-label="Design Studio">
+<div id="studio-app" class="studio-grid" data-tab="design">
+
+<div class="studio-controls">
+<div class="tabs" role="tablist" aria-label="Steps">
+<button type="button" role="tab" id="tab-design" aria-controls="panel-design" aria-selected="true"><span>1</span> Design</button>
+<button type="button" role="tab" id="tab-test" aria-controls="panel-test" aria-selected="false" tabindex="-1"><span>2</span> Stress test</button>
+<button type="button" role="tab" id="tab-commit" aria-controls="panel-commit" aria-selected="false" tabindex="-1"><span>3</span> Woodlots</button>
+<button type="button" role="tab" id="tab-harvest" aria-controls="panel-harvest" aria-selected="false" tabindex="-1"><span>4</span> Harvest</button>
+</div>
+
+<form id="panel-design" role="tabpanel" aria-labelledby="tab-design">
+<p class="hint">Lay out the spine. Corridors follow the streams and widen downstream; ridge links close loops.</p>
+<label for="c-min">Minimum corridor width <output id="c-min-out" for="c-min">100 m</output></label>
+<input type="range" id="c-min" min="40" max="160" step="5" value="100">
+<label for="c-scale">Width drawn <output id="c-scale-out" for="c-scale">115 m at headwaters, 181 m on the main river</output></label>
+<input type="range" id="c-scale" min="100" max="200" step="5" value="115">
+<p class="hint">Drawn at exactly the minimum, most links are not found: the check needs a margin.</p>
+<label class="check"><input type="checkbox" id="c-saddle-nw" checked> Northwest ridge link</label>
+<label class="check"><input type="checkbox" id="c-saddle-e" checked> East ridge link</label>
+<label for="c-crossing">Road crossing on the east link</label>
+<select id="c-crossing">
+<option value="verified">Verified wildlife crossing</option>
+<option value="assumed">Assumed, not field checked</option>
+<option value="none">No crossing</option>
+</select>
+<label for="c-reach">Reach from retained forest <output id="c-reach-out" for="c-reach">100 m</output></label>
+<input type="range" id="c-reach" min="25" max="300" step="25" value="100">
+<label for="c-years">Let the spine age <output id="c-years-out" for="c-years">Today</output></label>
+<input type="range" id="c-years" min="0" max="120" step="10" value="0">
+<p class="hint">Darker sections have reached the example's old-growth age of 150 years. Age is not condition.</p>
+</form>
+
+<form id="panel-test" role="tabpanel" aria-labelledby="tab-test" hidden>
+<p class="hint">Three questions the engine can answer about a layout before anyone commits to it. Rings on the map mark where a single blowdown or new road would separate core areas.</p>
+<label for="c-warming">Warming to plan for <output id="c-warming-out" for="c-warming">2 °C</output></label>
+<input type="range" id="c-warming" min="0.5" max="4" step="0.5" value="2">
+<p class="hint">Each core has a recorded temperature. A route counts when linked ground at least this much cooler can be reached.</p>
+<p><button type="button" class="action" id="c-sweep">Test the spine at four widths</button></p>
+<p class="hint">Asks the check how many core pairs stay linked for a corridor user that needs 50, 100, 150 or 200 m. Takes about ten seconds.</p>
+</form>
+
+<form id="panel-commit" role="tabpanel" aria-labelledby="tab-commit" hidden>
+<p class="hint">A spine is built one owner at a time. Select a woodlot on the map to have it join or leave. Only joined woodlots count as committed; the rest of the spine is a proposal.</p>
+<div class="presets">
+<button type="button" id="j-three">First three</button>
+<button type="button" id="j-all">All nine</button>
+<button type="button" id="j-none">None yet</button>
+</div>
+<label for="c-term">How long each owner commits for</label>
+<select id="c-term">
+<option value="pledge">Co-op pledge, 10 years</option>
+<option value="contract" selected>Long contract, 40 years</option>
+<option value="century">Long contract, 100 years</option>
+<option value="permanent">Permanent easement</option>
+</select>
+<p class="hint">Example terms, to show how commitment length compares with the time old growth takes.</p>
+</form>
+
+<form id="panel-harvest" role="tabpanel" aria-labelledby="tab-harvest" hidden>
+<p class="hint">Select a numbered stand on the map or in this list. Each press steps through harvest, permitted light thinning, and out of the plan.</p>
+<div class="presets">
+<button type="button" id="p-pass">A plan that passes</button>
+<button type="button" id="p-fail">A plan that breaks a link</button>
+<button type="button" id="p-light">Thinning inside a corridor</button>
+<button type="button" id="p-clear">Clear the plan</button>
+</div>
+<ol id="studio-units" class="unit-list"></ol>
+</form>
+</div>
+
+<figure class="studio-map">
+<svg id="studio-svg" class="studio-svg" viewBox="0 0 560 520" role="group" aria-label="Map of the fictional watershed. Depending on the step, numbered stands or woodlots are buttons."></svg>
+<figcaption>
+<span class="key k-old">Spine, old-growth age</span>
+<span class="key k-young">Spine, younger</span>
+<span class="key k-proposed">Proposed, not committed</span>
+<span class="key k-reach">Within reach</span>
+<span class="key k-core">Core area</span>
+<span class="key k-harvest">Harvest</span>
+<span class="key k-light">Light thinning</span>
+<span class="key k-loss">Corridor lost</span>
+<span class="key k-weak">Weak point</span>
+<span class="caption-note">Fictional watershed, 2.8 by 2.6 km. Not a real site.</span>
+</figcaption>
+</figure>
+
+<div class="studio-results">
+<div id="studio-status" class="status working" role="status" aria-live="polite">
+<p class="status-word" id="studio-status-word">Starting</p>
+<p id="studio-status-note">Loading the engine.</p>
+</div>
+<ul id="studio-reasons" class="reasons" hidden></ul>
+<details id="studio-warnings-box" hidden><summary>Warnings from the engine</summary><ul id="studio-warnings" class="reasons"></ul></details>
+
+<div class="for-tab t-design t-harvest">
+<div class="meter">
+<p class="meter-label">Land retained</p>
+<p class="meter-value" id="m-share">–</p>
+<svg class="band-bar" viewBox="0 0 200 14" aria-hidden="true" focusable="false"><rect class="bar-track" width="200" height="14"/><rect class="bar-band" x="80" width="40" height="14"/><rect id="m-share-mark" class="bar-mark" x="0" width="3" height="14"/></svg>
+<p class="meter-note"><span id="m-share-band-note"></span> <span id="m-share-ha"></span></p>
+</div>
+<div class="meter">
+<p class="meter-label">Links between core areas</p>
+<p class="meter-value" id="m-links">–</p>
+<p class="meter-note" id="m-links-note"></p>
+</div>
+</div>
+
+<div class="for-tab t-design">
+<div class="meter geometry">
+<p class="meter-label">Working ground within <span class="reach-m">100</span> m of the spine</p>
+<p class="meter-value" id="m-reach">–</p>
+<p class="meter-note">One block of the same area: <strong id="m-reach-block">–</strong>. Mean distance to retained forest: <span id="m-distance">–</span>.</p>
+</div>
+<div class="meter geometry">
+<p class="meter-label">Retained ground more than 50 m from an edge</p>
+<p class="meter-value" id="m-interior">–</p>
+<p class="meter-note">One block of the same area: <strong id="m-interior-block">–</strong>. Veins trade interior for reach.</p>
+</div>
+<p class="engine-line">Reach and interior are studio geometry on a 20 m grid; not part of the corridor check.</p>
+</div>
+
+<div class="for-tab t-test">
+<div class="meter">
+<p class="meter-label">Weak points</p>
+<p class="meter-value" id="m-weak">–</p>
+<p class="meter-note" id="m-weak-note">Searching for places where one disturbance separates core areas.</p>
+</div>
+<div class="meter">
+<p class="meter-label">Core pairs that survive any single disturbance</p>
+<p class="meter-value" id="m-robust">–</p>
+<p class="meter-note" id="m-robust-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">Cores with a linked route to cooler ground</p>
+<p class="meter-value" id="m-climate">–</p>
+<p class="meter-note" id="m-climate-note"></p>
+</div>
+<div class="meter" id="m-sweep-box" hidden>
+<p class="meter-label">Core pairs linked, by the width a corridor user needs</p>
+<svg class="sweep-chart" id="m-sweep" viewBox="0 0 200 74" role="img" aria-labelledby="m-sweep-title"><title id="m-sweep-title">Core pairs linked at four corridor widths</title></svg>
+<p class="meter-note" id="m-sweep-note"></p>
+</div>
+<p class="engine-line">Routes and weak points describe mapped structure. They do not predict whether species move.</p>
+</div>
+
+<div class="for-tab t-commit">
+<div class="meter">
+<p class="meter-label">Spine committed</p>
+<p class="meter-value" id="m-committed">–</p>
+<p class="meter-note" id="m-committed-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">Links held by committed ground alone</p>
+<p class="meter-value" id="m-held">–</p>
+<p class="meter-note" id="m-held-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">Next neighbor to invite</p>
+<p class="meter-value small" id="m-next">–</p>
+<p class="meter-note" id="m-next-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">Sections that reach old-growth age inside the term</p>
+<p class="meter-value" id="m-term">–</p>
+<p class="meter-note" id="m-term-note"></p>
+</div>
+</div>
+
+<p class="engine-line">From the engine: <span id="studio-engine">loading</span>. Input <span id="studio-checksum">–</span>.</p>
+<div class="actions">
+<a class="button primary" id="studio-download" href="#studio" download="dfm-studio-plan.landscape-package.json" aria-disabled="true">Download the Landscape Package</a>
+<a class="button" id="studio-to-why" href="/why/#explorer">Take these numbers to the break-even calculator</a>
+</div>
+</div>
+</div>
+<div class="studio-fallback">
+<p><strong>The studio needs JavaScript.</strong> It runs the corridor check in your browser and sends nothing anywhere. Without it, the <a href="/#check">description of the check</a> and the <a href="/why/#layouts">layout comparison</a> cover the same ground.</p>
+</div>
+</section>
+
+<section id="reading">
+<h2>How to read the result</h2>
+<div class="states">
+<div class="state pass"><h3>Pass <span>links hold</span></h3><p>Every pair of core areas linked before the plan is still linked after it, through retained forest at least the minimum width. Try the uplands: stands 1 to 6 never touch the spine.</p></div>
+<div class="state fail"><h3>Fail <span>a link breaks</span></h3><p>Harvest stand 7 and the main river corridor is cut. The check names the stand and the map shows the corridor that no longer works. Stand 8 crosses a ridge link: the loop keeps the cores joined, yet the plan still fails, because it enters retained forest without permission.</p></div>
+<div class="state incomplete"><h3>Incomplete <span>inputs missing</span></h3><p>A missing layer, a wrong geometry, or a minimum width with no recorded source: the engine reports no result it could not establish. The example here has every input, so you will not meet this one in the studio.</p></div>
+</div>
+<p class="small">A pass means the mapped corridors stay connected at the minimum width. It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation. <a href="/#limits">What a pass does and does not tell you.</a></p>
+</section>
+
+<section id="hub">
+<p class="eyebrow">Design hub</p>
+<h2>Take a design further</h2>
+<p class="lede">The studio teaches the method on one example. These tools run the same engine on your own land, and pass designs between one another as Landscape Packages.</p>
+<div class="cards three">
+<div class="card"><p class="chip live">Available</p><h3>Mapping workspace</h3><p>Draw or import roads, streams, cores, crossings and treatment units for a real landscape, run the check, and export reports. Runs on your own machine with no account.</p><p><a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">Run the workspace</a></p></div>
+<div class="card"><p class="chip live">On VergeCommon</p><h3>Woodland co-ops on VergeCommon</h3><p>Neighbors share one map of cores and corridors, and every member's harvest plan is checked before it is reviewed. VergeCommon's woodland page says whether woodland projects are open.</p><p><a href="{{vergecommon-woodland}}">See woodland projects in VergeCommon</a></p></div>
+<div class="card"><p class="chip live">Available, experimental</p><h3>Agent server</h3><p>Ask an AI assistant to draft a spine, run a check or find the next holding to join, on your own machine and read-only.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-mcp/README.md">Set up the agent server</a></p></div>
+<div class="card"><p class="chip live">Available</p><h3>Landscape Package</h3><p>The file the studio downloads: layers, widths and a source for each. Any tool that reads it can rerun the check and get the same answer.</p><p><a href="/data-format/">Read the data format</a></p></div>
+<div class="card"><p class="chip live">Available, experimental</p><h3>Engine for developers</h3><p>The check, the spine draft, the network test, projections, climate routes and the build-out frontier as plain JavaScript functions.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-core/README.md">Read the engine guide</a></p></div>
+<div class="card"><p class="chip live">Service</p><h3>A reviewed check</h3><p>Viridis prepares the layers for a real ownership, runs the check and reviews the result with you.</p><p><a href="https://viridisconservation.com/organizations">Bring a landscape to Viridis</a></p></div>
+</div>
+</section>
+
+<section id="bench">
+<h2>On the bench</h2>
+<p class="lede">The engine already does more than this page shows. These are the studio tools we intend to build next, in the open. None is available here yet.</p>
+<div class="cards four">
+<div class="card planned"><p class="chip planned">Planned</p><h3>Draw your own watershed</h3><p>Sketch streams, cores and stands in the browser, or open a Landscape Package, and design on your own ground.</p></div>
+<div class="card planned"><p class="chip planned">Planned</p><h3>Weak-point finder</h3><p>Show where a single blowdown or a new road crossing would cut a link, so the next loop goes where it is needed. The engine function exists.</p></div>
+<div class="card planned"><p class="chip planned">Planned</p><h3>Climate routes</h3><p>Trace each core's linked route to cooler ground for a warming you choose, and flag the cores that have none. The engine function exists.</p></div>
+<div class="card planned"><p class="chip planned">Planned</p><h3>Build-out order</h3><p>Rank the neighboring holdings whose land would complete the next link of the spine. The engine function exists.</p></div>
+</div>
+<p>Want one of these sooner, or have a better idea? <a href="https://github.com/jdhart81/hdfm-framework/issues">Open an issue</a> or <a href="https://github.com/jdhart81/hdfm-framework/blob/main/CONTRIBUTING.md">read the contributing guide</a>.</p>
+</section>
+</main>

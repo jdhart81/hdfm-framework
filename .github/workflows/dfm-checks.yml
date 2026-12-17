@@ -90,6 +90,11 @@ jobs:
           curl -fsS http://127.0.0.1:8080/ | grep -q 'Keep the woods working'
           curl -fsS http://127.0.0.1:8080/unbroken/ | grep -q 'One unbroken forest'
           curl -sSI http://127.0.0.1:8080/ | grep -qi "content-security-policy: default-src 'self'"
+          curl -sSI http://127.0.0.1:8080/ | grep -i '^content-security-policy' | grep -q "script-src 'self'; worker-src 'self'; connect-src 'none'"
+          curl -fsS http://127.0.0.1:8080/studio/ | grep -q 'Design a spine, then try to break it'
+          curl -fsS http://127.0.0.1:8080/why/ | grep -q 'has not been tested in the field'
+          curl -fsS http://127.0.0.1:8080/system/ | grep -q 'From scattered old growth to one connected spine'
+          for f in js/studio.js js/studio-worker.js js/system-engine.js js/tour.js vendor/dfm-engine.js; do curl -sSI "http://127.0.0.1:8080/$f" | grep -i '^content-type' | grep -qi javascript; done
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/missing)" = 404
           docker rm -f site
   research-implementation:

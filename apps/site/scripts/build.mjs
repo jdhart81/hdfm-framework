@@ -1,4 +1,5 @@
-// Build the static site into dist/: front matter + includes, no runtime JavaScript.
+// Build the static site into dist/: front matter + includes. Pages are complete without JavaScript;
+// the Design Studio and the break-even calculator add first-party modules named in front matter.
 import {readFile, writeFile, mkdir, rm, cp, readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -13,6 +14,13 @@ if (!/^https:\/\/[a-z0-9.-]+\/$/.test(config.vergecommon ?? '')) throw new Error
 const vergecommonWoodland = new URL('woodland/', config.vergecommon).href;
 const read = f => readFile(path.join(src, f), 'utf8');
 const [head, foot] = await Promise.all([read('partials/head.html'), read('partials/foot.html')]);
+/** Front matter `scripts`: space-separated first-party module paths under /js/. Nothing else can be loaded. */
+function scripts(list, page) {
+  return (list ?? '').split(/\s+/).filter(Boolean).map(src => {
+    if (!/^\/js\/[\w-]+\.js$/.test(src)) throw new Error(`${page}: script ${src} must be a first-party module under /js/`);
+    return `<script type="module" src="${src}"></script>\n`;
+  }).join('');
+}
 const esc = s => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /**
@@ -56,6 +64,7 @@ for (const page of await pages()) {
   const html = (head + body + foot)
     .replaceAll('{{title}}', esc(meta.title)).replaceAll('{{description}}', esc(meta.description)).replaceAll('{{path}}', meta.path)
     .replaceAll('{{nav-check}}', nav('check')).replaceAll('{{nav-unbroken}}', nav('unbroken')).replaceAll('{{nav-format}}', nav('format'))
+    .replaceAll('{{nav-why}}', nav('why')).replaceAll('{{nav-studio}}', nav('studio')).replaceAll('{{nav-system}}', nav('system')).replaceAll('{{scripts}}', scripts(meta.scripts, page))
     .replaceAll('{{vergecommon}}', esc(config.vergecommon))
     .replaceAll('{{vergecommon-woodland}}', esc(vergecommonWoodland)).replaceAll('{{vergecommon-first-woodlot}}', esc(vergecommonWoodland + '#first-woodlot'))
     // The 404 page is served for every missing address: never indexed, no canonical.
@@ -66,6 +75,8 @@ for (const page of await pages()) {
   if (page !== '404.html') urls.push(config.origin + meta.path);
 }
 for (const f of ['styles.css', 'favicon.svg']) await cp(path.join(src, f), path.join(dist, f));
+// First-party modules and the bundled engine (scripts/vendor-engine.mjs). No third-party requests at run time.
+for (const d of ['js', 'vendor']) await cp(path.join(src, d), path.join(dist, d), {recursive: true});
 // llms.txt: where a language model or agent should look, in the llms.txt layout (one H1, a summary
 // quote, then sections of links). The origin and VergeCommon address come from site.config.json.
 const repo = 'https://github.com/jdhart81/hdfm-framework';
@@ -79,6 +90,8 @@ await writeFile(path.join(dist, 'llms.txt'), [
   '## Method and data',
   '',
   `- [The method](${config.origin}/): what the corridor check and the old-growth spine do, and what they do not establish`,
+  `- [How the system works](${config.origin}/system/): the method as five layers (atlas, design, commit, pay, prove), which of them run today and which are still a design, shown on a fictional watershed`,
+  `- [Why a spine](${config.origin}/why/): the working thesis for retaining 20 to 30 percent of a landscape as connected corridors, the evidence for each part, the open questions and a break-even calculator; a thesis, not a field result`,
   `- [Data format](${config.origin}/data-format/): the Landscape Package v1, one JSON file of WGS84 GeoJSON layers with the minimum corridor width and a source record per layer`,
   `- [dfm-core engine](${repo}/blob/main/packages/dfm-core/README.md): checkConnectivity, the old-growth spine, any biome, native planting rules and the package schema`,
   `- [Research status](${repo}/blob/main/docs/RESEARCH_STATUS.md): which claims are established and which are open questions`,
@@ -86,6 +99,7 @@ await writeFile(path.join(dist, 'llms.txt'), [
   '## Use it',
   '',
   `- [Quickstart](${repo}/blob/main/QUICKSTART.md): exact commands and expected output for a landscape assessment, a corridor check and the research toolkit`,
+  `- [Design Studio](${config.origin}/studio/): set corridor widths and a harvest plan on a fictional watershed and run the corridor check in the browser; an example for learning, not a tool for real land`,
   `- [Web workspace](${repo}/blob/main/web/README.md): draw or import layers, compare retention scenarios and export reports; runs locally with no account`,
   `- [MCP server](${repo}/blob/main/packages/dfm-mcp/README.md): run the corridor check and spine analyses from an AI agent on your own machine; read-only, with fictional examples to try`,
   `- [Woodland co-ops on VergeCommon](${vergecommonWoodland}): neighbors check every harvest plan against shared corridor layers; that page says whether woodland projects are open`,
