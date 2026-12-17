@@ -323,6 +323,26 @@
                     "type": "integer",
                     "minimum": 1800,
                     "maximum": 3000
+                  },
+                  "consent_instrument": {
+                    "description": "Instrument the commitment is recorded under; needs covering consent, consent_ref, and consent_term_years or consent_permanent.",
+                    "enum": [
+                      "easement",
+                      "covenant",
+                      "carbon-contract",
+                      "program-plan",
+                      "co-op-pledge"
+                    ]
+                  },
+                  "consent_term_years": {
+                    "description": "Length of the commitment in whole years from consent_year (else params.ageAsOfYear). Not with consent_permanent.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "consent_permanent": {
+                    "description": "True when the commitment has no end. Not with consent_term_years.",
+                    "type": "boolean"
                   }
                 },
                 "required": [

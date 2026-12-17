@@ -1,5 +1,20 @@
 # Releases
 
+## Commitment records, and a studio that saves, shares and prints
+
+Engine (dfm-core, unreleased 0.4.0):
+
+- `commitmentTerms(input)` (CM1 to CM6): parcels with covering consent may record `consent_instrument`, `consent_ref` and `consent_term_years` or `consent_permanent`. The function reports which parcels are committed under a recorded instrument, what the spine and its links hold as each term ends, and how much committed spine reaches old-growth age before its term ends. Covering consent with nothing recorded is `consent-only` and is never called committed.
+- Additive: no other function reads the new records, and every existing result is unchanged. The Landscape Package schema accepts the three new parcel properties; `spine-results` gains a `commitments` definition.
+- 7 new engine tests (167 in all). Not yet exposed by the agent server, which runs the published 0.3.0.
+
+Design Studio:
+
+- Step 3 records what each joined woodlot has signed. The map and the results separate "joined, nothing signed" from "committed", show the year the first term ends and the links that go with it, and compare each term with the years the spine needs.
+- Climate routes are drawn along the spine between the cores the engine chains, round a harvested stand where a loop allows it. The drawing is the studio's; the chain is the engine's.
+- Copy a link that reopens a design (settings in the address fragment, validated on the way back in), print a plan with its receipt, and download the check result with its receipt: engine versions, input checksum, and every parameter with its source.
+- 40 site tests (1 new, 1 rewritten).
+
 ## Site: release-versioned styles and scripts; the globe cannot size itself
 
 - Fix: on a high-density screen, a browser that still held an older stylesheet drew the home page as a blank, enormously wide page. The globe canvas took its layout width from its own pixel size and doubled on every pass. Its size is now capped and held to its container.

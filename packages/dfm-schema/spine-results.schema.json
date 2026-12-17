@@ -719,6 +719,272 @@
           }
         }
       }
+    },
+    "commitments": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        }
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parameters",
+          "parcels",
+          "timeline",
+          "summary",
+          "assumptions",
+          "limitations"
+        ]
+      },
+      "properties": {
+        "parcels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "parcel",
+              "status",
+              "instrument",
+              "termYears",
+              "permanent",
+              "startYear",
+              "endYear",
+              "ref",
+              "spineM2"
+            ],
+            "properties": {
+              "parcel": {
+                "type": "string"
+              },
+              "status": {
+                "enum": [
+                  "committed",
+                  "consent-only",
+                  "lapsed",
+                  "none"
+                ]
+              },
+              "instrument": {
+                "enum": [
+                  "easement",
+                  "covenant",
+                  "carbon-contract",
+                  "program-plan",
+                  "co-op-pledge",
+                  null
+                ]
+              },
+              "termYears": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "permanent": {
+                "type": "boolean"
+              },
+              "startYear": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "endYear": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "ref": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "spineM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "reachesOldGrowthAgeM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "shortOfOldGrowthAgeM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unknownAgeM2": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "timeline": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "year",
+              "ended",
+              "parcels",
+              "spineM2",
+              "links"
+            ],
+            "properties": {
+              "year": {
+                "type": "integer",
+                "minimum": 1800,
+                "maximum": 4000
+              },
+              "ended": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "parcels": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "spineM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "a",
+                    "b"
+                  ],
+                  "properties": {
+                    "a": {
+                      "type": "string"
+                    },
+                    "b": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": {
+          "type": "object",
+          "required": [
+            "mappedSpineM2",
+            "committedM2",
+            "share",
+            "consentOnlyM2",
+            "links",
+            "firstTermEnds",
+            "permanentM2",
+            "permanentLinks"
+          ],
+          "properties": {
+            "mappedSpineM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "committedM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "consentOnlyM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "links": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  },
+                  "b": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "firstTermEnds": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "permanentM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "permanentLinks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "a",
+                  "b"
+                ],
+                "properties": {
+                  "a": {
+                    "type": "string"
+                  },
+                  "b": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "reachesOldGrowthAgeM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "shortOfOldGrowthAgeM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unknownAgeM2": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "assumptions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

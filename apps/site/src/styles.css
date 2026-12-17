@@ -624,3 +624,31 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .offer-text{font-size:1.1rem;line-height:1.55}
 .offer-actions{display:flex;flex-wrap:wrap;gap:.6rem}
 @media (max-width:980px){.offer{grid-template-columns:1fr}}
+
+/* Design Studio: commitment records, the receipt, sharing and print */
+.commitments{border:1px solid var(--rule);padding:.6rem .7rem .3rem;margin:.8rem 0 .6rem;min-width:0}
+.commitments legend{font-family:var(--display);font-stretch:88%;font-weight:700;font-size:.85rem;padding:0 .3rem}
+.commit-list{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.commit-list li{display:grid;grid-template-columns:5.6rem minmax(0,1fr);gap:.5rem;align-items:center;max-width:none;margin:0}
+.commit-list label{margin:0;font-size:.85rem}
+.commit-list select{margin:0;min-width:0;width:100%}
+.timeline{margin:.5rem 0 0;padding-left:1.1rem;font-size:.86rem;line-height:1.45}
+.timeline li{max-width:none;margin-bottom:.2rem}
+[data-tab="commit"] .lot.joined.agreed path{fill:rgba(134,168,107,.08);stroke-dasharray:6 4}
+.k-agreed{--k:#e4ebdc}.k-route{--k:var(--stream)}
+.studio-results .actions button.button{cursor:pointer;font:inherit;font-family:var(--display);font-weight:700;text-align:center}
+.receipt{margin-top:.8rem;border:1px solid var(--rule);background:var(--paper);padding:.5rem .7rem}
+.receipt summary{cursor:pointer;font-family:var(--display);font-stretch:88%;font-weight:700;font-size:.88rem}
+.receipt dl{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:.15rem .7rem;margin:.6rem 0;font-size:.8rem;line-height:1.4}
+.receipt dt{font-family:var(--display);font-stretch:85%;color:var(--muted);overflow-wrap:anywhere}
+.receipt dd{margin:0;overflow-wrap:anywhere}
+@media print{
+  .site-head,.site-foot,.skip,#studio-guide,.studio-controls,.studio-results .actions,.progress,.stage,#studio-share-note,#reading,#hub,#bench,.studio-fallback{display:none !important}
+  body{background:#fff}
+  .studio-on .studio-grid{display:block !important}
+  .studio-grid .studio-map,.studio-map{position:static !important;margin:0 0 1rem}
+  .studio-map,.studio-results,.meter{break-inside:avoid;box-shadow:none !important}
+  .studio-svg{max-height:55vh;width:auto;max-width:100%}
+  .receipt{border:0;padding:0}
+}
+}

@@ -7,17 +7,24 @@ import {UNITS} from './studio-units.js';
 
 const NOTE = 'Design Studio setting on a fictional watershed, dendriticforest.com';
 export const WOODLOTS = ['woodlot-1', 'woodlot-2', 'woodlot-3', 'woodlot-4', 'woodlot-5', 'woodlot-6', 'woodlot-7', 'woodlot-8', 'woodlot-9'];
+/**
+ * What a joined woodlot has signed, as the studio offers it. Instruments and lengths are examples to
+ * reason with, not a survey of what is on offer anywhere; `record` is what goes on the parcel.
+ */
+export const TERMS = [
+  {id: 'none', label: 'Agreed, nothing signed', record: null},
+  {id: 'pledge', label: 'Co-op pledge, 10 years', record: {consent_instrument: 'co-op-pledge', consent_term_years: 10}},
+  {id: 'contract', label: 'Carbon contract, 40 years', record: {consent_instrument: 'carbon-contract', consent_term_years: 40}},
+  {id: 'covenant', label: 'Covenant, 100 years', record: {consent_instrument: 'covenant', consent_term_years: 100}},
+  {id: 'easement', label: 'Permanent easement', record: {consent_instrument: 'easement', consent_permanent: true}},
+];
+export const DEFAULT_TERM = 'contract';
 export const DEFAULT_DESIGN = {
   minWidthM: 100, scale: 1.15, links: {'saddle-nw': true, 'saddle-e': true}, crossingE: 'verified', units: [],
   joined: ['woodlot-1', 'woodlot-2', 'woodlot-3'], warmingC: 2,
+  // The first three woodlots, each under a different instrument, so the terms can be compared.
+  commit: {'woodlot-1': 'easement', 'woodlot-2': 'contract', 'woodlot-3': 'pledge'},
 };
-/** Example commitment terms for the studio. Terms are examples to reason with, not a survey of instruments. */
-export const TERMS = [
-  {id: 'pledge', label: 'Co-op pledge, 10 years', years: 10},
-  {id: 'contract', label: 'Long contract, 40 years', years: 40},
-  {id: 'century', label: 'Long contract, 100 years', years: 100},
-  {id: 'permanent', label: 'Permanent easement', years: Infinity},
-];
 
 /** A harvest unit as a treatment feature. `light` is a recorded light treatment with its reason. */
 export function unitFeature({id, mode}, fixture) {
@@ -29,17 +36,21 @@ export function unitFeature({id, mode}, fixture) {
     : {dfm_id: id, period: '2027', intensity: 'patch cut'}};
 }
 
+const termOf = id => TERMS.find(t => t.id === id) ?? TERMS[0];
+
 /** Lines, cores, road, woodlots and parameters for a design; no retained habitat or treatments yet. */
 export function inputFor(design, fixture) {
   const base = fixture.watershed({crossingE: design.crossingE, treatments: []});
   const head = Math.round(design.minWidthM * design.scale);
   const joined = new Set(design.joined ?? DEFAULT_DESIGN.joined);
+  const commit = design.commit ?? {};
   return {
     ...base,
     connectors: base.connectors.filter(f => design.links[f.properties.dfm_id]),
     // Consent is the studio's: a woodlot is in the committed spine only when it has joined (S2).
+    // It is committed only with an instrument and a term on record (S5); "agreed, nothing signed" records neither.
     parcels: base.parcels.map(p => ({...p, properties: joined.has(p.properties.dfm_id)
-      ? {dfm_id: p.properties.dfm_id, consent: 'covered', consent_ref: `studio-${p.properties.dfm_id}`, consent_year: base.params.ageAsOfYear}
+      ? {dfm_id: p.properties.dfm_id, consent: 'covered', consent_ref: `studio-${p.properties.dfm_id}`, consent_year: base.params.ageAsOfYear, ...termOf(commit[p.properties.dfm_id]).record}
       : {dfm_id: p.properties.dfm_id, consent: 'none'}})),
     params: {
       ...base.params,
@@ -106,10 +117,12 @@ export function widthSweep(design, engine, widths = [50, 100, 150, 200]) {
 }
 
 /**
- * How long each drafted section must stand before it reaches the recorded old-growth age, and how
- * many would get there inside a commitment term. Arithmetic on recorded ages; age is not condition.
+ * What the recorded commitments hold: today, as each term ends, and against the years the spine
+ * needs to reach old-growth age. Every figure is dfm-core's commitmentTerms.
  */
-export function durability(retained, params, termYears) {
-  const waits = retained.filter(f => Number.isFinite(f.properties?.stand_age)).map(f => Math.max(0, params.oldGrowthAgeYears - f.properties.stand_age));
-  return {sections: waits.length, shortestWait: Math.min(...waits), longestWait: Math.max(...waits), reachedInTerm: waits.filter(w => w <= termYears).length};
+export function runCommitments(input, engine) {
+  const c = engine.commitmentTerms(input);
+  if (c.status !== 'ok') return {status: c.status, reasons: c.reasons};
+  return {status: 'ok', engine: c.engine, warnings: c.warnings, asOf: c.parameters.ageAsOfYear, oldGrowthAgeYears: c.parameters.oldGrowthAgeYears,
+    parcels: c.parcels.filter(p => p.status !== 'none'), timeline: c.timeline, summary: c.summary};
 }

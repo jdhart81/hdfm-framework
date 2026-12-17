@@ -32,7 +32,7 @@ The spine and biome additions do not change `dfm_package` (still `1.0`):
 - New optional properties:
   - core areas: `temp_c`, `stand_age`, and `remnant` (never plowed or clear-cut, as recorded), which needs `remnant_source`;
   - retained features: `stand_age`, `remnant` with `remnant_source`, and the spine provenance fields (`spine`, `origin`, `source_id`, `stream_order`, `width_m`, `width_source`);
-  - parcels: `consent_year` and `planned_year`.
+  - parcels: `consent_year` and `planned_year`; commitment records `consent_instrument`, `consent_term_years` and `consent_permanent`.
 - New optional parameters: `spineWidthByOrderM`, `spineWidthSource`, `connectorWidthM`, `connectorWidthSource`, `junctionSnapM`, `disturbanceWidthM`, `ageAsOfYear`, `oldGrowthAgeYears`, `oldGrowthAgeSource`, `milestoneYears`, `coreTempSource`, `climateWarmingC`, `climateSource`, and `gapCrossingM` (stepping stones, 0 to 1,000 m), which needs `gapCrossingSource` when above 0.
 - Four more permitted light treatments for fire- and grazing-dependent habitat: `prescribed-burn`, `prescribed-grazing`, `late-season-mowing` and `brush-management`.
 

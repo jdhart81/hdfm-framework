@@ -64,20 +64,27 @@ scripts: /js/studio.js
 </form>
 
 <form id="panel-commit" role="tabpanel" aria-labelledby="tab-commit" hidden>
-<p class="hint">A spine is built one owner at a time. Select a woodlot on the map to have it join or leave. Only joined woodlots count as committed; the rest of the spine is a proposal.</p>
+<p class="hint">A spine is built one owner at a time. Select a woodlot on the map to have it join or leave. A woodlot that joins counts for the check. It is called committed only when an instrument and a term are on record.</p>
 <div class="presets">
 <button type="button" id="j-three">First three</button>
 <button type="button" id="j-all">All nine</button>
 <button type="button" id="j-none">None yet</button>
 </div>
-<label for="c-term">How long each owner commits for</label>
+<fieldset class="commitments">
+<legend>What each joined woodlot has signed</legend>
+<ul id="c-commit-list" class="commit-list"></ul>
+<p class="hint" id="c-commit-empty" hidden>No woodlot has joined yet.</p>
+</fieldset>
+<label for="c-term">Set every joined woodlot to</label>
 <select id="c-term">
+<option value="" selected>Choose one</option>
+<option value="none">Agreed, nothing signed</option>
 <option value="pledge">Co-op pledge, 10 years</option>
-<option value="contract" selected>Long contract, 40 years</option>
-<option value="century">Long contract, 100 years</option>
-<option value="permanent">Permanent easement</option>
+<option value="contract">Carbon contract, 40 years</option>
+<option value="covenant">Covenant, 100 years</option>
+<option value="easement">Permanent easement</option>
 </select>
-<p class="hint">Example terms, to show how commitment length compares with the time old growth takes.</p>
+<p class="hint">Example instruments and lengths, to compare a term with the time old growth takes. What an instrument binds is for the parties and their counsel.</p>
 </form>
 
 <form id="panel-harvest" role="tabpanel" aria-labelledby="tab-harvest" hidden>
@@ -97,7 +104,9 @@ scripts: /js/studio.js
 <figcaption>
 <span class="key k-old">Spine, old-growth age</span>
 <span class="key k-young">Spine, younger</span>
-<span class="key k-proposed">Proposed, not committed</span>
+<span class="key k-proposed">Proposed, owner has not joined</span>
+<span class="key k-agreed">Joined, nothing signed</span>
+<span class="key k-route">Route to cooler ground</span>
 <span class="key k-reach">Within reach</span>
 <span class="key k-core">Core area</span>
 <span class="key k-harvest">Harvest</span>
@@ -172,12 +181,28 @@ scripts: /js/studio.js
 
 <div class="for-tab t-commit">
 <div class="meter">
-<p class="meter-label">Spine committed</p>
+<p class="meter-label">Spine under a recorded commitment</p>
+<p class="meter-value" id="m-signed">–</p>
+<p class="meter-note" id="m-signed-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">When the first term ends</p>
+<p class="meter-value small" id="m-ends">–</p>
+<p class="meter-note" id="m-ends-note"></p>
+<ul class="timeline" id="m-timeline" hidden></ul>
+</div>
+<div class="meter">
+<p class="meter-label">Committed spine that reaches old-growth age before its term ends</p>
+<p class="meter-value small" id="m-term">–</p>
+<p class="meter-note" id="m-term-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">Spine on woodlots that have joined</p>
 <p class="meter-value" id="m-committed">–</p>
 <p class="meter-note" id="m-committed-note"></p>
 </div>
 <div class="meter">
-<p class="meter-label">Links held by committed ground alone</p>
+<p class="meter-label">Links through joined ground alone</p>
 <p class="meter-value" id="m-held">–</p>
 <p class="meter-note" id="m-held-note"></p>
 </div>
@@ -186,18 +211,23 @@ scripts: /js/studio.js
 <p class="meter-value small" id="m-next">–</p>
 <p class="meter-note" id="m-next-note"></p>
 </div>
-<div class="meter">
-<p class="meter-label">Sections that reach old-growth age inside the term</p>
-<p class="meter-value" id="m-term">–</p>
-<p class="meter-note" id="m-term-note"></p>
-</div>
+<p class="engine-line">Terms run as recorded, with no renewal and no new joining assumed. The studio reads no document.</p>
 </div>
 
 <p class="engine-line">From the engine: <span id="studio-engine">loading</span>. Input <span id="studio-checksum">–</span>.</p>
 <div class="actions">
 <a class="button primary" id="studio-download" href="#studio" download="dfm-studio-plan.landscape-package.json" aria-disabled="true">Download the Landscape Package</a>
+<a class="button" id="studio-download-result" href="#studio" download="dfm-studio-check.result.json" aria-disabled="true">Download the check result and receipt</a>
+<button type="button" class="button" id="studio-share">Copy a link to this design</button>
+<button type="button" class="button" id="studio-print">Print this plan</button>
 <a class="button" id="studio-to-why" href="/why/#explorer">Take these numbers to the break-even calculator</a>
 </div>
+<p class="engine-line" id="studio-share-note" role="status" aria-live="polite"></p>
+<details class="receipt" id="studio-receipt" hidden>
+<summary>Receipt: what was run, on what, from which source</summary>
+<dl id="studio-receipt-list"></dl>
+<p class="small">Anyone with the Landscape Package and this engine version gets the same checksum and the same answer.</p>
+</details>
 </div>
 </div>
 <div class="studio-fallback">
@@ -224,7 +254,7 @@ scripts: /js/studio.js
 <div class="card"><p class="chip live">On VergeCommon</p><h3>Woodland co-ops on VergeCommon</h3><p>Neighbors share one map of cores and corridors, and every member's harvest plan is checked before it is reviewed. VergeCommon's woodland page says whether woodland projects are open.</p><p><a href="{{vergecommon-woodland}}">See woodland projects in VergeCommon</a></p></div>
 <div class="card"><p class="chip live">Available, experimental</p><h3>Agent server</h3><p>Ask an AI assistant to draft a spine, run a check or find the next holding to join, on your own machine and read-only.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-mcp/README.md">Set up the agent server</a></p></div>
 <div class="card"><p class="chip live">Available</p><h3>Landscape Package</h3><p>The file the studio downloads: layers, widths and a source for each. Any tool that reads it can rerun the check and get the same answer.</p><p><a href="/data-format/">Read the data format</a></p></div>
-<div class="card"><p class="chip live">Available, experimental</p><h3>Engine for developers</h3><p>The check, the spine draft, the network test, projections, climate routes and the build-out frontier as plain JavaScript functions.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-core/README.md">Read the engine guide</a></p></div>
+<div class="card"><p class="chip live">Available, experimental</p><h3>Engine for developers</h3><p>The check, the spine draft, the network test, projections, climate routes, the build-out frontier and commitment terms as plain JavaScript functions.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-core/README.md">Read the engine guide</a></p></div>
 <div class="card"><p class="chip live">Service</p><h3>A reviewed check</h3><p>Viridis prepares the layers for a real ownership, runs the check and reviews the result with you.</p><p><a href="https://viridisconservation.com/organizations">Bring a landscape to Viridis</a></p></div>
 </div>
 </section>
@@ -232,11 +262,10 @@ scripts: /js/studio.js
 <section id="bench">
 <h2>On the bench</h2>
 <p class="lede">These are the studio tools we intend to build next, in the open. None is available here yet.</p>
-<div class="cards four">
+<div class="cards three">
 <div class="card planned"><p class="chip planned">Planned</p><h3>Draw your own watershed</h3><p>Sketch streams, cores and stands in the browser, or open a Landscape Package, and design on your own ground.</p></div>
 <div class="card planned"><p class="chip planned">Planned</p><h3>Routes around a no</h3><p>When an owner declines, redraw the spine around their land along the next-best line, and show what the detour costs.</p></div>
 <div class="card planned"><p class="chip planned">Planned</p><h3>Species profiles</h3><p>Set the width, the gap and the interior forest each kind of corridor user needs, each with its source, and see which of them a layout serves.</p></div>
-<div class="card planned"><p class="chip planned">Planned</p><h3>Commitment records</h3><p>Record the instrument and the term behind each committed stretch, and carry them in the Landscape Package.</p></div>
 </div>
 <p>Want one of these sooner, or have a better idea? <a href="https://github.com/jdhart81/hdfm-framework/issues">Open an issue</a> or <a href="https://github.com/jdhart81/hdfm-framework/blob/main/CONTRIBUTING.md">read the contributing guide</a>.</p>
 </section>
