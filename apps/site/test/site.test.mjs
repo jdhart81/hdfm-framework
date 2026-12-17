@@ -398,6 +398,8 @@ test('the studio page says what it is: a fictional example, the real engine, and
   // Tools not built yet are marked planned, and the page says none is available.
   const bench = h.slice(h.indexOf('<section id="bench">'), h.indexOf('</section>', h.indexOf('<section id="bench">')));
   assert.match(bench, /None is available here yet/);
+  // A tool the studio already has is never listed as planned.
+  assert.doesNotMatch(bench, /Weak-point|Climate routes|Build-out/i);
   assert.equal((bench.match(/<div class="card planned"><p class="chip planned">Planned<\/p>/g) || []).length, (bench.match(/<div class="card[ "]/g) || []).length);
   // Every control the script binds exists once.
   for (const id of ['studio-app', 'studio-svg', 'studio-units', 'studio-status', 'studio-status-word', 'studio-status-note', 'studio-reasons', 'studio-warnings', 'studio-warnings-box', 'studio-engine', 'studio-checksum', 'studio-download', 'studio-to-why',
