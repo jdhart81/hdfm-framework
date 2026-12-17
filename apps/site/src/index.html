@@ -5,16 +5,53 @@ path: /
 nav: home
 ---
 <main id="main">
-<section class="hero">
+<section class="hero" id="top">
 <div>
 <h1>Keep the woods working. <span class="sub">Reconnect old-growth genetics in a dendritic pattern.</span></h1>
 <p class="lede">Dendritic Forest Management maps an old-growth spine of native habitat along the rivers, valleys and ridges of a working landscape, then checks every harvest plan against it. If a unit would break a link, the check names the unit and draws the break on the map before anyone starts a saw. Whether genes then flow along the spine is a question for field study, and the one we most want answered.</p>
 <div class="actions">
-<a class="button primary" href="#use">Check a harvest plan</a>
-<a class="button" href="/unbroken/">Join Unbroken Woods</a>
+<a class="button primary" href="/studio/">Design a spine</a>
+<a class="button" href="/why/">See the case for it</a>
 </div>
+<p class="hero-links"><a href="/system/">Watch how the system works</a> <a href="#use">Check a harvest plan</a> <a href="/unbroken/">Join Unbroken Woods</a></p>
 </div>
 <!--#include map.svg.html-->
+</section>
+
+<section class="band tiles-band" aria-label="The method in three numbers">
+<ul class="tiles">
+<li><strong>20 to 30%</strong><span>of a working landscape kept standing as one connected spine. A design target you set and record, not a rule in the engine.</span></li>
+<li><strong>1 question</strong><span>asked before every harvest: do the core areas stay linked at the minimum width?</span></li>
+<li><strong>0 plantations</strong><span>counted as old growth, however long they stand.</span></li>
+</ul>
+</section>
+
+<section id="case">
+<p class="eyebrow">Why a spine</p>
+<h2>Three ledgers, one landscape</h2>
+<p class="lede">A spine takes ground out of the harvest. The thesis behind DFM is that, laid out as connected veins, that ground gives something back to the forest, to the working ground around it, and to the balance sheet. Some parts of the thesis rest on published forestry research. The whole of it has not been tested on a working woodlot, so we show the reasoning and the arithmetic and let you check both.</p>
+<div class="ledgers">
+<div class="ledger eco"><h3>The ecological ledger</h3><p>Old trees, deadwood and unbroken canopy stay in every part of the landscape, joined from headwaters to outlet. Retained forest keeps more forest species on harvested ground than clearcutting does.</p><p class="chip supported">Supported for retention; movement along corridors is open</p></div>
+<div class="ledger work"><h3>The working ledger</h3><p>Seed falls thickest near standing forest, so veins put far more working ground within reach of a seed source than one reserve block does. Narrow strips also lose trees to wind, which is why the spine widens downstream.</p><p class="chip mixed">Mixed: a gain and a cost, both measurable</p></div>
+<div class="ledger carbon"><h3>The carbon and risk ledger</h3><p>Old forest keeps taking up carbon. Retained ground can earn income that does not move with log prices, where a carbon program's rules allow it. DFM supplies the map evidence; it sells and issues nothing.</p><p class="chip depends">Depends on the program and the market</p></div>
+</div>
+<p><a class="button" href="/why/">Read the case, and run the break-even numbers</a></p>
+</section>
+
+<section id="studio-teaser" class="feature">
+<div>
+<p class="eyebrow">Design Studio</p>
+<h2>Design the spine, then try to break it</h2>
+<p class="lede">Set the corridor widths on an example watershed, choose which stands to harvest, and watch the corridor check answer. The studio runs the same open-source engine a co-op or a forester would run, in your browser, on a fictional landscape.</p>
+<ul class="ticks">
+<li>See the share of land retained against the 20 to 30 percent band.</li>
+<li>See which harvest unit breaks which link, drawn on the map.</li>
+<li>See how much working ground lies within reach of retained forest.</li>
+<li>Download the design as a Landscape Package for the workspace or a VergeCommon co-op.</li>
+</ul>
+<p><a class="button primary" href="/studio/">Open the Design Studio</a></p>
+</div>
+<a class="feature-figure" href="/studio/" aria-label="Open the Design Studio"><!--#include spine-panel.svg.html stage=t--></a>
 </section>
 
 <section id="spine">
@@ -26,28 +63,6 @@ nav: home
 <li><!--#include spine-panel.svg.html stage=c--><h3>Let it grow old</h3><p>Retained forest keeps aging. With each stand's age on record, the spine can be projected forward: which links run through forest old enough to develop old-growth structure in 25, 50 or 100 years. Age is not condition; calling a stand old growth still takes field evidence.</p></li>
 <li><!--#include spine-panel.svg.html stage=d--><h3>Plan for change</h3><p>As the climate warms, the conditions many species need move north and upslope. A spine that runs from warm valley floors to cool headwaters keeps a mapped route open toward cooler ground. The engine flags core areas with no linked route to a core cool enough for the warming you plan for.</p></li>
 </ol>
-</section>
-
-<section id="biomes">
-<h2>Prairie, savanna and flat country</h2>
-<p class="lede">The same rules hold where the land is flat and the habitat is grass. A corridor is habitat at least the minimum width across, a road cuts it unless a crossing is recorded, and every number comes with its source. Old growth is not only forest: prairie and savanna that have never been plowed are old-growth grassland, and once plowed they recover slowly, if at all.</p>
-<dl class="terms">
-<dt>Stepping stones</dt><dd>Where habitat survives as patches, record the gap the species you plan for will cross, from a dispersal study. Patches within that gap count as linked. A gap never crosses a road without a recorded crossing.</dd>
-<dt>Links on flat land</dt><dd>Swales, escarpments, moraines and shorelines carry links, and so do rights-of-way, field margins and hedgerows, each as wide as the land allows.</dd>
-<dt>Never-plowed ground</dt><dd>A remnant recorded as never plowed or cleared counts at old-growth age from the start. Restored prairie waits for its age, like a replanted stand.</dd>
-<dt>Fire and grazing</dt><dd>Prescribed burns, prescribed grazing, late-season mowing and brush management keep grassland open. With a recorded permission and reason they are upkeep, not a break. Plowing a patch is a break, and the check names the unit.</dd>
-<dt>Beyond the map</dt><dd>On flat land, warming moves the conditions species need farther and faster than in hill country, so cooler ground usually lies past the edge of the landscape. An exit marks where the spine continues into the next landscape, and climate routes can end there.</dd>
-</dl>
-</section>
-
-<section id="native">
-<h2>Old growth of the place's own species</h2>
-<p class="lede">Only about a third of the world's forest is still primary forest, and nearly half of planted forest is plantation: one or two species, even-aged and in rows. Neither becomes old growth by standing long enough. The spine is meant to regrow old growth of each place's own trees and plants, so the engine records how habitat began and what it is made of.</p>
-<dl class="terms">
-<dt>Plantations</dt><dd>Record each stand's origin, with its source: naturally regenerating, planted, or plantation, as FAO defines them. A plantation still counts as a corridor today, but never counts at old-growth age in a projection, however old it gets.</dd>
-<dt>Native share</dt><dd>Record the share of each stand's cover in native species, from a vegetation survey, and set the share your co-op requires. Habitat below it never counts at old-growth age, even a never-plowed prairie overrun by introduced grasses.</dd>
-<dt>Native planting</dt><dd>A restoration planting inside a corridor can list its species, each with its native status from a source such as a state flora; your co-op can require the list. If one species is introduced, the planting is not permitted there, and the check names the unit and says why.</dd>
-</dl>
 </section>
 
 <section id="check">
@@ -72,12 +87,36 @@ nav: home
 <p class="small">Every result records the engine version and a checksum of its inputs, so the same inputs always give the same answer.</p>
 </section>
 
+<section id="biomes">
+<h2>Prairie, savanna and flat country</h2>
+<p class="lede">The same rules hold where the land is flat and the habitat is grass. A corridor is habitat at least the minimum width across, a road cuts it unless a crossing is recorded, and every number comes with its source. Old growth is not only forest: prairie and savanna that have never been plowed are old-growth grassland, and once plowed they recover slowly, if at all.</p>
+<dl class="terms">
+<dt>Stepping stones</dt><dd>Where habitat survives as patches, record the gap the species you plan for will cross, from a dispersal study. Patches within that gap count as linked. A gap never crosses a road without a recorded crossing.</dd>
+<dt>Links on flat land</dt><dd>Swales, escarpments, moraines and shorelines carry links, and so do rights-of-way, field margins and hedgerows, each as wide as the land allows.</dd>
+<dt>Never-plowed ground</dt><dd>A remnant recorded as never plowed or cleared counts at old-growth age from the start. Restored prairie waits for its age, like a replanted stand.</dd>
+<dt>Fire and grazing</dt><dd>Prescribed burns, prescribed grazing, late-season mowing and brush management keep grassland open. With a recorded permission and reason they are upkeep, not a break. Plowing a patch is a break, and the check names the unit.</dd>
+<dt>Beyond the map</dt><dd>On flat land, warming moves the conditions species need farther and faster than in hill country, so cooler ground usually lies past the edge of the landscape. An exit marks where the spine continues into the next landscape, and climate routes can end there.</dd>
+</dl>
+</section>
+
+<section id="native">
+<h2>Old growth of the place's own species</h2>
+<p class="lede">Only about a third of the world's forest is still primary forest, and nearly half of planted forest is plantation: one or two species, even-aged and in rows. Neither becomes old growth by standing long enough. The spine is meant to regrow old growth of each place's own trees and plants, so the engine records how habitat began and what it is made of.</p>
+<dl class="terms">
+<dt>Plantations</dt><dd>Record each stand's origin, with its source: naturally regenerating, planted, or plantation, as FAO defines them. A plantation still counts as a corridor today, but never counts at old-growth age in a projection, however old it gets.</dd>
+<dt>Native share</dt><dd>Record the share of each stand's cover in native species, from a vegetation survey, and set the share your co-op requires. Habitat below it never counts at old-growth age, even a never-plowed prairie overrun by introduced grasses.</dd>
+<dt>Native planting</dt><dd>A restoration planting inside a corridor can list its species, each with its native status from a source such as a state flora; your co-op can require the list. If one species is introduced, the planting is not permitted there, and the check names the unit and says why.</dd>
+</dl>
+</section>
+
 <section id="use">
-<h2>Three ways to use it</h2>
+<h2>Four ways to run the check</h2>
+<p class="lede">Try the method in the <a href="/studio/">Design Studio</a> first. When you are ready for your own land, the same engine runs in each of these.</p>
 <div class="routes">
 <div><h3>In a VergeCommon co-op</h3><p>VergeCommon's woodland projects run this check. Stewards review the corridor layers and the old-growth spine, every member's harvest plan is checked before it can be reviewed, and a plan that breaks a link needs a recorded member vote. VergeCommon's woodland page says whether they are open yet.</p><p><a href="{{vergecommon-woodland}}">See woodland projects in VergeCommon</a></p></div>
 <div><h3>In the mapping workspace</h3><p>Draw or import roads, streams, cores, crossings and treatment units, run the check, and download a Landscape Package to share with your co-op or forester.</p><p><a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">Run the workspace</a></p></div>
 <div><h3>In your own software</h3><p>The check is a small JavaScript package with no server or storage. Give it GeoJSON; get back pass, fail or incomplete with reasons.</p><p><a href="/data-format/">Read the data format</a></p></div>
+<div><h3>From an AI agent</h3><p>A local server lets an assistant run the check and the spine analyses on your own machine, read-only, with fictional examples to try first. It is an experimental release.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-mcp/README.md">Set up the agent server</a></p></div>
 </div>
 </section>
 
@@ -90,6 +129,29 @@ nav: home
 <dt>Time and climate</dt><dd>Projections use stand ages and join years as recorded and assume no fire, storm or new road; climate routes use the temperatures you supply. Neither predicts what species will do.</dd>
 <dt>Distances</dt><dd>Horizontal, on a spherical Earth, within about half a percent. Slope and edge effects are not modeled.</dd>
 </dl>
+</section>
+
+<section id="who">
+<p class="eyebrow">Who it is for</p>
+<h2>One map, four kinds of owner</h2>
+<div class="cards four">
+<div class="card"><h3>Timber companies and investment owners</h3><p>Lay a spine across a whole ownership, see what share of ground it takes, and test every harvest schedule against it. The retained network is a second asset to account for beside the timber.</p><p><a href="/why/#explorer">Run the break-even numbers</a></p></div>
+<div class="card"><h3>Woodlot owners</h3><p>Keep cutting. Know before the saw starts whether a plan would sever the strip of forest between your old stand and the stream it depends on.</p><p><a href="/unbroken/">Join Unbroken Woods</a></p></div>
+<div class="card"><h3>Consulting foresters</h3><p>Add a corridor check to a management plan, with the engine version and an input checksum on every result, so a client or a reviewer can reproduce it.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/FORESTER_PILOT.md">Read the forester pilot</a></p></div>
+<div class="card"><h3>Co-ops and land trusts</h3><p>Neighbors record their cores and corridors once. After that every member's plan is checked against the shared map, and a plan that breaks a link goes to a recorded vote.</p><p><a href="{{vergecommon-woodland}}">Woodland co-ops on VergeCommon</a></p></div>
+</div>
+</section>
+
+<section id="ecosystem">
+<p class="eyebrow">How it connects</p>
+<h2>A method, a design hub and a co-op platform</h2>
+<p class="lede">DFM is the method and the engine. VergeCommon is where neighbors govern a shared landscape with it. A Landscape Package carries a design between them, and to any other tool.</p>
+<ol class="flow">
+<li><span class="flow-step">Design</span><h3>Design Studio and workspace</h3><p>Learn the method on an example in the <a href="/studio/">studio</a>, then map your own land in the <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">workspace</a>.</p></li>
+<li><span class="flow-step">Carry</span><h3>Landscape Package</h3><p>One file of layers, widths and sources. <a href="/data-format/">Read the format.</a></p></li>
+<li><span class="flow-step">Govern</span><h3>VergeCommon co-op</h3><p>Stewards review the layers; every harvest plan is checked before review. <a href="{{vergecommon}}">Visit VergeCommon.</a></p></li>
+<li><span class="flow-step">Review</span><h3>Viridis</h3><p>The company behind both runs and reviews checks for organizations. <a href="https://viridisconservation.com/organizations">Bring a landscape to Viridis.</a></p></li>
+</ol>
 </section>
 
 <section id="research">
@@ -105,6 +167,16 @@ nav: home
 <p>Ecologists and geneticists: the check measures structure, not movement. Help us test whether genes flow along a spine, using the <a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/RESEARCH_STATUS.md#genetic-connectivity-the-open-question">field plan in our research status</a>.</p>
 <p><a href="https://github.com/jdhart81/hdfm-framework/issues">Open an issue</a> or <a href="https://github.com/jdhart81/hdfm-framework/blob/main/CONTRIBUTING.md">read the contributing guide</a>.</p>
 </div>
+</div>
+</section>
+
+<section class="band cta-band" id="start">
+<h2>Start with one watershed</h2>
+<p class="lede">Open the studio to see the method work. Bring a real landscape when you want to know what a spine would take and what it would keep.</p>
+<div class="actions">
+<a class="button primary" href="/studio/">Open the Design Studio</a>
+<a class="button" href="https://viridisconservation.com/organizations">Bring a landscape to Viridis</a>
+<a class="button" href="/unbroken/">Offer a woodlot for the first season</a>
 </div>
 </section>
 </main>

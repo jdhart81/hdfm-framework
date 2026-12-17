@@ -1,5 +1,18 @@
 # Releases
 
+## Site: Design Studio and the case for a spine (unreleased, not deployed)
+
+dendriticforest.com becomes a sales page and a design hub (`apps/site`).
+
+- New `/studio/`, the Design Studio: corridor widths, ridge links, a road crossing and a nine-stand harvest plan on the fictional watershed, checked by the bundled dfm-core 0.4.0 engine in a Web Worker. Shows the share of land retained against the 20 to 30 percent band, the links held and lost, the lost corridor on the map, and downloads the design as a Landscape Package. Reach and interior measurements are studio geometry (`src/js/reach.js`), labelled as not part of the check.
+- New `/why/`: the same area in three layouts (measured), each claim of the thesis with an evidence status and ten sources, where the 20 to 30 percent target comes from, and a break-even calculator on the visitor's own assumptions.
+- Home page: new hero actions, three ledgers, audiences, the route from studio to workspace to VergeCommon to a Viridis review. Every sentence the existing tests pin is unchanged.
+- **Policy change:** the site now serves first-party JavaScript. `nginx.conf` moves from `script-src 'none'` to `script-src 'self'; worker-src 'self'; connect-src 'none'`. Pages remain complete without scripts. The deployment runbook's header check must expect the new policy.
+- **Content rule change:** the site now states a thesis about yield, carbon and biodiversity, each part graded and sourced, with costs listed. It still claims no outcome of DFM. See `apps/site/README.md`.
+- New `/system/`: an animated six-step tour of the method as a system (today, atlas, design, commit, check, prove), each step labelled with whether it runs today, and a figure showing why the spine adds loops to a tree. Complete without scripts; motion is off for reduced-motion visitors.
+- Studio system engine (`src/js/system-engine.js`): the studio now has four steps. Besides the harvest check it shows weak points and robust pairs (`spineNetwork`), climate routes for a chosen warming (`climateRoutes`), the committed share and the next neighbor to invite as woodlots join (`buildOutFrontier`), a check at four corridor widths, and commitment terms against the wait for old-growth age. All answers come from dfm-core.
+- `npm run vendor:engine`, `npm run figure:layouts` and `npm run figure:system`; 34 site tests (12 new), including the studio presets and the system engine run through the bundled engine.
+
 ## dfm-core 0.4.0 — unreleased
 
 Crown trees are never cut inside corridors and cores, as [docs/DFM_DEFINITION.md](docs/DFM_DEFINITION.md) defines.

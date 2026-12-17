@@ -1,0 +1,82 @@
+---
+title: How the system works: from scattered old growth to a committed, checked spine
+description: An animated walk through Dendritic Forest Management as a system: map the remnants, design a spine, sign up the woodlots it crosses, keep working the land under a corridor check, and measure whether genes move.
+path: /system/
+nav: system
+scripts: /js/tour.js
+---
+<main id="main" class="system-page">
+<section class="page-head">
+<p class="eyebrow">How it works</p>
+<h1>From scattered old growth to one connected spine</h1>
+<p class="lede">Old forest survives as islands. The system joins them with a branching spine of retained forest, one willing owner at a time, and keeps the land around it working. Six steps on one example watershed.</p>
+</section>
+
+<section id="tour-section" aria-label="The system in six steps">
+<div class="tour" id="tour">
+<figure class="tour-figure">
+<!--#include system-stage.html-->
+<figcaption>
+<div class="tour-controls" id="tour-controls" hidden>
+<button type="button" id="tour-prev" aria-label="Previous step">Back</button>
+<button type="button" id="tour-play" aria-pressed="true">Pause</button>
+<button type="button" id="tour-next" aria-label="Next step">Next</button>
+<span class="tour-count" id="tour-count" aria-live="polite">Step 1 of 6</span>
+</div>
+<span class="caption-note">Illustration on a fictional watershed, not a real site. The moving dots in the last step show the aim; they are not a measurement.</span>
+</figcaption>
+</figure>
+<ol class="tour-steps" id="tour-steps">
+<li><p class="chip plain">The starting point</p><h3>Islands in working woods</h3><p>Four patches of old forest, nine owners, one road. Each owner plans harvests alone, so a sensible cut on one woodlot can sever the only strip of forest between two remnants, and nobody sees it happen.</p></li>
+<li><p class="chip planned">Atlas: being designed</p><h3>Map the remnants and the lines between them</h3><p>Find every old-growth candidate, then trace the lines that could join them: streams first, because they already branch and their banks are the least-worked ground, then the ridges and saddles that link one valley to the next.</p></li>
+<li><p class="chip live">Design: running today</p><h3>Draw the spine</h3><p>Corridors follow those lines, wider where the river is larger, with links over the ridges to close loops. On this watershed the spine and its cores come to about 22 percent of the land. The engine reports the share, the weak points and the widths it can serve.</p></li>
+<li><p class="chip live">Commit: running today</p><h3>Sign it up, one woodlot at a time</h3><p>A drawn spine is a proposal. Each owner who joins commits their own stretch, and the engine names the neighbor whose land would complete the next link. No land is in the spine without its owner's consent.</p></li>
+<li><p class="chip live">Check: running today</p><h3>Keep the land working</h3><p>Harvest goes on outside the spine. Every plan is checked first: the upland stands pass, and the one stand that would cut the main river corridor is named and stopped before the saw starts. Paying owners for the ground they retain is the layer still to be built.</p></li>
+<li><p class="chip open">Prove: not started</p><h3>Measure whether genes move</h3><p>Retained forest ages toward old growth, and the aim is that populations in the remnants exchange genes along it again. That can only be shown by sampling in the field over generations. Until it is, this is the aim and not a result.</p></li>
+</ol>
+</div>
+</section>
+
+<section id="loops">
+<h2>Why the spine is not a pure tree</h2>
+<div class="split">
+<div>
+<p class="lede">Veins, rivers and bronchi branch like trees because a tree reaches a whole area with the least material. A spine borrows that economy. It does not borrow the weakness.</p>
+<p>Cut one branch of a pure tree and everything beyond it is cut off. Bodies answer that with loops where a single failure would be fatal, and leaves do the same in their veins. The spine does too: a link over a ridge gives the forest beyond a break a second way round.</p>
+<p>On the example watershed the engine finds seven places where one disturbance separates core areas when the spine is a pure tree, and three once two ridge links are added. Try it in step 2 of the <a href="/studio/">Design Studio</a>.</p>
+</div>
+<div>
+<!--#include loop-figure.html-->
+<p class="small">The same blowdown on the same branch. In the tree, the forest beyond it is isolated. With one loop, it is still joined.</p>
+</div>
+</div>
+</section>
+
+<section id="layers">
+<h2>Five layers, one loop</h2>
+<p class="lede">The steps above are five layers of one system. Two run today. Three are a design we are building toward, in the open.</p>
+<div class="table-scroll" role="region" aria-label="The five layers of the system" tabindex="0">
+<table class="wide">
+<thead><tr><th scope="col">Layer</th><th scope="col">The question it answers</th><th scope="col">Today</th><th scope="col">Still to build</th></tr></thead>
+<tbody>
+<tr><th scope="row">Atlas</th><td>Where should the arteries run?</td><td>Stream, road and crossing loaders for Vermont</td><td>Old-growth candidate maps; routes ranked by what each kind of species can cross</td></tr>
+<tr><th scope="row">Design</th><td>What does the spine look like on this land?</td><td>Spine draft, corridor check, weak points, age and climate routes</td><td>Routing around owners who decline; width and interior needs per species group</td></tr>
+<tr><th scope="row">Commit</th><td>Who has agreed, and for how long?</td><td>Woodland co-ops on VergeCommon; every plan checked before review</td><td>A recorded instrument and term on every stretch</td></tr>
+<tr><th scope="row">Pay</th><td>Why would an owner say yes?</td><td>A break-even calculator</td><td>Evidence packs for carbon programs and cost-share; pooling small holdings</td></tr>
+<tr><th scope="row">Prove</th><td>Is it working?</td><td>A field plan</td><td>Seed-source records, sampling sites, and published results either way</td></tr>
+</tbody>
+</table>
+</div>
+<p class="small">Field results feed back into the atlas and the design rules. A layout rule the field contradicts is changed.</p>
+</section>
+
+<section class="band cta-band" id="next">
+<h2>Now run it yourself</h2>
+<p class="lede">The studio lets you do steps three to five on the same watershed, with the real engine.</p>
+<div class="actions">
+<a class="button primary" href="/studio/">Open the Design Studio</a>
+<a class="button" href="/why/">See the case for a spine</a>
+<a class="button" href="{{vergecommon-woodland}}">Woodland co-ops on VergeCommon</a>
+</div>
+</section>
+</main>
