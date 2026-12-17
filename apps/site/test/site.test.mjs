@@ -42,7 +42,7 @@ test('every internal link and asset resolves to a built file', async () => {
 
 // Pages work without JavaScript. Four pages add first-party modules: the home page's globe, the
 // Design Studio, the system tour and the break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
-const SCRIPT_PAGES = {'index.html': ['/js/globe.js'], 'studio/index.html': ['/js/studio.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js']};
+const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js']};
 const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
@@ -413,7 +413,7 @@ test('the studio page says what it is: a fictional example, the real engine, and
 });
 
 test('every element id the page scripts look up exists on their page', async () => {
-  for (const [page, file, prefix] of [['index.html', 'globe.js', ''], ['studio/index.html', 'studio.js', ''], ['why/index.html', 'explorer.js', ''], ['system/index.html', 'tour.js', '']]) {
+  for (const [page, file, prefix] of [['index.html', 'globe.js', ''], ['index.html', 'zoom.js', ''], ['studio/index.html', 'studio.js', ''], ['why/index.html', 'explorer.js', ''], ['system/index.html', 'tour.js', '']]) {
     for (const [, id] of (await readFile(path.join(dist, 'js', file), 'utf8')).matchAll(/getElementById\('([\w-]+)'\)/g)) assert.match(html[page], new RegExp(`\\sid="${id}"`), `${file}: #${id}`);
     const js = await readFile(path.join(dist, 'js', file), 'utf8');
     for (const [, id] of js.matchAll(/\$\('([\w-]+)'\)/g)) assert.match(html[page], new RegExp(`\\sid="${prefix}${id}"`), `${file}: #${id}`);
@@ -536,14 +536,14 @@ test('the system page tells aim from result, and its figures are generated from 
   assert.match(h, /No land is in the spine without its owner's consent/);
   // Six steps, each labelled with whether it runs today.
   const steps = h.slice(h.indexOf('<ol class="tour-steps"'), h.indexOf('</ol>', h.indexOf('<ol class="tour-steps"')));
-  assert.equal((steps.match(/<li><p class="chip (?:plain|planned|live|open)">/g) || []).length, 6);
+  assert.equal((steps.match(/<li data-readout="[^"]+"><p class="chip (?:plain|planned|live|open)">/g) || []).length, 6);
   assert.match(steps, /Atlas: being designed/);
   assert.match(steps, /Prove: not started/);
   assert.match(h, /Two run today\. Three are a design we are building toward/);
   // Motion is opt-out: moving dots are hidden for people who ask for reduced motion, and the page needs no script to be read.
   const css = await readFile(path.join(dist, 'styles.css'), 'utf8');
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{\.tour-stage \.s-flow,\.loop-map \.flow\{display:none!important\}/);
-  assert.match(h, /id="tour-controls" hidden/);
+  assert.match(h, /<div class="tour-controls" hidden>/);
 });
 
 test('the globe is labelled as an illustration of the aim, and its picture is fixed and stays on land', async () => {
@@ -556,7 +556,7 @@ test('the globe is labelled as an illustration of the aim, and its picture is fi
   assert.deepEqual([...scales.matchAll(/<h3>([^<]+)<\/h3>/g)].map(m => m[1]), ['A tree', 'A woodlot', 'A watershed', 'A region', 'A continent', 'The Earth']);
   // The scales the software reaches today are marked so; the larger ones are marked as design or aim.
   assert.deepEqual([...scales.matchAll(/class="chip (\w+)"/g)].map(m => m[1]), ['live', 'live', 'live', 'planned', 'open', 'open']);
-  assert.match(scales, /Nobody has mapped where those corridors would run/);
+  assert.match(scales, /Nobody has mapped where the regional and continental corridors would run/);
 
   const kit = await import(path.join(siteRoot, 'src', 'vendor', 'globe-kit.js'));
   const {networks, REGIONS, angle} = await import(path.join(siteRoot, 'src', 'js', 'globe-net.js'));
@@ -587,4 +587,36 @@ test('the method page carries the detail the home page links to', () => {
   for (const href of ['/method/#how', '/method/#biomes', '/method/#native']) assert.ok(h.includes(`href="${href}"`), href);
   assert.match(m, /It does not establish that wildlife moves, that genes flow, or that a stand is old growth/);
   assert.match(m, /A treatment that cuts crown trees is never one/);
+});
+
+test('the zoom through the scales and the tour readouts say only what the example shows', async () => {
+  const h = html['index.html'], sys = html['system/index.html'];
+  const {zoomScenes} = await import(path.join(siteRoot, 'scripts', 'system-figure.mjs'));
+  assert.equal(await readFile(path.join(siteRoot, 'src', 'partials', 'zoom-scenes.html'), 'utf8'), zoomScenes(), 'run npm run figure:system');
+  // Both stepped pictures use the shared markup tour.js drives, and read in full without it.
+  for (const page of [h, sys]) {
+    assert.match(page, /<div class="tour[^"]*" id="\w+" data-tour>/);
+    for (const act of ['prev', 'play', 'next']) assert.match(page, new RegExp(`<button type="button" data-act="${act}"`));
+    assert.match(page, /<div class="tour-controls" hidden>/);
+  }
+  assert.match(h, /The region, continent and Earth are illustrations of the aim, not maps/);
+  assert.match(h, /<canvas id="zoom-globe"[^>]+role="img"[^>]+aria-label="[^"]{60,}"/);
+  // The offer near the top sends paid work to Viridis, with no price here.
+  const offer = h.slice(h.indexOf('<section class="offer"'), h.indexOf('</section>', h.indexOf('<section class="offer"')));
+  assert.ok(offer.includes('href="https://viridisconservation.com/organizations"'));
+  assert.ok(h.indexOf('<section class="offer"') < h.indexOf('<section id="spine">'), 'the offer comes before the detail');
+
+  // The tour's readouts, against the fixture and the engine.
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const {UNITS} = await import(path.join(siteRoot, 'src', 'js', 'studio-units.js'));
+  const base = engine.fixture.watershed({treatments: []});
+  assert.deepEqual([base.coreAreas.length, base.streams.length, base.connectors.length, base.parcels.length], [4, 12, 2, 9]);
+  assert.equal(UNITS.filter(u => u.where === 'Upland, clear of the spine').length, 6);
+  const all = S.runDesign({...S.DEFAULT_DESIGN, joined: S.WOODLOTS}, engine);
+  assert.equal(S.runFrontier(all.input, engine).committed.links.length, 6);
+  assert.equal(all.result.linkedBefore.length, 6);
+  for (const text of ['Four remnants. No pair of them is linked.', 'Fourteen candidate lines: twelve streams and two ridge links.', 'About 22 percent of the land. All six pairs linked on paper.',
+    'Nine of nine woodlots joined. All six pairs linked through committed ground.', 'Six upland stands harvested. One stand stopped.', 'Gene flow: not yet measured.'])
+    assert.ok(sys.includes(`data-readout="${text}"`), text);
 });

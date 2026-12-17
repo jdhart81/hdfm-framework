@@ -3,7 +3,7 @@ title: Dendritic Forest Management: keep the woods working, reconnect the old gr
 description: An open-source check that keeps working woods connected: it maps an old-growth spine of native habitat along rivers and ridges, checks every harvest plan against it, and never counts a plantation as old growth.
 path: /
 nav: home
-scripts: /js/globe.js
+scripts: /js/globe.js /js/zoom.js /js/tour.js
 ---
 <main id="main">
 <section class="hero" id="top">
@@ -29,15 +29,32 @@ scripts: /js/globe.js
 <p class="eyebrow">From the micro to the macro</p>
 <h2>One tree, one woodlot, one watershed, and on up</h2>
 <p class="lede">The same pattern repeats at every scale. The software works at the first three today. The larger scales are what the first three add up to, if enough owners join.</p>
-<ol class="scales">
-<li><svg viewBox="0 0 96 72" aria-hidden="true" focusable="false"><path class="k" d="M48 62V34"/><circle class="f" cx="48" cy="26" r="17"/><circle class="d" cx="30" cy="54" r="2.2"/><circle class="d" cx="66" cy="50" r="2.2"/><circle class="d" cx="58" cy="60" r="2.2"/></svg><h3>A tree</h3><p>An old tree holds the genetics of its place and drops the seed that carries them on.</p><p class="chip live">A seed source</p></li>
-<li><svg viewBox="0 0 96 72" aria-hidden="true" focusable="false"><rect class="p" x="14" y="12" width="68" height="48"/><path class="k" d="M30 12C36 30 52 40 66 60"/><rect class="u" x="54" y="18" width="20" height="14"/></svg><h3>A woodlot</h3><p>One owner keeps their stretch of corridor standing and goes on working the rest.</p><p class="chip live">Runs today</p></li>
-<li><svg viewBox="0 0 96 72" aria-hidden="true" focusable="false"><path class="k" d="M48 66V40M48 40L26 14M48 40L72 16M36 26L16 30M60 28L84 34"/><circle class="f" cx="26" cy="14" r="5"/><circle class="f" cx="72" cy="16" r="5"/><circle class="f" cx="48" cy="64" r="5"/></svg><h3>A watershed</h3><p>Neighbors' stretches join into one branching spine, checked before every harvest.</p><p class="chip live">Runs today</p></li>
-<li><svg viewBox="0 0 96 72" aria-hidden="true" focusable="false"><path class="k thin" d="M20 56V40L10 28M20 40L30 28M50 34V18L40 8M50 18L60 8M78 60V44L68 32M78 44L88 32"/><path class="k" d="M20 48Q36 30 50 28Q66 30 78 52"/></svg><h3>A region</h3><p>Wide trunks join the watersheds that hold the largest remnants, across the divides between them.</p><p class="chip planned">Being designed</p></li>
-<li><svg viewBox="0 0 96 72" aria-hidden="true" focusable="false"><path class="p" d="M14 22Q30 6 54 12Q84 10 86 34Q80 60 52 62Q22 66 12 44Z"/><path class="k thin" d="M26 28L36 22L34 36M54 22L64 28L58 38L68 42M32 50L42 46L48 54"/><circle class="d" cx="36" cy="22" r="2.2"/><circle class="d" cx="64" cy="28" r="2.2"/><circle class="d" cx="42" cy="46" r="2.2"/></svg><h3>A continent</h3><p>Every forest region with a spine of its own, each made of its own native species.</p><p class="chip open">The aim</p></li>
-<li><svg viewBox="0 0 96 72" aria-hidden="true" focusable="false"><circle class="e" cx="48" cy="36" r="28"/><path class="k thin" d="M34 26L42 22L40 32M56 30L64 34L60 42M40 46L48 50"/><circle class="d" cx="42" cy="22" r="2.2"/><circle class="d" cx="64" cy="34" r="2.2"/><circle class="d" cx="48" cy="50" r="2.2"/></svg><h3>The Earth</h3><p>Old-growth genetics reconnected region by region, one node at a time.</p><p class="chip open">The aim</p></li>
+<div class="tour zoom" id="zoom" data-tour>
+<figure class="tour-figure">
+<div class="zoom-stage">
+<!--#include zoom-scenes.html-->
+<canvas id="zoom-globe" class="zoom-scene zg" width="560" height="560" role="img" aria-label="The globe seen from three distances: one forest region with its branching network, then the continent with a network in each of its forest regions, then the whole Earth turning."></canvas>
+</div>
+<figcaption>
+<div class="tour-controls" hidden>
+<button type="button" data-act="prev" aria-label="Zoom in one step">Zoom in</button>
+<button type="button" data-act="play" aria-pressed="true">Pause</button>
+<button type="button" data-act="next" aria-label="Zoom out one step">Zoom out</button>
+<span class="tour-count" aria-live="polite">Step 1 of 6</span>
+</div>
+<span class="caption-note">Drawings on a fictional watershed, then the globe. The gold outline marks where the step before sits. The region, continent and Earth are illustrations of the aim, not maps.</span>
+</figcaption>
+</figure>
+<ol class="tour-steps">
+<li><p class="chip live">A seed source</p><h3>A tree</h3><p>An old tree holds the genetics of its place and drops the seed that carries them on.</p></li>
+<li><p class="chip live">Runs today</p><h3>A woodlot</h3><p>One owner keeps their stretch of corridor standing and goes on working the rest.</p></li>
+<li><p class="chip live">Runs today</p><h3>A watershed</h3><p>Neighbors' stretches join into one branching spine, checked before every harvest.</p></li>
+<li><p class="chip planned">Being designed</p><h3>A region</h3><p>Wide trunks join the watersheds that hold the largest remnants, across the divides between them.</p></li>
+<li><p class="chip open">The aim</p><h3>A continent</h3><p>Every forest region with a spine of its own, each made of its own native species.</p></li>
+<li><p class="chip open">The aim</p><h3>The Earth</h3><p>Old-growth genetics reconnected region by region, one node at a time.</p></li>
 </ol>
-<p class="small">The regional, continental and global pictures are illustrations of the aim. Nobody has mapped where those corridors would run; that is the atlas we have still to build. <a href="/system/">See how the system fits together.</a></p>
+</div>
+<p class="small">Nobody has mapped where the regional and continental corridors would run; that is the atlas we have still to build. <a href="/system/">See how the system fits together.</a></p>
 </section>
 
 <section class="band tiles-band" aria-label="The method in three numbers">
@@ -58,6 +75,11 @@ scripts: /js/globe.js
 <div class="ledger carbon"><h3>The carbon and risk ledger</h3><p>Old forest keeps taking up carbon. Retained ground can earn income that does not move with log prices, where a carbon program's rules allow it. DFM supplies the map evidence; it sells and issues nothing.</p><p class="chip depends">Depends on the program and the market</p></div>
 </div>
 <p><a class="button" href="/why/">Read the case, and run the break-even numbers</a></p>
+</section>
+
+<section class="offer" id="offer" aria-label="Bring a landscape">
+<p class="offer-text"><strong>Have a landscape in mind?</strong> Viridis maps the cores and corridors on a real ownership, runs the check and walks you through what a spine would take and what it would keep.</p>
+<p class="offer-actions"><a class="button primary" href="https://viridisconservation.com/organizations">Bring a landscape to Viridis</a> <a class="button" href="/unbroken/#pilot">Offer a woodlot for the first season</a></p>
 </section>
 
 <section id="studio-teaser" class="feature">
