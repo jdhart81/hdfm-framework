@@ -4,7 +4,9 @@
 // are studio geometry (reach.js), labelled as such on the page.
 import {UNITS, MODES, MODE_LABEL, PRESETS} from './studio-units.js';
 import {measure, blockOf, toDrawing, WIDTH, HEIGHT, M_PER_UNIT} from './reach.js';
-import {DEFAULT_DESIGN, WOODLOTS, TERMS, durability} from './system-engine.js';
+import {DEFAULT_DESIGN, DEFAULT_TERM, WOODLOTS, TERMS} from './system-engine.js';
+import {lineGraph, pathBetween} from './route-lines.js';
+import {encodeDesign, decodeDesign} from './share.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -21,14 +23,21 @@ const coreName = id => id.replace('core-', 'core ').toUpperCase();
 const lotName = id => id.replace('woodlot-', 'Woodlot ');
 const COMPASS = {N: 'north', NE: 'northeast', E: 'east', SE: 'southeast', S: 'south', SW: 'southwest', W: 'west', NW: 'northwest'};
 const TABS = ['design', 'test', 'commit', 'harvest'];
-const WANT = {design: [], test: ['climate', 'network'], commit: ['frontier'], harvest: []};
-const STAGE = {climate: 'Tracing each core\'s route to cooler ground.', network: 'Testing every stretch for a single point of failure.', frontier: 'Working out which neighbor to invite next.'};
+const WANT = {design: [], test: ['climate', 'network'], commit: ['frontier', 'commitments'], harvest: []};
+const STAGE = {climate: 'Tracing each core\'s route to cooler ground.', network: 'Testing every stretch for a single point of failure.', frontier: 'Working out which neighbor to invite next.', commitments: 'Reading what each commitment holds, and for how long.'};
 
 const app = $('studio-app');
-const state = {...structuredClone(DEFAULT_DESIGN), reachM: 100, years: 0, term: 'contract', tab: 'design', units: Object.fromEntries(UNITS.map(u => [u.id, 'off']))};
-const design = () => ({minWidthM: state.minWidthM, scale: state.scale, links: state.links, crossingE: state.crossingE, joined: state.joined, warmingC: state.warmingC, units: UNITS.filter(u => state.units[u.id] !== 'off').map(u => ({id: u.id, mode: state.units[u.id]}))});
+const state = {...structuredClone(DEFAULT_DESIGN), reachM: 100, years: 0, tab: 'design', units: Object.fromEntries(UNITS.map(u => [u.id, 'off']))};
+const ha = m2 => Math.round(m2 / 10000);
+const termOf = id => TERMS.find(t => t.id === id) ?? TERMS[0];
+/** What each joined woodlot has signed, in woodlot order; a woodlot that has not joined has no entry. */
+const commitOf = () => Object.fromEntries(state.joined.map(id => [id, termOf(state.commit[id]).id]));
+const design = () => ({minWidthM: state.minWidthM, scale: state.scale, links: state.links, crossingE: state.crossingE, joined: state.joined, commit: commitOf(), warmingC: state.warmingC, units: UNITS.filter(u => state.units[u.id] !== 'off').map(u => ({id: u.id, mode: state.units[u.id]}))});
 const keyOf = d => JSON.stringify(d);
-let base = null, spine = null, seq = 0, busy = false, pkgUrl = null, worker = null;
+// A shared link carries a design in the address. Anything in it that is not a known setting is dropped.
+const shared = decodeDesign(location.hash, {units: UNITS.map(u => u.id), modes: MODES, lots: WOODLOTS, terms: TERMS.map(t => t.id), tabs: TABS});
+if (shared) Object.assign(state, shared);
+let base = null, spine = null, seq = 0, busy = false, pkgUrl = null, resultUrl = null, worker = null;
 let got = {key: null}; // results for the current design: check, network, climate, frontier
 
 function spawn() {
@@ -42,7 +51,7 @@ function spawn() {
     if (data.type === 'spine') { spine = data; drawSpine(); drawReach(); showGeometry(); if (data.status !== 'ok') showIncomplete(data.reasons); else stage('Checking every link between core areas.'); }
     else if (data.type === 'check') { got.check = data; showCheck(); const rest = WANT[state.tab].filter(w => !got[w]); stage(rest.length ? STAGE[rest[0]] : ''); }
     else if (data.type === 'done') { busy = false; app.classList.remove('checking'); stage(''); }
-    else { got[data.type] = data[data.type]; ({network: showNetwork, climate: showClimate, frontier: showFrontier})[data.type](); const rest = WANT[state.tab].filter(w => !got[w]); if (rest.length) stage(STAGE[rest[0]]); }
+    else { got[data.type] = data[data.type]; ({network: showNetwork, climate: showClimate, frontier: showFrontier, commitments: showCommitments})[data.type](); const rest = WANT[state.tab].filter(w => !got[w]); if (rest.length) stage(STAGE[rest[0]]); }
   };
   worker.postMessage({type: 'init', seq: 0});
 }
@@ -141,14 +150,34 @@ function drawUnits() {
 }
 function drawLots() {
   for (const g of layer.parcels.children) {
-    const id = g.dataset.lot, joined = state.joined.includes(id);
-    g.setAttribute('class', `lot${joined ? ' joined' : ''}`);
-    g.setAttribute('aria-label', `${lotName(id)}: ${joined ? 'joined' : 'not joined'}. Press to change.`);
-    g.firstChild.textContent = `${lotName(id)}: ${joined ? 'joined' : 'not joined'}`;
+    const id = g.dataset.lot, joined = state.joined.includes(id), term = termOf(state.commit[id]);
+    const says = !joined ? 'not joined' : term.record ? `committed: ${term.label.toLowerCase()}` : 'agreed, nothing signed';
+    g.setAttribute('class', `lot${joined ? (term.record ? ' joined' : ' joined agreed') : ''}`);
+    g.setAttribute('aria-label', `${lotName(id)}: ${says}. Press to change.`);
+    g.firstChild.textContent = `${lotName(id)}: ${says}`;
   }
+  drawCommitList();
+}
+/** One row per joined woodlot: what it has signed. */
+function drawCommitList() {
+  const ul = $('c-commit-list');
+  ul.replaceChildren();
+  for (const id of state.joined) {
+    const li = html('li'), label = html('label', '', lotName(id)), select = html('select');
+    select.id = `c-commit-${id}`; label.htmlFor = select.id;
+    for (const t of TERMS) { const o = html('option', '', t.label); o.value = t.id; o.selected = t.id === termOf(state.commit[id]).id; select.append(o); }
+    select.addEventListener('change', () => { state.commit = {...state.commit, [id]: select.value}; drawLots(); run(); $(select.id)?.focus(); });
+    li.append(label, select); ul.append(li);
+  }
+  $('c-commit-empty').hidden = state.joined.length > 0;
+}
+function setJoined(lots, commit) {
+  state.joined = [...lots].sort();
+  state.commit = Object.fromEntries(state.joined.map(id => [id, commit?.[id] ?? state.commit[id] ?? DEFAULT_TERM]));
+  drawLots(); run();
 }
 function cycle(id) { if (state.tab !== 'harvest') return; state.units[id] = MODES[(MODES.indexOf(state.units[id]) + 1) % MODES.length]; drawUnits(); run(); }
-function toggleLot(id) { if (state.tab !== 'commit') return; state.joined = state.joined.includes(id) ? state.joined.filter(x => x !== id) : [...state.joined, id].sort(); drawLots(); run(); }
+function toggleLot(id) { if (state.tab !== 'commit') return; setJoined(state.joined.includes(id) ? state.joined.filter(x => x !== id) : [...state.joined, id]); }
 
 // ---- Steps ----
 function setTab(tab) {
@@ -175,8 +204,9 @@ TABS.forEach((t, i) => {
 
 // ---- Results ----
 function clearAnalyses() {
-  for (const id of ['m-weak', 'm-robust', 'm-climate', 'm-committed', 'm-held', 'm-next', 'm-term']) $(id).textContent = '–';
-  for (const id of ['m-robust-note', 'm-climate-note', 'm-committed-note', 'm-held-note', 'm-next-note', 'm-term-note']) $(id).textContent = '';
+  for (const id of ['m-weak', 'm-robust', 'm-climate', 'm-committed', 'm-held', 'm-next', 'm-term', 'm-signed', 'm-ends']) $(id).textContent = '–';
+  for (const id of ['m-robust-note', 'm-climate-note', 'm-committed-note', 'm-held-note', 'm-next-note', 'm-term-note', 'm-signed-note', 'm-ends-note']) $(id).textContent = '';
+  $('m-timeline').replaceChildren();
   $('m-weak-note').textContent = 'Searching for places where one disturbance separates core areas.';
   $('m-sweep-box').hidden = true;
   for (const name of ['routes', 'weak', 'wash']) layer[name]?.replaceChildren();
@@ -250,7 +280,7 @@ function showCheck() {
   pkgUrl = URL.createObjectURL(new Blob([pkg], {type: 'application/json'}));
   const a = $('studio-download'); a.href = pkgUrl; a.removeAttribute('aria-disabled');
   if (state.share != null && state.reachShare != null) $('studio-to-why').href = `/why/?retained=${Math.round(state.share * 100)}&reach=${Math.round(state.reachShare * 100)}#explorer`;
-  showTerm();
+  showReceipt();
 }
 function showNetwork() {
   const n = got.network;
@@ -274,14 +304,30 @@ function showClimate() {
   for (const core of c.cores) {
     const [x, y] = at[core.id];
     layer.routes.append(el('text', {x: r1(x), y: r1(y + 4), 'text-anchor': 'middle', class: 'temp'}, `${core.tempC} °C`));
-    if (core.coolest && at[core.coolest.id]) { const [tx, ty] = at[core.coolest.id]; layer.routes.prepend(el('path', {d: `M${r1(x)} ${r1(y)}L${r1(tx)} ${r1(ty)}`, class: core.status})); }
+    if (core.coolest && at[core.coolest.id]) for (const d of routePaths([core.id, ...core.coolest.via.slice(1)], at)) layer.routes.prepend(el('path', {d, class: core.status}));
     if (c.flagged.includes(core.id)) layer.cores.querySelector(`[data-core="${core.id}"]`)?.setAttribute('class', 'flagged');
   }
   const ok = c.cores.filter(x => x.status === 'route' || x.status === 'coolest').length;
   $('m-climate').textContent = `${ok} of ${c.cores.length}`;
-  $('m-climate-note').textContent = c.flagged.length
+  $('m-climate-note').textContent = (c.flagged.length
     ? `For ${c.warmingC} °C of warming, ${c.flagged.map(coreName).join(' and ')} can reach cooler ground, but not cooler by that much. Their routes are dashed.`
-    : `For ${c.warmingC} °C of warming, every core is the coolest or is linked to ground at least that much cooler.`;
+    : `For ${c.warmingC} °C of warming, every core is the coolest or is linked to ground at least that much cooler.`) + ' Each route is drawn along the spine it would follow.';
+}
+/**
+ * A climate route as paths: along the spine's lines between each pair of cores in the chain the
+ * engine reports, or a straight line where no line joins them. The drawing is the studio's.
+ */
+function routePaths(chain, at) {
+  const ring = Object.fromEntries(base.layers.coreAreas.map(f => [f.properties.dfm_id, f.geometry.coordinates[0].slice(0, -1).map(toDrawing)]));
+  const drawn = new Set((spine?.features ?? []).map(f => f.properties.source_id));
+  const lines = [...base.layers.streams, ...base.layers.connectors].filter(f => drawn.has(f.properties.dfm_id)).map(f => f.geometry.coordinates.map(toDrawing));
+  const graph = lineGraph(lines, {blocked: UNITS.filter(u => state.units[u.id] === 'harvest').map(u => u.ring)});
+  const out = [];
+  for (let i = 1; i < chain.length; i++) {
+    const a = chain[i - 1], b = chain[i], path = ring[a] && ring[b] ? pathBetween(graph, ring[a], ring[b]) : null;
+    out.push(path ? 'M' + path.map(p => `${r1(p[0])} ${r1(p[1])}`).join('L') : `M${r1(at[a][0])} ${r1(at[a][1])}L${r1(at[b][0])} ${r1(at[b][1])}`);
+  }
+  return out;
 }
 function showFrontier() {
   const f = got.frontier;
@@ -289,9 +335,9 @@ function showFrontier() {
   if (f.status !== 'ok') { $('m-committed').textContent = '–'; $('m-committed-note').textContent = f.reasons?.[0] ?? 'The build-out could not be worked out.'; return; }
   const pairs = (base.layers.coreAreas.length * (base.layers.coreAreas.length - 1)) / 2;
   $('m-committed').textContent = pct(f.committed.share);
-  $('m-committed-note').textContent = `${f.committed.parcels.length} of ${WOODLOTS.length} woodlots have joined, holding ${Math.round(f.committed.spineM2 / 10000)} of ${Math.round(f.committed.mappedSpineM2 / 10000)} hectares of mapped spine.`;
+  $('m-committed-note').textContent = `${f.committed.parcels.length} of ${WOODLOTS.length} woodlots have joined, holding ${ha(f.committed.spineM2)} of ${ha(f.committed.mappedSpineM2)} hectares of mapped spine. The check counts their consent.`;
   $('m-held').textContent = `${f.committed.links.length} of ${pairs}`;
-  $('m-held-note').textContent = f.committed.links.length ? `Linked through committed ground: ${f.committed.links.map(l => `${coreName(l.a)} and ${coreName(l.b)}`).join('; ')}.` : 'No pair of core areas is linked through committed ground yet.';
+  $('m-held-note').textContent = f.committed.links.length ? `Linked through joined ground: ${f.committed.links.map(l => `${coreName(l.a)} and ${coreName(l.b)}`).join('; ')}.` : 'No pair of core areas is linked through joined ground yet.';
   const next = f.frontier[0];
   if (!next) { $('m-next').textContent = 'Every woodlot with spine has joined'; $('m-next-note').textContent = ''; return; }
   layer.parcels.querySelector(`[data-lot="${next.parcel}"]`)?.classList.add('next');
@@ -300,14 +346,46 @@ function showFrontier() {
     ? `Joining alone, it would complete ${next.completesLinks.length} link${next.completesLinks.length === 1 ? '' : 's'}: ${next.completesLinks.map(l => `${coreName(l.a)} and ${coreName(l.b)}`).join('; ')}.`
     : 'No single woodlot completes a link by itself yet; this one adds the most spine.') + ' It is outlined on the map.';
 }
-function showTerm() {
-  const input = got.check && spine?.features;
-  if (!input) return;
-  const term = TERMS.find(t => t.id === state.term);
-  const aged = spine.features.map(f => ({properties: {stand_age: base.ages[f.properties.source_id]}}));
-  const d = durability(aged, {oldGrowthAgeYears: base.oldGrowthAge}, term.years);
-  $('m-term').textContent = `${d.reachedInTerm} of ${d.sections}`;
-  $('m-term-note').textContent = `By recorded stand age, old-growth age is ${d.shortestWait} to ${d.longestWait} years away on this spine. ${Number.isFinite(term.years) ? (d.reachedInTerm ? `A ${term.years}-year commitment outlasts the wait on ${d.reachedInTerm} sections.` : `A ${term.years}-year commitment ends before any section gets there.`) : 'A permanent commitment outlasts the wait everywhere.'} Age is not condition.`;
+function showCommitments() {
+  const c = got.commitments;
+  if (c.status !== 'ok') { $('m-signed').textContent = '–'; $('m-signed-note').textContent = c.reasons?.[0] ?? 'The commitments could not be read.'; return; }
+  const pairs = (base.layers.coreAreas.length * (base.layers.coreAreas.length - 1)) / 2;
+  const signed = c.parcels.filter(p => p.status === 'committed'), only = c.parcels.filter(p => p.status === 'consent-only');
+  const s = c.summary, names = list => list.map(p => lotName(p.parcel ?? p)).join(', ').replace(/, ([^,]*)$/, ' and $1');
+  $('m-signed').textContent = pct(s.share);
+  $('m-signed-note').textContent = (signed.length
+    ? `${signed.length} of ${c.parcels.length} joined woodlot${c.parcels.length === 1 ? '' : 's'} ${signed.length === 1 ? 'has' : 'have'} an instrument and a term on record, holding ${ha(s.committedM2)} of ${ha(s.mappedSpineM2)} hectares of mapped spine and ${s.links.length} of ${pairs} links.`
+    : 'No woodlot has an instrument and a term on record, so nothing here is called committed.')
+    + (only.length ? ` ${names(only)} ${only.length === 1 ? 'has' : 'have'} joined with nothing signed: counted by the check, not called committed.` : '');
+  // What the recorded commitments hold as each term ends.
+  const ul = $('m-timeline');
+  ul.replaceChildren();
+  for (const t of c.timeline) ul.append(html('li', '', `${t.year === c.asOf ? `Today (${t.year})` : `From ${t.year}, after ${names(t.ended)} end${t.ended.length === 1 ? 's' : ''}`}: ${ha(t.spineM2)} hectares, ${t.links.length} of ${pairs} links.`));
+  ul.hidden = !signed.length;
+  if (!signed.length) { $('m-ends').textContent = 'Nothing is committed'; $('m-ends-note').textContent = ''; }
+  else if (s.firstTermEnds == null) { $('m-ends').textContent = 'No term ends'; $('m-ends-note').textContent = `Every recorded commitment is permanent. It holds ${ha(s.permanentM2)} hectares and ${s.permanentLinks.length} of ${pairs} links for good.`; }
+  else {
+    const first = c.timeline[1];
+    $('m-ends').textContent = String(s.firstTermEnds);
+    $('m-ends-note').textContent = `${names(first.ended)}'s term ends first. Unless it is renewed, recorded commitments then hold ${first.links.length} of ${pairs} links instead of ${s.links.length}. Once every term has run, ${ha(s.permanentM2)} hectares and ${s.permanentLinks.length} links are held permanently.`;
+  }
+  if (!signed.length) { $('m-term').textContent = '–'; $('m-term-note').textContent = 'Record an instrument and a term to compare it with the years the spine needs.'; return; }
+  $('m-term').textContent = `${ha(s.reachesOldGrowthAgeM2)} of ${ha(s.committedM2)} ha`;
+  const wait = base.oldGrowthAge - Math.max(...Object.values(base.ages));
+  $('m-term-note').textContent = `The example's old-growth age is ${c.oldGrowthAgeYears} years, and its oldest spine stands are ${wait} years short of it. ${s.shortOfOldGrowthAgeM2 ? `${ha(s.shortOfOldGrowthAgeM2)} committed hectares are under a term that ends before they get there.` : 'Every committed hectare is under a term long enough to get there.'} Age is not condition.`;
+}
+/** The receipt: what was run, on what, with which parameters from which source. */
+function showReceipt() {
+  const {receipt, result} = got.check, dl = $('studio-receipt-list');
+  dl.replaceChildren();
+  const row = (k, v) => dl.append(html('dt', '', k), html('dd', '', v));
+  row('Check engine', receipt.engine); row('Spine engine', receipt.spineEngine); row('Bundled from', receipt.bundledFrom);
+  row('Input checksum', receipt.inputChecksum ?? 'none');
+  for (const p of receipt.parameters) row(p.name, `${typeof p.value === 'object' ? JSON.stringify(p.value) : p.value}${p.source ? ` (source: ${p.source})` : ''}`);
+  $('studio-receipt').hidden = false;
+  if (resultUrl) URL.revokeObjectURL(resultUrl);
+  resultUrl = URL.createObjectURL(new Blob([JSON.stringify({receipt, result}, null, 1)], {type: 'application/json'}));
+  const a = $('studio-download-result'); a.href = resultUrl; a.removeAttribute('aria-disabled');
 }
 function showSweep(sweep) {
   const svg = $('m-sweep'), title = svg.querySelector('title');
@@ -331,6 +409,9 @@ const bind = (id, read, show, engine = true) => {
   if (engine) input.addEventListener('change', run);
   paint();
 };
+// A shared design sets the controls before they are read.
+for (const [id, v] of [['c-min', state.minWidthM], ['c-scale', Math.round(state.scale * 100)], ['c-reach', state.reachM], ['c-years', state.years], ['c-warming', state.warmingC], ['c-crossing', state.crossingE]]) $(id).value = v;
+for (const id of ['saddle-nw', 'saddle-e']) $(`c-${id}`).checked = !!state.links[id];
 bind('c-min', i => { state.minWidthM = +i.value; }, i => `${i.value} m`);
 bind('c-scale', i => { state.scale = +i.value / 100; }, i => `${Math.round(state.minWidthM * +i.value / 100)} m at headwaters, ${Math.round(Math.round(state.minWidthM * +i.value / 100) * 1.57)} m on the main river`);
 $('c-min').addEventListener('input', () => $('c-scale').dispatchEvent(new Event('input')));
@@ -339,7 +420,7 @@ bind('c-years', i => { state.years = +i.value; }, i => (+i.value ? `${i.value} y
 bind('c-warming', i => { state.warmingC = +i.value; }, i => `${i.value} °C`);
 for (const id of ['saddle-nw', 'saddle-e']) $(`c-${id}`).addEventListener('change', e => { state.links = {...state.links, [id]: e.target.checked}; run(); });
 $('c-crossing').addEventListener('change', e => { state.crossingE = e.target.value; run(); });
-$('c-term').addEventListener('change', e => { state.term = e.target.value; showTerm(); });
+$('c-term').addEventListener('change', e => { if (!e.target.value) return; setJoined(state.joined, Object.fromEntries(state.joined.map(id => [id, e.target.value]))); e.target.value = ''; });
 $('c-sweep').addEventListener('click', () => {
   if (busy) { worker.terminate(); spawn(); }
   busy = true; app.classList.add('checking');
@@ -348,8 +429,18 @@ $('c-sweep').addEventListener('click', () => {
 });
 for (const [key, preset] of Object.entries(PRESETS)) $(`p-${key}`).addEventListener('click', () => { for (const u of UNITS) state.units[u.id] = preset.units[u.id] ?? 'off'; drawUnits(); run(); });
 $('p-clear').addEventListener('click', () => { for (const u of UNITS) state.units[u.id] = 'off'; drawUnits(); run(); });
-for (const [id, lots] of [['j-three', DEFAULT_DESIGN.joined], ['j-all', WOODLOTS], ['j-none', []]]) $(id).addEventListener('click', () => { state.joined = [...lots]; drawLots(); run(); });
+for (const [id, lots, commit] of [['j-three', DEFAULT_DESIGN.joined, DEFAULT_DESIGN.commit], ['j-all', WOODLOTS], ['j-none', []]]) $(id).addEventListener('click', () => setJoined(lots, commit));
 $('studio-download').addEventListener('click', e => { if (!pkgUrl) e.preventDefault(); });
+$('studio-download-result').addEventListener('click', e => { if (!resultUrl) e.preventDefault(); });
+// The printed plan carries its receipt, opened.
+window.addEventListener('beforeprint', () => { $('studio-receipt').open = true; });
+$('studio-print').addEventListener('click', () => { $('studio-receipt').open = true; window.print(); });
+$('studio-share').addEventListener('click', async () => {
+  const url = `${location.origin}${location.pathname}#d=${encodeDesign(state)}`, note = $('studio-share-note');
+  history.replaceState(null, '', url);
+  try { await navigator.clipboard.writeText(url); note.textContent = 'Link copied. It opens this design, on this example, in any browser.'; }
+  catch { note.textContent = 'The link is now in the address bar. Copy it from there.'; }
+});
 // The guide: three presses that walk a new visitor through fail, why, and pass.
 const plan = key => { for (const u of UNITS) state.units[u.id] = PRESETS[key].units[u.id] ?? 'off'; drawUnits(); };
 const guide = {'g-break': () => { plan('fail'); setTab('harvest'); }, 'g-why': () => setTab('test'), 'g-fix': () => { plan('pass'); setTab('harvest'); }};

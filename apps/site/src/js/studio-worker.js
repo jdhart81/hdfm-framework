@@ -2,10 +2,13 @@
 // main thread. Every pass/fail, link, weak point, route and area comes from dfm-core through
 // system-engine.js; nothing here recomputes it. Nothing leaves the browser.
 import * as engine from '../vendor/dfm-engine.js';
-import {runDesign, runNetwork, runClimate, runFrontier, widthSweep} from './system-engine.js';
+import {runDesign, runNetwork, runClimate, runFrontier, runCommitments, widthSweep} from './system-engine.js';
+import {readPackage, planOf, applyPlan, runOwn, receiptFor, draftsByDefault} from './own-engine.js';
+import {EXAMPLES} from '../vendor/dfm-examples.js';
 
 const {fixture} = engine;
 const SOURCE = {title: 'Fictional watershed from the dfm-core test fixtures', notes: 'Not a real place. For learning the method only.'};
+let own = null; // a landscape opened on the Open page: {read, key, input, result}
 let held = null; // the last checked design, so a later analysis does not repeat the check
 
 self.onmessage = ({data}) => {
@@ -18,6 +21,38 @@ self.onmessage = ({data}) => {
         layers: {streams: base.streams, connectors: base.connectors, coreAreas: base.coreAreas, parcels: base.parcels, roads: base.roads}});
       return;
     }
+    if (type === 'own-examples') { post({type: 'own-examples', examples: EXAMPLES.map(e => ({id: e.id, name: e.package.name, about: e.about}))}); return; }
+    if (type === 'own-load') {
+      // The file's text, or the ID of a bundled example. Read once; later runs apply the page's choices to it.
+      const example = EXAMPLES.find(e => e.id === data.example);
+      const read = readPackage(example ? JSON.stringify(example.package) : data.text, engine);
+      own = read.status === 'ok' ? {read} : null;
+      if (data.quiet) return; // reloaded after a restart: the page already has it
+      post(read.status === 'ok'
+        ? {type: 'own-loaded', status: 'ok', name: read.name, generator: read.generator, created: read.created, counts: read.counts, plan: planOf(read.input), drafts: draftsByDefault(read.input), layers: Object.fromEntries(Object.keys(read.counts).map(k => [k, read.input[k] ?? []])), params: read.input.params}
+        : {type: 'own-loaded', status: read.status, reasons: read.reasons});
+      return;
+    }
+    if (type === 'own-run') {
+      if (!own) { post({type: 'error', message: 'No landscape is open.'}); return; }
+      if (own.key !== key) {
+        const started = performance.now();
+        const input = applyPlan(own.read.input, data.plan);
+        const r = runOwn(input, engine, {...(typeof data.plan?.draft === 'boolean' ? {draft: data.plan.draft} : {}), onDraft: d => post({type: 'own-draft', status: d.status, reasons: d.reasons, warnings: d.warnings, features: d.features})});
+        if (!r.result) { own = {read: own.read}; post({type: 'done'}); return; }
+        const pkg = engine.toLandscapePackage(r.input, {name: own.read.name, generator: 'dendriticforest.com Open your own landscape', sources: own.read.sources});
+        Object.assign(own, {key, input: r.input, result: r.result});
+        post({type: 'own-check', result: r.result, drafted: r.drafted, receipt: receiptFor(r.input, r.result, engine, r.drafted ? {spineEngine: r.draft.engine} : {}), pkg: JSON.stringify(pkg, null, 1), ms: Math.round(performance.now() - started)});
+      }
+      for (const w of want) {
+        if (w === 'network') post({type: 'network', network: runNetwork(own.input, engine)});
+        if (w === 'climate') post({type: 'climate', climate: runClimate(own.input, own.result, engine)});
+        if (w === 'frontier') post({type: 'frontier', frontier: runFrontier(own.input, engine)});
+        if (w === 'commitments') post({type: 'commitments', commitments: runCommitments(own.input, engine)});
+      }
+      post({type: 'done'});
+      return;
+    }
     if (type === 'sweep') { post({type: 'sweep', sweep: widthSweep(design, engine)}); return; }
     if (held?.key !== key) {
       const started = performance.now();
@@ -28,9 +63,11 @@ self.onmessage = ({data}) => {
         sources: Object.fromEntries(['parcels', 'coreAreas', 'retained', 'roads', 'crossings', 'treatments', 'streams', 'connectors'].map(k => [k, SOURCE])),
       });
       held = {key, input, result};
-      post({type: 'check', result, pkg: JSON.stringify(pkg, null, 1), ms: Math.round(performance.now() - started)});
+      const receipt = receiptFor(input, result, engine, {spineEngine: spine.engine});
+      post({type: 'check', result, receipt, pkg: JSON.stringify(pkg, null, 1), ms: Math.round(performance.now() - started)});
     }
     for (const w of want) {
+      if (w === 'commitments') post({type: 'commitments', commitments: runCommitments(held.input, engine)});
       if (w === 'frontier') post({type: 'frontier', frontier: runFrontier(held.input, engine)});
       if (w === 'climate') post({type: 'climate', climate: runClimate(held.input, held.result, engine)});
       if (w === 'network') post({type: 'network', network: runNetwork(held.input, engine)});

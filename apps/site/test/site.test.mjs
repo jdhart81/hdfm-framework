@@ -18,7 +18,7 @@ const pages = (await files()).filter(f => f.endsWith('.html'));
 const html = Object.fromEntries(await Promise.all(pages.map(async f => [path.relative(dist, f), await readFile(f, 'utf8')])));
 
 test('every page has a language, one h1, a title, a description and a canonical URL', () => {
-  assert.ok(pages.length >= 8);
+  assert.ok(pages.length >= 9);
   for (const [name, h] of Object.entries(html)) {
     assert.match(h, /<html lang="en">/, name);
     assert.equal((h.match(/<h1[\s>]/g) || []).length, 1, name);
@@ -42,7 +42,7 @@ test('every internal link and asset resolves to a built file', async () => {
 
 // Pages work without JavaScript. Four pages add first-party modules: the home page's globe, the
 // Design Studio, the system tour and the break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
-const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js']};
+const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js']};
 const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
@@ -79,7 +79,7 @@ test('the map illustration is labelled for screen readers and marked as not a re
 
 test('sitemap lists the public pages', async () => {
   const xml = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
-  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/system/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
+  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
   assert.doesNotMatch(xml, /404/);
 });
 
@@ -394,16 +394,18 @@ test('the studio page says what it is: a fictional example, the real engine, and
   assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
   assert.match(h, /studio geometry on a 20 m grid; not part of the corridor check/);
   assert.match(h, /They do not predict whether species move/);
-  assert.match(h, /Example terms, to show how commitment length compares with the time old growth takes/);
+  assert.match(h, /Example instruments and lengths, to compare a term with the time old growth takes/);
+  assert.match(h, /It is called committed only when an instrument and a term are on record/);
+  assert.match(h, /Terms run as recorded, with no renewal and no new joining assumed\. The studio reads no document/);
   assert.match(h, /The studio needs JavaScript/);
   // Tools not built yet are marked planned, and the page says none is available.
   const bench = h.slice(h.indexOf('<section id="bench">'), h.indexOf('</section>', h.indexOf('<section id="bench">')));
   assert.match(bench, /None is available here yet/);
   // A tool the studio already has is never listed as planned.
-  assert.doesNotMatch(bench, /Weak-point|Climate routes|Build-out/i);
+  assert.doesNotMatch(bench, /Weak-point|Climate routes|Build-out|Commitment records/i);
   assert.equal((bench.match(/<div class="card planned"><p class="chip planned">Planned<\/p>/g) || []).length, (bench.match(/<div class="card[ "]/g) || []).length);
   // Every control the script binds exists once.
-  for (const id of ['studio-app', 'studio-svg', 'studio-units', 'studio-status', 'studio-status-word', 'studio-status-note', 'studio-reasons', 'studio-warnings', 'studio-warnings-box', 'studio-engine', 'studio-checksum', 'studio-download', 'studio-to-why', 'studio-guide', 'studio-stage', 'g-break', 'g-why', 'g-fix', 'g-close',
+  for (const id of ['studio-app', 'studio-svg', 'studio-units', 'studio-status', 'studio-status-word', 'studio-status-note', 'studio-reasons', 'studio-warnings', 'studio-warnings-box', 'studio-engine', 'studio-checksum', 'studio-download', 'studio-download-result', 'studio-share', 'studio-share-note', 'studio-print', 'studio-receipt', 'studio-receipt-list', 'studio-to-why', 'c-commit-list', 'c-commit-empty', 'm-signed', 'm-signed-note', 'm-ends', 'm-ends-note', 'm-timeline', 'studio-guide', 'studio-stage', 'g-break', 'g-why', 'g-fix', 'g-close',
     'tab-design', 'tab-test', 'tab-commit', 'tab-harvest', 'panel-design', 'panel-test', 'panel-commit', 'panel-harvest',
     'c-min', 'c-min-out', 'c-scale', 'c-scale-out', 'c-saddle-nw', 'c-saddle-e', 'c-crossing', 'c-reach', 'c-reach-out', 'c-years', 'c-years-out', 'c-warming', 'c-warming-out', 'c-sweep', 'c-term',
     'p-pass', 'p-fail', 'p-light', 'p-clear', 'j-three', 'j-all', 'j-none',
@@ -513,11 +515,31 @@ test('the system engine: woodlots joining, weak points, climate routes and commi
   assert.equal(at2.warmingC, 2);
   assert.ok(at1.flagged.length < at2.flagged.length);
 
-  // Commitment terms against the wait for old-growth age: arithmetic on recorded ages.
-  const short = S.durability(base.input.retained, base.input.params, 40), long = S.durability(base.input.retained, base.input.params, 100);
-  assert.deepEqual([short.shortestWait, short.longestWait, short.reachedInTerm], [60, 120, 0]);
-  assert.ok(long.reachedInTerm > 0 && long.reachedInTerm < long.sections);
-  assert.equal(S.durability(base.input.retained, base.input.params, Infinity).reachedInTerm, long.sections);
+  // Commitment records: three woodlots under three instruments. Only an instrument with a term is called committed (S5).
+  const c = S.runCommitments(base.input, engine);
+  assert.equal(c.status, 'ok');
+  assert.deepEqual(c.parcels.map(p => [p.parcel, p.status, p.instrument, p.endYear]), [['woodlot-1', 'committed', 'easement', null], ['woodlot-2', 'committed', 'carbon-contract', 2066], ['woodlot-3', 'committed', 'co-op-pledge', 2036]]);
+  assert.deepEqual(c.timeline.map(t => [t.year, t.parcels.length, t.links.length]), [[2026, 3, 1], [2036, 2, 0], [2066, 1, 0]]);
+  assert.equal(c.summary.firstTermEnds, 2036);
+  assert.equal(Math.round(c.summary.share * 100), 50);
+  // The oldest stands are 60 years short of old-growth age, so a 10- or 40-year term ends first; only the permanent easement gets there.
+  assert.equal(c.summary.reachesOldGrowthAgeM2, c.parcels[0].spineM2);
+  assert.equal(c.summary.shortOfOldGrowthAgeM2, c.parcels[1].spineM2 + c.parcels[2].spineM2);
+  // The same woodlots having agreed with nothing signed: the check and the frontier are unchanged, and nothing is called committed.
+  const agreed = S.runDesign({...S.DEFAULT_DESIGN, commit: {}}, engine);
+  assert.equal(agreed.result.status, base.result.status);
+  assert.deepEqual(agreed.result.linkedAfter, base.result.linkedAfter);
+  assert.deepEqual(S.runFrontier(agreed.input, engine).committed, S.runFrontier(base.input, engine).committed);
+  const unsigned = S.runCommitments(agreed.input, engine);
+  assert.equal(unsigned.summary.committedM2, 0);
+  assert.deepEqual(unsigned.parcels.map(p => p.status), ['consent-only', 'consent-only', 'consent-only']);
+  // Every offered term is one the engine accepts, and the page offers the same list.
+  const studio = html['studio/index.html'];
+  for (const t of S.TERMS) {
+    assert.ok(studio.includes(`<option value="${t.id}">${t.label}</option>`), t.label);
+    if (t.record) assert.equal(S.runCommitments(S.runDesign({...S.DEFAULT_DESIGN, joined: ['woodlot-1'], commit: {'woodlot-1': t.id}}, engine).input, engine).parcels[0].status, 'committed', t.id);
+  }
+  assert.ok(S.TERMS.some(t => t.id === S.DEFAULT_TERM && t.record));
 
   // The width test asks the same spine of users with different needs; a wider need never finds more links.
   const sweep = S.widthSweep(S.DEFAULT_DESIGN, engine, [100, 150]);
@@ -648,4 +670,216 @@ test('every page names the release on its stylesheet and scripts, and the globe 
   assert.match(view, /canvas\.style\.maxWidth = '100%'/);
   const {MAX_SIZE} = await import(path.join(siteRoot, 'src', 'js', 'globe-net.js')).then(() => ({MAX_SIZE: Number(view.match(/MAX_SIZE = (\d+)/)[1])}));
   assert.ok(MAX_SIZE <= 1200);
+});
+
+test('a shared link restores only settings the studio knows, and a climate route is drawn along the spine', async () => {
+  const {encodeDesign, decodeDesign} = await import(path.join(siteRoot, 'src', 'js', 'share.js'));
+  const {lineGraph, pathBetween} = await import(path.join(siteRoot, 'src', 'js', 'route-lines.js'));
+  const {UNITS, MODES} = await import(path.join(siteRoot, 'src', 'js', 'studio-units.js'));
+  const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const allowed = {units: UNITS.map(u => u.id), modes: MODES, lots: S.WOODLOTS, terms: S.TERMS.map(t => t.id), tabs: ['design', 'test', 'commit', 'harvest']};
+  const state = {minWidthM: 120, scale: 1.4, links: {'saddle-nw': false, 'saddle-e': true}, crossingE: 'assumed', reachM: 150, years: 40, warmingC: 1.5,
+    joined: ['woodlot-1', 'woodlot-4'], commit: {'woodlot-1': 'easement', 'woodlot-4': 'none'}, units: {...Object.fromEntries(UNITS.map(u => [u.id, 'off'])), [UNITS[6].id]: 'harvest'}, tab: 'commit'};
+  const code = encodeDesign(state);
+  assert.match(code, /^[A-Za-z0-9_-]+$/);
+  const back = decodeDesign(`#d=${code}`, allowed);
+  for (const k of Object.keys(state)) assert.deepEqual(back[k], state[k], k);
+  // No design, a broken one, or one from another version: nothing is restored.
+  const pack = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+  for (const hash of ['', '#studio', '#d=', '#d=%%%', `#d=${pack({v: 2, w: 100})}`, `#d=${pack([1])}`, `#d=${'A'.repeat(2001)}`]) assert.equal(decodeDesign(hash, allowed), null, hash);
+  // Values outside the studio's ranges and names it does not know are dropped, never passed on.
+  const odd = decodeDesign(`#d=${pack({v: 1, w: 9999, s: 'wide', r: 110, y: -10, c: 2, x: '<script>', j: ['woodlot-2', 'woodlot-99', {a: 1}], k: {'woodlot-2': 'forever', 'woodlot-99': 'easement'}, u: {[UNITS[0].id]: 'burn', nope: 'harvest'}, t: 'admin'})}`, allowed);
+  assert.deepEqual(odd, {warmingC: 2, joined: ['woodlot-2'], commit: {}, units: Object.fromEntries(UNITS.map(u => [u.id, 'off']))});
+
+  // Route drawing: along the lines between two cores, never through a harvested stand, null when cut off.
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const {toDrawing} = await import(path.join(siteRoot, 'src', 'js', 'reach.js'));
+  const base = engine.fixture.watershed({treatments: []});
+  const lines = [...base.streams, ...base.connectors].map(f => f.geometry.coordinates.map(toDrawing));
+  const ring = Object.fromEntries(base.coreAreas.map(f => [f.properties.dfm_id, f.geometry.coordinates[0].slice(0, -1).map(toDrawing)]));
+  const graph = lineGraph(lines);
+  const length = pts => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+  for (const a of Object.keys(ring)) for (const b of Object.keys(ring)) if (a < b) {
+    const route = pathBetween(graph, ring[a], ring[b]);
+    assert.ok(route && route.length > 2, `${a} to ${b}`);
+    // It follows the lines: every step is a short one, not a jump across the map.
+    for (let i = 1; i < route.length; i++) assert.ok(Math.hypot(route[i][0] - route[i - 1][0], route[i][1] - route[i - 1][1]) <= 12, `${a} to ${b} step ${i}`);
+  }
+  const unit = id => UNITS.find(u => u.id === id).ring;
+  const within = ring => ([x, y]) => x >= Math.min(...ring.map(p => p[0])) && x <= Math.max(...ring.map(p => p[0])) && y >= Math.min(...ring.map(p => p[1])) && y <= Math.max(...ring.map(p => p[1]));
+  // North to west goes over the ridge link; with the saddle block harvested the drawing goes round by the streams.
+  const over = pathBetween(graph, ring['core-n'], ring['core-w']);
+  assert.ok(over.some(within(unit('saddle'))), 'the direct way crosses the northwest ridge link');
+  const round = pathBetween(lineGraph(lines, {blocked: [unit('saddle')]}), ring['core-n'], ring['core-w']);
+  assert.ok(round && !round.some(within(unit('saddle'))) && length(round) > length(over));
+  // North to south has only the main river: with that stand harvested there is no way to draw, as the check finds no link.
+  assert.ok(pathBetween(graph, ring['core-n'], ring['core-s']).some(within(unit('main-stem'))));
+  assert.equal(pathBetween(lineGraph(lines, {blocked: [unit('main-stem')]}), ring['core-n'], ring['core-s']), null);
+  assert.equal(pathBetween(lineGraph(lines.slice(0, 2)), ring['core-n'], ring['core-s']), null);
+});
+
+test('Open your own landscape reads a package, applies the page\'s choices and runs the engine, and nothing leaves the page', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
+  const by = Object.fromEntries(EXAMPLES.map(e => [e.id, e]));
+  assert.deepEqual(Object.keys(by), ['watershed-lines', 'woodlot-clearcut', 'prairie-stepping-stones']);
+  const open = id => { const r = O.readPackage(JSON.stringify(by[id].package), engine); assert.equal(r.status, 'ok', id); return r; };
+
+  // What cannot be read says why, in words a landowner can act on, and never throws.
+  const why = text => { const r = O.readPackage(text, engine); assert.equal(r.status, 'unreadable'); return r.reasons.join(' '); };
+  assert.match(why(''), /empty/);
+  assert.match(why('{nope'), /not JSON/);
+  assert.match(why('[1,2]'), /does not hold a Landscape Package/);
+  assert.match(why(JSON.stringify({type: 'FeatureCollection', features: []})), /plain GeoJSON/);
+  assert.match(why(JSON.stringify({layers: {}})), /no dfm_package version/);
+  assert.match(why(JSON.stringify({...by['woodlot-clearcut'].package, dfm_package: '9.0'})), /Unsupported DFM package version/);
+  assert.match(why(JSON.stringify({...by['woodlot-clearcut'].package, crs: 'EPSG:3857'})), /WGS84/);
+  assert.match(why(JSON.stringify({...by['woodlot-clearcut'].package, layers: {...by['woodlot-clearcut'].package.layers, roads: [{type: 'Road'}], parcels: 'all'}})), /not lists of GeoJSON features: parcels, roads/);
+  assert.match(why('x'.repeat(O.MAX_BYTES + 1)), /larger than 5 MB/);
+  // The agent server's example files wrap their package; they open as they are.
+  assert.equal(O.readPackage(JSON.stringify({about: 'x', package: by['woodlot-clearcut'].package}), engine).status, 'ok');
+
+  // The woodlot: a clearcut across the only corridor fails; left out of the plan, the same file passes.
+  const lot = open('woodlot-clearcut');
+  assert.equal(O.draftsByDefault(lot.input), false);
+  const cut = O.runOwn(O.applyPlan(lot.input), engine);
+  assert.deepEqual([cut.drafted, cut.result.status, cut.result.linkedBefore.length, cut.result.linkedAfter.length], [false, 'fail', 1, 0]);
+  assert.equal(cut.result.inputChecksum, engine.checkConnectivitySync(engine.fromLandscapePackage(by['woodlot-clearcut'].package)).inputChecksum, 'unchanged choices leave the input exactly as the file has it');
+  const plan = O.planOf(lot.input);
+  assert.deepEqual(plan.treatments.map(t => t.id), ['harvest-3']);
+  assert.deepEqual(plan.parcels.map(p => [p.id, p.consent, p.recorded]), [['parcel-west', 'covered', null], ['parcel-east', 'none', null]]);
+  const spared = O.runOwn(O.applyPlan(lot.input, {skip: ['harvest-3']}), engine);
+  assert.deepEqual([spared.result.status, spared.result.linkedAfter.length], ['pass', 1]);
+
+  // Parcel choices: consent and what is signed, written as the engine's own records.
+  const chosen = O.applyPlan(lot.input, {parcels: {'parcel-west': 'out', 'parcel-east': 'easement', 'no-such-parcel': 'easement'}});
+  const props = Object.fromEntries(chosen.parcels.map(f => [f.properties.dfm_id, f.properties]));
+  assert.deepEqual(props['parcel-west'], {dfm_id: 'parcel-west', consent: 'none'});
+  assert.deepEqual(props['parcel-east'], {dfm_id: 'parcel-east', consent: 'covered', consent_ref: 'studio-parcel-east', consent_instrument: 'easement', consent_permanent: true});
+  assert.equal(O.applyPlan(lot.input, {parcels: {'parcel-west': 'forever'}}).parcels[0], lot.input.parcels[0], 'an unknown choice changes nothing');
+  assert.deepEqual(O.PARCEL_CHOICES.map(c => c.id), ['recorded', 'out', ...S.TERMS.map(t => t.id)]);
+
+  // The watershed has lines and no retained habitat: the spine is drafted first, and the answer says so.
+  const lines = open('watershed-lines');
+  assert.equal(O.draftsByDefault(lines.input), true);
+  let seen = null;
+  const drafted = O.runOwn(O.applyPlan(lines.input), engine, {onDraft: d => { seen = d.status; }});
+  assert.deepEqual([drafted.drafted, seen, drafted.result.status, drafted.result.linkedAfter.length], [true, 'ok', 'pass', 6]);
+  assert.equal(drafted.input.retained.length, drafted.draft.features.length);
+  // The further questions run on it as they do in the studio.
+  assert.equal(S.runNetwork(drafted.input, engine).weakPoints.length, 3);
+  assert.equal(S.runFrontier(drafted.input, engine).frontier[0].parcel, 'woodlot-4');
+  // A file with no spine lines has no weak-point search to run, and says so instead of failing.
+  const bare = S.runNetwork(cut.input, engine);
+  assert.deepEqual([bare.status, bare.weakPoints], ['ok', null]);
+  // The prairie keeps its own patches; drafting adds corridors along its lines to them.
+  const prairie = open('prairie-stepping-stones');
+  assert.equal(O.draftsByDefault(prairie.input), false);
+  const added = O.runOwn(prairie.input, engine, {draft: true});
+  assert.equal(added.input.retained.length, prairie.input.retained.length + added.draft.features.length);
+  assert.equal(added.result.linkedBefore.length, 6);
+
+  // The receipt names the engine, the checksum and each parameter's source.
+  const receipt = O.receiptFor(drafted.input, drafted.result, engine, {spineEngine: drafted.draft.engine});
+  assert.equal(receipt.inputChecksum, drafted.result.inputChecksum);
+  assert.equal(receipt.bundledFrom, engine.BUNDLED_FROM);
+  assert.ok(receipt.parameters.find(p => p.name === 'minWidthM').source);
+  assert.ok(receipt.parameters.every(p => !/Source$/.test(p.name)));
+
+  // Map fitting: a known square at the equator measures right and lands inside the drawing.
+  const {extentOf, projector, pathOf, areaM2} = await import(path.join(siteRoot, 'src', 'js', 'map-fit.js'));
+  const d = 1000 / 111195.08, square = {type: 'Polygon', coordinates: [[[0, 0], [d, 0], [d, d], [0, d], [0, 0]]]};
+  assert.ok(Math.abs(areaM2(square) - 1e6) < 500);
+  assert.ok(Math.abs(areaM2({type: 'Polygon', coordinates: [square.coordinates[0], [[d / 4, d / 4], [d / 2, d / 4], [d / 2, d / 2], [d / 4, d / 2], [d / 4, d / 4]]]}) - 937500) < 500, 'holes are subtracted');
+  assert.equal(extentOf([]), null);
+  const fit = projector(extentOf([{geometry: square}]));
+  assert.ok(Math.abs(fit.mPerUnit * (fit.width - 28) - 1000) < 1);
+  for (const [x, y] of square.coordinates[0].map(fit.toXY)) assert.ok(x >= 0 && x <= fit.width && y >= 0 && y <= fit.height);
+  assert.match(pathOf(square, fit.toXY), /^M[\d. ]+(L[\d. ]+){4}Z$/);
+  assert.equal(pathOf({type: 'Point', coordinates: [0, 0]}, fit.toXY), '');
+
+  // The page: says where the file goes, offers every choice the script binds, and makes no request.
+  const h = html['studio/open/index.html'];
+  assert.match(h, /It is not uploaded: the site's security policy lets its scripts send nothing anywhere/);
+  assert.match(h, /Sketching streams, cores, roads and parcels on a blank map is not built yet, and this page shows no aerial imagery/);
+  assert.match(h, /A sketch is as accurate as your hand on this map\. It is marked as sketched in the package, and is no substitute for a surveyed boundary/);
+  assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
+  for (const id of ['open-app', 'o-file', 'o-examples', 'o-facts', 'o-plan', 'o-draft', 'o-draft-row', 'o-draft-hint', 'o-units', 'o-units-box', 'o-parcels', 'o-parcels-box', 'o-drop', 'o-svg', 'o-caption',
+    'o-status', 'o-status-word', 'o-status-note', 'o-stage', 'o-reasons', 'o-warnings', 'o-warnings-box', 'o-results', 'o-links', 'o-links-note', 'o-area', 'o-area-note', 'o-timeline', 'o-engine', 'o-checksum',
+    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
+    ...['network', 'climate', 'frontier', 'commitments'].flatMap(w => [`o-ask-${w}`, `o-${w}-box`, `o-${w}`, `o-${w}-note`])])
+    assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
+  for (const file of ['open.js', 'own-engine.js', 'map-fit.js', 'studio-worker.js']) {
+    const src = await readFile(path.join(siteRoot, 'src', 'js', file), 'utf8');
+    assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|document\.cookie/, `${file}: no network and no storage`);
+  }
+  assert.doesNotMatch(await readFile(path.join(siteRoot, 'src', 'js', 'open.js'), 'utf8'), /location\.(hash|search|href)|history\./, 'nothing about the file goes in the address');
+});
+
+test('a sketch on an opened landscape is checked like any other shape, and a bad sketch is refused with the reason', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const {extentOf, projector} = await import(path.join(siteRoot, 'src', 'js', 'map-fit.js'));
+  const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
+  const lot = O.readPackage(JSON.stringify(EXAMPLES.find(e => e.id === 'woodlot-clearcut').package), engine).input;
+  // A rectangle across the woodlot's one corridor, west of the file's own clearcut.
+  const [w, s, e, n] = extentOf(lot.retained), x0 = w + (e - w) * 0.08, x1 = w + (e - w) * 0.14, pad = (n - s) * 0.5;
+  const across = [[x0, s - pad], [x1, s - pad], [x1, n + pad], [x0, n + pad]];
+  const run = added => O.runOwn(O.applyPlan(lot, {skip: ['harvest-3'], added}), engine).result;
+
+  // With the file's clearcut left out the plan passes; a sketched harvest across the corridor fails it, by name.
+  assert.equal(run([]).status, 'pass');
+  const cut = run([{kind: 'harvest', id: 'sketch-harvest-1', ring: across}]);
+  assert.equal(cut.status, 'fail');
+  assert.match(cut.reasons.join(' '), /sketch-harvest-1/);
+  // The same footprint as a permitted light thinning passes, with a warning that names it.
+  const thin = run([{kind: 'light', id: 'sketch-thinning-1', ring: across}]);
+  assert.equal(thin.status, 'pass');
+  assert.match(thin.warnings.join(' '), /sketch-thinning-1 overlaps retained habitat or a core as a permitted light treatment/);
+  // Sketched retained habitat is added to the file's; a sketched unit can be taken out of the plan like any other.
+  const kept = O.applyPlan(lot, {added: [{kind: 'retained', id: 'sketch-retained-1', ring: across}, {kind: 'harvest', id: 'sketch-harvest-2', ring: across}], skip: ['sketch-harvest-2']});
+  assert.equal(kept.retained.length, lot.retained.length + 1);
+  assert.deepEqual(kept.treatments.map(f => f.properties.dfm_id), ['harvest-3']);
+  // Every sketch says it is one, in the feature and so in the downloaded package.
+  const f = O.sketchFeature({kind: 'light', id: 'sketch-thinning-1', ring: across});
+  assert.equal(f.properties.sketched, true);
+  assert.match(f.properties.reason, /Record the real reason for the permission before relying on this result/);
+  assert.deepEqual(f.geometry.coordinates[0][0], f.geometry.coordinates[0].at(-1), 'the ring is closed');
+  const pkg = engine.toLandscapePackage(O.applyPlan(lot, {added: [{kind: 'harvest', id: 'sketch-harvest-1', ring: across}]}), {name: 'x'});
+  assert.equal(pkg.layers.treatments.find(t => t.properties.dfm_id === 'sketch-harvest-1').properties.sketched, true);
+
+  // Refused, each with its reason; nothing refused reaches the engine.
+  const d = (e - w) / 10;
+  assert.match(O.ringProblem([[w, s], [e, s]]), /at least three corners/);
+  assert.match(O.ringProblem([[w, s], [e, n], [e, s], [w, n]]), /crosses itself/);
+  assert.match(O.ringProblem([[w, s], [w, s], [e, n]]), /same place/);
+  assert.match(O.ringProblem([[w, s], [w + 1e-7, s], [w, s + 1e-7]]), /smaller than 100 square meters/);
+  assert.match(O.ringProblem([[w, s], [e, s], [e, 'north']]), /not a longitude and latitude/);
+  assert.match(O.ringProblem(Array.from({length: O.MAX_CORNERS + 1}, (_, i) => [w + Math.cos(i) * d, s + Math.sin(i) * d])), /at most 60 corners/);
+  assert.equal(O.ringProblem(across), null);
+  for (const bad of [{kind: 'bonfire', id: 'sketch-harvest-1', ring: across}, {kind: 'harvest', id: 'harvest-3', ring: across}, {kind: 'harvest', id: 'sketch-harvest-1', ring: [[w, s], [e, n], [e, s], [w, n]]}, null, 7])
+    assert.equal(O.applyPlan(lot, {added: [bad]}).treatments.length, lot.treatments.length, JSON.stringify(bad));
+  // A second sketch with an ID already used is dropped, and no more than the limit are kept.
+  assert.equal(O.applyPlan(lot, {added: [{kind: 'harvest', id: 'sketch-harvest-1', ring: across}, {kind: 'harvest', id: 'sketch-harvest-1', ring: across}]}).treatments.length, lot.treatments.length + 1);
+  const many = Array.from({length: O.MAX_SKETCHES + 5}, (_, i) => ({kind: 'harvest', id: `sketch-harvest-${i + 1}`, ring: across}));
+  assert.equal(O.applyPlan(lot, {added: many}).treatments.length, lot.treatments.length + O.MAX_SKETCHES);
+
+  // A corner clicked on the map comes back as the same place on the ground, to within a few centimeters.
+  const fit = projector(extentOf([...lot.coreAreas, ...lot.retained]));
+  for (const p of across) { const q = fit.toLonLat(fit.toXY(p)); assert.ok(Math.abs(q[0] - p[0]) < 5e-7 && Math.abs(q[1] - p[1]) < 5e-7); }
+});
+
+test('the stylesheet\'s braces balance, so no rule is silently dropped', async () => {
+  // A stray closing brace makes a browser discard the rule that follows it, with no error anywhere.
+  const css = (await readFile(path.join(siteRoot, 'src', 'styles.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
+  let depth = 0, line = 1;
+  for (const ch of css) {
+    if (ch === '\n') line++;
+    else if (ch === '{') depth++;
+    else if (ch === '}') { depth--; assert.ok(depth >= 0, `styles.css line ${line}: a closing brace with nothing open`); }
+    assert.ok(depth <= 3, `styles.css line ${line}: nested deeper than expected`);
+  }
+  assert.equal(depth, 0, 'styles.css: a block is left open');
 });

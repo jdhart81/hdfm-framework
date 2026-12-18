@@ -70,7 +70,7 @@ The spine is the dendritic network of retained habitat that follows a landscape'
 Five functions, all synchronous. Each returns `status: 'ok' | 'incomplete'` with `reasons` and `warnings`, the engine version, an input checksum and its `limitations`; none throws on bad input. Result shapes are in [`../dfm-schema/spine-results.schema.json`](../dfm-schema/spine-results.schema.json).
 
 ```js
-import {deriveSpine, spineNetwork, projectSpine, climateRoutes, buildOutFrontier} from '@viridisconservation/dfm-core';
+import {deriveSpine, spineNetwork, projectSpine, climateRoutes, buildOutFrontier, commitmentTerms} from '@viridisconservation/dfm-core';
 
 const input = {
   streams,     // lines: dfm_id, stream_order (Strahler, 1-12)
@@ -138,6 +138,19 @@ The parcels without consent whose spine touches the committed spine, with the co
 - **FR1** Only features marked `spine: true` count as spine when any are marked. With no committed spine yet, every parcel holding spine is listed, without a direction.
 - **FR2** Links each parcel would complete are computed through committed habitat, with the proposed treatment units applied.
 - **FR3** Ordered by links completed, then spine area, then ID. Parcel IDs must be unique.
+
+### `commitmentTerms(input)`
+
+In this repository, not yet on npm. Which parcels are committed under a recorded instrument, when each term ends, what the spine holds as terms end, and how each term compares with the years its habitat needs to reach old-growth age.
+
+- **CM1** A parcel with covering consent may record `consent_instrument` (one of `COMMITMENT_INSTRUMENTS`: easement, covenant, carbon-contract, program-plan, co-op-pledge) with a `consent_ref` and exactly one of `consent_term_years` (1 to 1,000) or `consent_permanent: true`. Anything else is `incomplete`.
+- **CM2** "Committed" means an instrument and a term are recorded. Covering consent without them is `consent-only`: the check, the projection and the frontier count it as before, and this function never calls it committed. A term that has already ended is `lapsed`.
+- **CM3** A term runs from `consent_year` (else `params.ageAsOfYear`) and ends at the start of that year plus its length.
+- **CM4** `timeline` starts at `params.ageAsOfYear` and has one entry for each year a term ends: the parcels still under a recorded commitment, the spine they hold, and the core pairs linked through that ground with the treatment units applied. Nothing increases along it: no renewal and no new joining is predicted.
+- **CM5** With `params.oldGrowthAgeYears`, each committed parcel reports the spine that reaches old-growth age before its term ends, the spine that does not, and the spine with no recorded age. Age is reported, never condition.
+- **CM6** Additive: the check, the spine network, the projection, climate routes and the frontier never read these records.
+
+An instrument and a term are as recorded. Whether an instrument binds, and what it permits, is for the parties and their counsel; the function reads no document.
 
 ### `clipSpineToWooded(input)`
 

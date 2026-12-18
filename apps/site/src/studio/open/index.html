@@ -1,0 +1,158 @@
+---
+title: Open your own landscape: run the corridor check on a Landscape Package in your browser
+description: Open a DFM Landscape Package for your own land and run the open-source corridor check, weak-point search, climate routes, next holdings and commitment terms in your browser. The file never leaves your device.
+path: /studio/open/
+nav: studio
+scripts: /js/open.js
+---
+<main id="main" class="studio-page">
+<section class="page-head">
+<p class="eyebrow">Design Studio</p>
+<h1>Open your own landscape</h1>
+<p class="lede">Open a Landscape Package for your own land and run the same engine the studio runs on its example. The file is read by this page, in your browser. It is not uploaded: the site's security policy lets its scripts send nothing anywhere.</p>
+</section>
+
+<section id="open" class="studio" aria-label="Open your own landscape">
+<div id="open-app" class="studio-grid open-grid">
+
+<div class="studio-controls">
+<h2 class="panel-title">1. Open a file</h2>
+<label for="o-file">A Landscape Package (.json)</label>
+<input type="file" id="o-file" accept=".json,.geojson,application/json,application/geo+json">
+<p class="hint">Or drop the file on the map. Files from the mapping workspace, VergeCommon and the agent server open as they are.</p>
+<p class="hint" id="o-examples-label">No file to hand? Open a fictional one:</p>
+<div class="presets" id="o-examples" aria-labelledby="o-examples-label"></div>
+<dl class="file-facts" id="o-facts" hidden></dl>
+
+<div id="o-plan" hidden>
+<h2 class="panel-title">2. Change the plan</h2>
+<label class="check" id="o-draft-row" hidden><input type="checkbox" id="o-draft"> Draft a spine from the stream and link lines</label>
+<p class="hint" id="o-draft-hint" hidden>The engine draws corridors along the file's lines at the widths its parameters record, and adds them to the retained habitat.</p>
+<fieldset class="commitments" id="o-units-box" hidden>
+<legend>Treatment units in the plan</legend>
+<ul id="o-units" class="commit-list units"></ul>
+</fieldset>
+<fieldset class="commitments" id="o-parcels-box" hidden>
+<legend>Parcels: consent and what is signed</legend>
+<ul id="o-parcels" class="commit-list"></ul>
+</fieldset>
+<fieldset class="commitments" id="o-sketch-box">
+<legend>Sketch on the map</legend>
+<div class="presets">
+<button type="button" id="o-sketch-harvest">Sketch a harvest unit</button>
+<button type="button" id="o-sketch-light">Sketch a light thinning</button>
+<button type="button" id="o-sketch-retained">Sketch retained habitat</button>
+</div>
+<p class="hint">Test a cut, or a patch you would keep, before you propose it. The map comes into view and its corners are placed there.</p>
+<ul id="o-sketches" class="commit-list units"></ul>
+<p class="hint">A sketch is as accurate as your hand on this map. It is marked as sketched in the package, and is no substitute for a surveyed boundary.</p>
+</fieldset>
+<p class="hint">Changes are made to the copy in this page. Download the package to keep them.</p>
+
+<h2 class="panel-title">3. Ask more of it</h2>
+<div class="presets">
+<button type="button" id="o-ask-network">Find weak points</button>
+<button type="button" id="o-ask-climate">Trace climate routes</button>
+<button type="button" id="o-ask-frontier">Next holdings to invite</button>
+<button type="button" id="o-ask-commitments">Read commitment terms</button>
+</div>
+<p class="hint">Each runs in your browser and can take from a second to a minute on a large landscape.</p>
+</div>
+</div>
+
+<figure class="studio-map" id="o-drop">
+<svg id="o-svg" class="studio-svg open-svg" viewBox="0 0 560 360" role="img" aria-labelledby="o-svg-title" tabindex="-1"><title id="o-svg-title">No landscape is open yet.</title><rect class="ground" width="560" height="360"/><text x="280" y="184" text-anchor="middle" class="empty">Open a file, or drop one here</text></svg>
+<div class="sketch-bar">
+<p class="hint" id="o-sketch-note" role="status" aria-live="polite"></p>
+<div class="presets" id="o-sketch-tools" hidden>
+<button type="button" id="o-sketch-finish">Finish the shape</button>
+<button type="button" id="o-sketch-undo">Undo a corner</button>
+<button type="button" id="o-sketch-cancel">Cancel</button>
+</div>
+</div>
+<figcaption>
+<span class="key k-old">Retained habitat, owner has consented</span>
+<span class="key k-proposed">Retained habitat, no consent</span>
+<span class="key k-core">Core area</span>
+<span class="key k-harvest">Treatment unit</span>
+<span class="key k-light">Permitted light treatment</span>
+<span class="key k-loss">Corridor lost</span>
+<span class="key k-weak">Weak point</span>
+<span class="key k-sketch">Sketched here</span>
+<span class="caption-note" id="o-caption">The map is drawn by this page from the file.</span>
+</figcaption>
+</figure>
+
+<div class="studio-results">
+<div id="o-status" class="status working" role="status" aria-live="polite">
+<p class="status-word" id="o-status-word">No file</p>
+<p id="o-status-note">Open a Landscape Package to run the check.</p>
+</div>
+<div class="progress" aria-hidden="true"><span></span></div>
+<p class="stage" id="o-stage" aria-live="polite"></p>
+<ul id="o-reasons" class="reasons" hidden></ul>
+<details id="o-warnings-box" hidden><summary>Warnings from the engine</summary><ul id="o-warnings" class="reasons"></ul></details>
+
+<div id="o-results" hidden>
+<div class="meter">
+<p class="meter-label">Links between core areas</p>
+<p class="meter-value" id="o-links">–</p>
+<p class="meter-note" id="o-links-note"></p>
+</div>
+<div class="meter">
+<p class="meter-label">Retained habitat</p>
+<p class="meter-value small" id="o-area">–</p>
+<p class="meter-note" id="o-area-note"></p>
+</div>
+<div class="meter" id="o-network-box" hidden>
+<p class="meter-label">Weak points</p>
+<p class="meter-value" id="o-network">–</p>
+<p class="meter-note" id="o-network-note"></p>
+</div>
+<div class="meter" id="o-climate-box" hidden>
+<p class="meter-label">Cores with a linked route to cooler ground</p>
+<p class="meter-value" id="o-climate">–</p>
+<p class="meter-note" id="o-climate-note"></p>
+</div>
+<div class="meter" id="o-frontier-box" hidden>
+<p class="meter-label">Next holding to invite</p>
+<p class="meter-value small" id="o-frontier">–</p>
+<p class="meter-note" id="o-frontier-note"></p>
+</div>
+<div class="meter" id="o-commitments-box" hidden>
+<p class="meter-label">Spine under a recorded commitment</p>
+<p class="meter-value" id="o-commitments">–</p>
+<p class="meter-note" id="o-commitments-note"></p>
+<ul class="timeline" id="o-timeline" hidden></ul>
+</div>
+<p class="engine-line">A pass means the mapped corridors stay connected at the minimum width. It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation.</p>
+<p class="engine-line">From the engine: <span id="o-engine">–</span>. Input <span id="o-checksum">–</span>.</p>
+<div class="actions">
+<a class="button primary" id="o-download" href="#open" download="landscape.landscape-package.json" aria-disabled="true">Download the Landscape Package</a>
+<a class="button" id="o-download-result" href="#open" download="landscape-check.result.json" aria-disabled="true">Download the check result and receipt</a>
+<button type="button" class="button" id="o-print">Print this plan</button>
+</div>
+<details class="receipt" id="o-receipt" hidden>
+<summary>Receipt: what was run, on what, from which source</summary>
+<dl id="o-receipt-list"></dl>
+<p class="small">Anyone with the Landscape Package and this engine version gets the same checksum and the same answer.</p>
+</details>
+</div>
+</div>
+</div>
+<div class="studio-fallback">
+<p><strong>This page needs JavaScript.</strong> It reads your file and runs the corridor check in your browser, and sends nothing anywhere. The <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> runs the same check on your own machine.</p>
+</div>
+</section>
+
+<section id="open-notes">
+<h2>What this page does and does not do</h2>
+<div class="cards four">
+<div class="card"><p class="chip live">Available</p><h3>Reads a Landscape Package</h3><p>Core areas, retained habitat, roads, water, crossings, treatment units, parcels and spine lines, in WGS84, up to about 50 km across. <a href="/data-format/">The data format</a> lists every layer and property.</p></div>
+<div class="card"><p class="chip live">Available</p><h3>Runs the engine on it</h3><p>The corridor check, a spine drafted from your stream lines, weak points, climate routes, the next holdings to invite and commitment terms. Every answer carries a receipt.</p></div>
+<div class="card"><p class="chip live">Available</p><h3>Sketches a plan onto it</h3><p>Sketch a harvest unit, a light thinning or a patch of retained habitat on the map and see at once what the check says. Sketches are marked as sketches in the package.</p></div>
+<div class="card planned"><p class="chip planned">Planned</p><h3>Drawing a landscape from nothing</h3><p>Sketching streams, cores, roads and parcels on a blank map is not built yet, and this page shows no aerial imagery. Until then, map the land in the <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> or any GIS and open the package here.</p></div>
+</div>
+<p class="small">Your file stays on your device. Keep real landowner data out of public issue trackers and shared links: this page puts nothing about your file in its address. Want a reviewed check on a real ownership? <a href="https://viridisconservation.com/organizations">Bring a landscape to Viridis.</a></p>
+</section>
+</main>

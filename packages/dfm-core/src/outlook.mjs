@@ -61,6 +61,27 @@
 //      params.nativeShareMin is set. Old-age links still nest and never decrease (PJ4, PJ5).
 //   O6 Additive: without stand_origin, native_share or params.nativeShareMin, results are identical
 //      to outlook 0.2.0 apart from the version string.
+//   CM1 Commitment records. A parcel with covering consent may record consent_instrument (one of
+//       COMMITMENT_INSTRUMENTS) with a consent_ref and exactly one of consent_term_years (whole
+//       years, 1 to 1,000) or consent_permanent: true. An instrument without a term, a term without
+//       an instrument, both a term and permanent, or any of them on a parcel without covering
+//       consent, is 'incomplete'.
+//   CM2 "Committed" means an instrument and a term are recorded. Covering consent without them is
+//       'consent-only': it counts for the check, the projection and the frontier as before, and is
+//       never called committed here. A term that ended on or before params.ageAsOfYear is 'lapsed'.
+//   CM3 A term runs from consent_year (else params.ageAsOfYear) and ends at the start of
+//       consent_year + consent_term_years: the parcel counts in every year before that one.
+//   CM4 The timeline starts at params.ageAsOfYear and has one entry for each year a term ends.
+//       Each lists the parcels still under a recorded commitment, the spine they hold, and the core
+//       pairs linked through that ground with the treatment units applied. Links nest inside the
+//       links after the plan, and parcels, spine and links never increase along the timeline: no
+//       renewal and no new joining is predicted.
+//   CM5 With params.oldGrowthAgeYears, each committed parcel reports how much of its spine reaches
+//       old-growth age before its term ends (PJ3, O2 and O3 apply; for a permanent commitment, all
+//       of it that records an age or remnant status and can ever qualify), how much does not, and
+//       how much records no age. Age is reported, never condition.
+//   CM6 Additive: these records are never read by the check, the spine network, the projection,
+//       climate routes or the frontier.
 //   I7, I8 Invalid inputs return 'incomplete' with reasons; results are deterministic.
 
 import * as turf from './turf.mjs';
@@ -70,6 +91,9 @@ import {validateInput, effectiveHabitat, linkedPairs, pairObj, checkConnectivity
 
 export const OUTLOOK_VERSION = 'dfm-outlook-0.4.0';
 const MAX_MILESTONES = 12;
+/** Instruments a commitment may be recorded under (CM1). What each is worth in law is for the parties and their counsel. */
+export const COMMITMENT_INSTRUMENTS = ['easement', 'covenant', 'carbon-contract', 'program-plan', 'co-op-pledge'];
+const MAX_TERM_YEARS = 1000, MAX_TERM_ENDS = 24;
 const isYear = y => Number.isInteger(y) && y >= 1800 && y <= 3000;
 const hasText = s => typeof s === 'string' && s.trim().length > 0;
 const byId = (a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0);
@@ -484,6 +508,132 @@ export function buildOutFrontier(input) {
       limitations: [
         'Links a parcel would complete assume it alone joins now, with the proposed treatment units applied.',
         'Direction is from the committed piece of spine the parcel adjoins to the spine inside the parcel.',
+      ],
+    };
+  } catch (e) {
+    return {...base, status: 'incomplete', reasons: [`Geometry engine error: ${e.message}`], warnings: [...new Set(warnings)]};
+  }
+}
+
+/** CM1: read one parcel's commitment record. Pushes errors; returns the record or null. */
+function readCommitment(f, asOf, errors) {
+  const pr = f?.properties ?? {}, name = id(f) || '(no id)';
+  const inst = pr.consent_instrument, term = pr.consent_term_years, perm = pr.consent_permanent;
+  if (inst == null && term == null && perm == null) return null;
+  const before = errors.length;
+  if (pr.consent !== 'covered') errors.push(`Parcel ${name} records a commitment but its consent is not 'covered'.`);
+  if (inst == null) errors.push(`Parcel ${name} records a commitment term without consent_instrument; use ${COMMITMENT_INSTRUMENTS.join(', ')}.`);
+  else if (!COMMITMENT_INSTRUMENTS.includes(inst)) errors.push(`Parcel ${name} has consent_instrument "${inst}"; use ${COMMITMENT_INSTRUMENTS.join(', ')}.`);
+  if (perm != null && typeof perm !== 'boolean') errors.push(`Parcel ${name} consent_permanent must be true or false.`);
+  if (term != null && !(Number.isInteger(term) && term >= 1 && term <= MAX_TERM_YEARS)) errors.push(`Parcel ${name} has consent_term_years ${term}; use whole years from 1 to ${MAX_TERM_YEARS.toLocaleString('en-US')}.`);
+  if (term != null && perm === true) errors.push(`Parcel ${name} records both consent_term_years and consent_permanent; a commitment is one or the other.`);
+  if (inst != null && term == null && perm !== true) errors.push(`Parcel ${name} records consent_instrument without a term; add consent_term_years or consent_permanent: true.`);
+  if (inst != null && !hasText(pr.consent_ref)) errors.push(`Parcel ${name} records consent_instrument; record consent_ref, the reference of the signed instrument.`);
+  if (pr.consent_year != null && !isYear(pr.consent_year)) errors.push(`Parcel ${name} consent_year must be a year.`);
+  else if (pr.consent_year != null && isYear(asOf) && pr.consent_year > asOf) errors.push(`Parcel ${name} has covering consent from ${pr.consent_year}, after params.ageAsOfYear ${asOf}.`);
+  if (errors.length > before) return null;
+  const start = pr.consent_year ?? asOf, permanent = perm === true;
+  return {instrument: inst, termYears: permanent ? null : term, permanent, startYear: start, endYear: permanent ? null : start + term, ref: pr.consent_ref};
+}
+
+/**
+ * Commitment terms on the spine (CM1-CM6): which parcels are committed under a recorded instrument,
+ * when each term ends, what the spine holds as terms end, and how each term compares with the time
+ * its habitat needs to reach old-growth age.
+ * @param {object} input - connectivity input with params.ageAsOfYear and parcels; parcels with
+ *   covering consent may carry consent_instrument, consent_ref and consent_term_years or
+ *   consent_permanent. Optional params.oldGrowthAgeYears (+ oldGrowthAgeSource) and
+ *   params.nativeShareMin (+ nativeShareSource) as in projectSpine.
+ */
+export function commitmentTerms(input) {
+  const base = begin(OUTLOOK_VERSION, input);
+  const {errors, warnings, cores} = validateBase(input);
+  const p = input?.params ?? {}, asOf = p.ageAsOfYear;
+  const records = new Map();
+  if (!errors.length) {
+    if (!(input.parcels ?? []).length) errors.push('Parcels are required to read commitment terms.');
+    // Ages, remnants, origin, native share, consent and planned years: the projection's rules.
+    validateProjection(input, [isYear(asOf) ? asOf : 2000], errors, warnings);
+    for (const f of input.parcels ?? []) { const r = readCommitment(f, asOf, errors); if (r) records.set(id(f), r); }
+    const ends = new Set([...records.values()].filter(r => r.endYear != null && r.endYear > asOf).map(r => r.endYear));
+    if (ends.size > MAX_TERM_ENDS) errors.push(`Terms end in ${ends.size} different years; this function reads at most ${MAX_TERM_ENDS}.`);
+  }
+  if (errors.length) return {...base, status: 'incomplete', reasons: [...new Set(errors)], warnings};
+  try {
+    const ogAge = p.oldGrowthAgeYears ?? null, nMin = p.nativeShareMin ?? null;
+    const parcels = input.parcels.slice().sort(byId);
+    const marked = input.retained.filter(f => f.properties?.spine === true);
+    const spineFeatures = marked.length ? marked : input.retained;
+    if (!marked.length) warnings.push('No retained feature is marked spine: true, so all retained habitat counts as spine.');
+    if (ogAge == null) warnings.push('params.oldGrowthAgeYears is not set, so terms are not compared with the time to old-growth age.');
+    const spine = union(spineFeatures);
+    const statusOf = f => {
+      if (f.properties?.consent !== 'covered') return 'none';
+      const r = records.get(id(f));
+      return !r ? 'consent-only' : r.endYear != null && r.endYear <= asOf ? 'lapsed' : 'committed';
+    };
+    const m2 = g => Math.round(areaM2(g));
+    // CM5: spine in the parcel that is at old-growth age by `year` (Infinity: ever), youngest age winning overlaps.
+    const ageQualifies = year => f => isRemnant(f) || (hasAge(f) && (year === Infinity || f.properties.stand_age + (year - asOf) >= ogAge));
+    const ages = (f, r) => {
+      const inside = clip(spineFeatures, f);
+      const all = inside.length ? union(inside) : null;
+      if (!all || ogAge == null) return {};
+      // The last year the term covers is the year before it ends (CM3).
+      const byAge = ageQualifies(r.permanent ? Infinity : r.endYear - 1);
+      const qualifies = x => byAge(x) && !isPlantation(x) && meetsNative(x, nMin);
+      const recorded = inside.filter(hasAgeRecord);
+      const reaches = difference(union(recorded.filter(qualifies)), union(recorded.filter(x => !qualifies(x))));
+      const unknown = difference(all, union(recorded));
+      const reachesM2 = m2(reaches), unknownAgeM2 = m2(unknown);
+      return {reachesOldGrowthAgeM2: reachesM2, unknownAgeM2, shortOfOldGrowthAgeM2: Math.max(0, m2(all) - reachesM2 - unknownAgeM2)};
+    };
+    const list = parcels.map(f => {
+      const status = statusOf(f), r = records.get(id(f)) ?? null;
+      const entry = {parcel: id(f), status, instrument: r?.instrument ?? null, termYears: r?.termYears ?? null, permanent: r?.permanent ?? false,
+        startYear: status === 'none' ? null : (r?.startYear ?? f.properties.consent_year ?? asOf), endYear: r?.endYear ?? null, ref: r?.ref ?? null, spineM2: m2(intersect(spine, f))};
+      return status === 'committed' ? {...entry, ...ages(f, r)} : entry;
+    });
+    for (const e of list) if (e.status === 'lapsed') warnings.push(`Parcel ${e.parcel}'s term ended in ${e.endYear}; it is not counted as committed.`);
+    const consentOnly = list.filter(e => e.status === 'consent-only');
+    if (consentOnly.length) warnings.push(`${consentOnly.map(e => e.parcel).join(', ')} ${consentOnly.length === 1 ? 'has' : 'have'} covering consent with no instrument or term recorded: counted by the check, not called committed here.`);
+
+    // CM4: what the recorded commitments hold today and as each term ends.
+    const links = linker(input, cores);
+    const eAfter = effectiveHabitat(input, input.treatments ?? [], []);
+    const after = new Set(linkedPairs(eAfter.habitat, cores, p.minWidthM, {gapM: gapOf(p), barrier: eAfter.barrier}).pairs);
+    const committed = parcels.filter(f => statusOf(f) === 'committed');
+    const years = [asOf, ...[...new Set(committed.map(f => records.get(id(f)).endYear).filter(y => y != null))].sort((a, b) => a - b)];
+    const timeline = years.map(year => {
+      const holding = committed.filter(f => { const r = records.get(id(f)); return r.endYear == null || r.endYear > year; });
+      const area = holding.length ? union(holding) : null;
+      const held = area ? intersect(spine, area) : null;
+      const pairs = links.committed(holding.map(id).join(','), area).pairs.filter(k => after.has(k));
+      return {year, ended: year === asOf ? [] : committed.filter(f => records.get(id(f)).endYear === year).map(id), parcels: holding.map(id), spineM2: m2(held), links: pairs.map(pairObj)};
+    });
+    const mappedM2 = m2(spine), now = timeline[0];
+    const sum = key => list.filter(e => e.status === 'committed').reduce((t, e) => t + (e[key] ?? 0), 0);
+    return {
+      ...base, status: 'ok', reasons: [], warnings: [...new Set(warnings)],
+      parameters: {ageAsOfYear: asOf, oldGrowthAgeYears: ogAge, oldGrowthAgeSource: p.oldGrowthAgeSource ?? null, minWidthM: p.minWidthM, ...(nMin != null ? {nativeShareMin: nMin, nativeShareSource: p.nativeShareSource} : {})},
+      parcels: list,
+      timeline,
+      summary: {
+        mappedSpineM2: mappedM2, committedM2: now.spineM2, share: mappedM2 ? now.spineM2 / mappedM2 : 0,
+        consentOnlyM2: consentOnly.reduce((t, e) => t + e.spineM2, 0),
+        links: now.links, firstTermEnds: timeline[1]?.year ?? null,
+        permanentM2: timeline.at(-1).spineM2, permanentLinks: timeline.at(-1).links,
+        ...(ogAge != null ? {reachesOldGrowthAgeM2: sum('reachesOldGrowthAgeM2'), shortOfOldGrowthAgeM2: sum('shortOfOldGrowthAgeM2'), unknownAgeM2: sum('unknownAgeM2')} : {}),
+      },
+      assumptions: [
+        'Each term runs as recorded and is not renewed; no parcel joins later.',
+        `Recorded ages grow one year per year from ${asOf}; no loss to fire, storm, pests, conversion or a new road is predicted.`,
+        'The proposed treatment units apply in every year.',
+      ],
+      limitations: [
+        'An instrument and a term are as recorded. Whether an instrument binds, and what it permits, is for the parties and their counsel; this function reads no document.',
+        'Old-growth age means a recorded age at or above the threshold, or recorded remnant status. Old-growth condition needs field evidence.',
+        gapOf(p) ? `Structural connectivity at the minimum width, with stepping stones up to ${gapOf(p)} m apart; not species movement or genetics.` : 'Structural connectivity at the minimum width only; not species movement or genetics.',
       ],
     };
   } catch (e) {

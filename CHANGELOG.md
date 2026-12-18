@@ -1,5 +1,30 @@
 # Releases
 
+## Site: open your own landscape
+
+- New page `/studio/open/`: choose or drop a DFM Landscape Package and the page draws it and runs the engine on it in the browser: the corridor check, a spine drafted from the file's stream and link lines, weak points, climate routes, the next holdings to invite and commitment terms. Treatment units can be taken in and out of the plan and each parcel's consent and commitment changed; the changed package, the check result and its receipt download from the page.
+- The file is read by the page and never uploaded. The page makes no network request, uses no storage and puts nothing about the file in its address; a test holds its scripts to that, and the site's Content-Security-Policy (`connect-src 'none'`) refuses a request in any case.
+- Three fictional example packages from the agent server are bundled (`npm run vendor:engine` writes `src/vendor/dfm-examples.js`).
+- Sketch a harvest unit, a permitted light thinning or a patch of retained habitat onto the opened map, by mouse, touch or keyboard, and the check reruns with it. A sketch is validated (corners in order, no self-crossing, at least 100 m²), marked `sketched: true` in the package, and can be removed. A sketched light thinning carries a reason that says the real one must be recorded.
+- Drawing a whole landscape on a blank map is not built, and the page shows no imagery; the page says so.
+- A test now checks that the stylesheet's braces balance: a stray closing brace had silently dropped one rule.
+- 43 site tests (3 new).
+
+## Commitment records, and a studio that saves, shares and prints
+
+Engine (dfm-core, unreleased 0.4.0):
+
+- `commitmentTerms(input)` (CM1 to CM6): parcels with covering consent may record `consent_instrument`, `consent_ref` and `consent_term_years` or `consent_permanent`. The function reports which parcels are committed under a recorded instrument, what the spine and its links hold as each term ends, and how much committed spine reaches old-growth age before its term ends. Covering consent with nothing recorded is `consent-only` and is never called committed.
+- Additive: no other function reads the new records, and every existing result is unchanged. The Landscape Package schema accepts the three new parcel properties; `spine-results` gains a `commitments` definition.
+- 7 new engine tests (167 in all). Not yet exposed by the agent server, which runs the published 0.3.0.
+
+Design Studio:
+
+- Step 3 records what each joined woodlot has signed. The map and the results separate "joined, nothing signed" from "committed", show the year the first term ends and the links that go with it, and compare each term with the years the spine needs.
+- Climate routes are drawn along the spine between the cores the engine chains, round a harvested stand where a loop allows it. The drawing is the studio's; the chain is the engine's.
+- Copy a link that reopens a design (settings in the address fragment, validated on the way back in), print a plan with its receipt, and download the check result with its receipt: engine versions, input checksum, and every parameter with its source.
+- 40 site tests (1 new, 1 rewritten).
+
 ## Site: release-versioned styles and scripts; the globe cannot size itself
 
 - Fix: on a high-density screen, a browser that still held an older stylesheet drew the home page as a blank, enormously wide page. The globe canvas took its layout width from its own pixel size and doubled on every pass. Its size is now capped and held to its container.
