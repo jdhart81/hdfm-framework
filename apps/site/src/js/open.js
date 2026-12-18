@@ -14,8 +14,9 @@ const ha = m2 => (m2 >= 1e5 ? Math.round(m2 / 1e4).toLocaleString('en-US') : (Ma
 const r1 = n => Math.round(n * 10) / 10;
 const and = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
 const pair = l => `${l.a} and ${l.b}`;
-const WANTS = ['network', 'climate', 'frontier', 'commitments'];
-const STAGE = {network: 'Testing every stretch for a single point of failure.', climate: 'Tracing each core\'s route to cooler ground.', frontier: 'Working out which holding to invite next.', commitments: 'Reading what each commitment holds, and for how long.'};
+const WANTS = ['network', 'climate', 'frontier', 'commitments', 'shares'];
+const BOXED = WANTS.filter(w => w !== 'shares'); // shares has a table of its own under the map
+const STAGE = {network: 'Testing every stretch for a single point of failure.', climate: 'Tracing each core\'s route to cooler ground.', frontier: 'Working out which holding to invite next.', commitments: 'Reading what each commitment holds, and for how long.', shares: 'Measuring what the spine asks of each owner.'};
 
 const app = $('open-app');
 let worker = null, seq = 0, busy = false, file = null; // file: what the worker read
@@ -56,7 +57,7 @@ function load(what) {
   if (busy) { worker.terminate(); spawn(); busy = false; }
   app.classList.add('checking');
   status('working', 'Reading', 'Reading the file in your browser.');
-  list($('o-reasons'), []); $('o-warnings-box').hidden = true; $('o-results').hidden = true; $('o-plan').hidden = true; $('o-facts').hidden = true;
+  list($('o-reasons'), []); $('o-warnings-box').hidden = true; $('o-results').hidden = true; $('o-plan').hidden = true; $('o-facts').hidden = true; $('o-owners').hidden = true; $('o-print-invite').hidden = true;
   worker.postMessage({type: 'own-load', seq: ++seq, ...what});
 }
 async function openFile(f) {
@@ -88,7 +89,7 @@ function showExamples(examples) {
 function run() {
   if (!file) return;
   const key = JSON.stringify(plan);
-  if (key !== got.key) { got = {key}; for (const w of WANTS) $(`o-${w}-box`).hidden = true; for (const name of ['weak', 'routes']) layer[name]?.replaceChildren(); }
+  if (key !== got.key) { got = {key}; for (const w of BOXED) $(`o-${w}-box`).hidden = true; $('o-owners').hidden = true; $('o-print-invite').hidden = true; for (const name of ['weak', 'routes']) layer[name]?.replaceChildren(); }
   const want = WANTS.filter(w => asked.has(w) && !got[w]);
   if (got.check && !want.length) return;
   if (busy) { worker.terminate(); spawn(); worker.postMessage({type: 'own-load', seq: ++seq, ...source, quiet: true}); }
@@ -201,7 +202,7 @@ function drawSketches() {
 
 // ---- The plan ----
 function drawPlan() {
-  const hasLines = file.counts.streams > 0;
+  const hasLines = file.counts.streams + file.counts.connectors > 0;
   $('o-draft-row').hidden = $('o-draft-hint').hidden = !hasLines;
   $('o-draft').checked = plan.draft;
   const units = $('o-units');
@@ -240,7 +241,7 @@ function showCheck() {
     fail: 'This plan breaks a link or enters retained habitat without a recorded permission.',
     incomplete: 'Inputs are missing or wrong, so the engine reports no result.',
   }[result.status];
-  const hint = !drafted && file.counts.streams && before < pairs ? ' This file has stream and link lines: tick "Draft a spine" to add corridors along them.' : '';
+  const hint = !drafted && file.counts.streams + file.counts.connectors && before < pairs ? ' This file has spine lines: tick "Draft a spine" to add corridors along them.' : '';
   status(result.status, {pass: 'Pass', fail: 'Fail', incomplete: 'Incomplete'}[result.status], note + (drafted ? ' The spine was drafted from the file\'s lines for this run.' : hint));
   list($('o-reasons'), result.reasons ?? []);
   list($('o-warnings'), result.warnings ?? [], 12);
@@ -307,6 +308,7 @@ const show = {
     layer.parcels.querySelector(`[data-parcel="${CSS.escape(first.parcel)}"]`)?.classList.add('next');
     box('frontier', first.direction ? `${first.parcel}, to the ${first.direction}` : first.parcel,
       `${first.completesLinks.length ? `Joining alone, it would complete ${first.completesLinks.length} link${first.completesLinks.length === 1 ? '' : 's'}: ${and(first.completesLinks.map(pair))}.` : 'No single holding completes a link by itself yet; this one adds the most spine.'} ${pct(f.committed.share)} of the mapped spine is on parcels with consent. It is outlined on the map.`);
+    inviteReady();
   },
   commitments() {
     const c = got.commitments, ul = $('o-timeline');
@@ -319,7 +321,116 @@ const show = {
     for (const t of c.timeline) ul.append(html('li', '', `${t.year === c.asOf ? `Today (${t.year})` : `From ${t.year}, after ${and(t.ended)} end${t.ended.length === 1 ? 's' : ''}`}: ${ha(t.spineM2)} hectares, ${t.links.length} link${t.links.length === 1 ? '' : 's'}.`));
     ul.hidden = !signed.length;
   },
+  shares() {
+    const sh = got.shares, body = $('o-owners-body');
+    body.replaceChildren();
+    $('o-owners').hidden = false;
+    if (sh.status !== 'ok') { $('o-owners-lede').textContent = sh.reasons?.[0] ?? 'The shares could not be measured.'; $('o-owners-note').textContent = ''; return; }
+    const [lo, hi] = sh.band, word = {below: 'below the band', within: 'within the band', above: 'above the band'};
+    const cell = (tr, text, th) => { const c = html(th ? 'th' : 'td', '', text); if (th) c.scope = 'row'; tr.append(c); return c; };
+    const row = (p, label, total) => {
+      const tr = html('tr', total ? 'total' : '');
+      cell(tr, label, true); cell(tr, total ? '' : p.consent === 'covered' ? 'Yes' : 'No');
+      for (const v of [p.areaM2, p.keptM2, p.spineM2, p.workingM2]) cell(tr, `${ha(v)} ha`);
+      cell(tr, `${pct(p.share)}, ${word[p.band]}`).className = `band-${p.band}`;
+      body.append(tr);
+    };
+    for (const p of sh.parcels.slice(0, 200)) row(p, p.parcel);
+    row(sh.total, `All ${sh.total.parcels} parcels`, true);
+    const above = sh.parcels.filter(p => p.band === 'above'), below = sh.parcels.filter(p => p.band === 'below');
+    $('o-owners-lede').textContent = `Across all parcels ${pct(sh.total.share)} of the ground is kept, ${word[sh.total.band]} of ${pct(lo)} to ${pct(hi)}. `
+      + (above.length ? `${above.length === 1 ? 'One parcel keeps' : `${above.length} parcels keep`} more than ${pct(hi)}: ${and(above.slice(0, 6).map(p => `${p.parcel} (${pct(p.share)})`))}${above.length > 6 ? ' and others' : ''}. A spine follows the land's own lines, so it does not fall evenly on owners.` : `No parcel keeps more than ${pct(hi)}.`)
+      + (below.length ? ` ${below.length} ${below.length === 1 ? 'keeps' : 'keep'} less than ${pct(lo)}.` : '');
+    $('o-owners-note').textContent = `Kept ground is retained habitat and core areas as mapped, before any treatment. The band is ${sh.bandFromFile ? 'the one the file records' : 'the DFM design band, a design choice and not a tested threshold'} (${sh.bandSource}). A share is ground, not value: it says nothing of timber volume, access, or what keeping the ground costs or earns. An owner asked for more than the band is the case for the co-op to share income or cost.${sh.parcels.length > 200 ? ` The first 200 of ${sh.parcels.length} parcels are listed.` : ''}`;
+    inviteReady();
+  },
 };
+// ---- Printed sheets ----
+/** What the spine follows on this landscape, in the file's own terms: "the streams and ridges", "the shoreline and dunes". */
+const LINE_WORDS = {ridge: 'ridges', valley: 'valleys', saddle: 'saddles', slope: 'slopes', contour: 'contours', swale: 'swales', escarpment: 'escarpments', moraine: 'moraines', terrace: 'terraces', shoreline: 'shoreline', levee: 'levees', dune: 'dunes', 'right-of-way': 'rights-of-way', 'field-margin': 'field margins', hedgerow: 'hedgerows'};
+function followed() {
+  const kinds = [...new Set(file.layers.connectors.map(f => LINE_WORDS[f.properties?.kind]).filter(Boolean))];
+  const words = [...(file.layers.streams.length ? ['streams'] : []), ...kinds].slice(0, 4);
+  return words.length ? `along the ${and(words)}` : 'across the land';
+}
+const today = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; }; // the reader's own date
+/** A copy of the map as it stands, for a printed sheet. */
+function mapCopy(label) {
+  const map = $('o-svg').cloneNode(true);
+  map.removeAttribute('id'); map.removeAttribute('aria-labelledby'); map.removeAttribute('tabindex'); map.setAttribute('role', 'img'); map.setAttribute('aria-label', label);
+  map.querySelector('title')?.remove(); map.querySelector('.l-sketch')?.replaceChildren();
+  return map;
+}
+const sheet = (id, build) => { const a = $(id); a.replaceChildren(); const add = (name, text, cls) => { const n = html(name, cls, text); a.append(n); return n; }; build(add, a); };
+const lines = (add, labels) => { const box = add('div', null, 'sign'); for (const l of labels) { const p = html('p', '', l); box.append(p); } };
+function printSheet(id) { document.body.dataset.print = id; window.print(); }
+window.addEventListener('afterprint', () => { delete document.body.dataset.print; });
+/** The plan appendix: the check, its inputs and its limits on paper, for a forester to attach to a plan. */
+function buildAppendix() {
+  const {result, receipt, drafted} = got.check;
+  const before = result.linkedBefore?.length ?? 0, after = result.linkedAfter?.length ?? 0, skip = new Set(plan.skip);
+  sheet('o-appendix', (add, a) => {
+    add('p', 'Dendritic Forest Management', 'sheet-eyebrow');
+    add('h1', 'Corridor check: plan appendix');
+    add('p', `${file.name}. Printed ${today()}.`, 'sheet-lede');
+    add('h2', `Result: ${{pass: 'Pass', fail: 'Fail', incomplete: 'Incomplete'}[result.status]}`);
+    add('p', $('o-status-note').textContent);
+    a.append(mapCopy(`Map of ${file.name} with the plan as checked`));
+    add('p', 'Dark green: retained habitat on parcels with consent. Pale green, dashed: retained habitat without consent. Tan: treatment units. Red: corridor lost under the plan.', 'mono');
+    const ul = (title, items) => { if (!items.length) return; add('h3', title); const u = html('ul'); for (const t of items) u.append(html('li', '', t)); a.append(u); };
+    ul('Reasons', result.reasons ?? []);
+    ul('Warnings from the engine', result.warnings ?? []);
+    if (result.status !== 'incomplete') {
+      add('h3', 'Links between core areas');
+      add('p', `${after} of ${before} hold after the plan.${(result.lostLinks ?? []).length ? ` Lost: ${and(result.lostLinks.map(l => `${pair(l)} (caused by ${and(l.causes)})`))}.` : ''}`);
+      if (result.areas) add('p', `Retained habitat and cores: ${ha(result.areas.habitatBeforeM2)} hectares before the plan, ${ha(result.areas.habitatAfterM2)} after it.`);
+    }
+    const units = [...file.plan.treatments.map(u => ({id: u.id, text: `${u.intensity ?? 'treatment'}${u.permitted ? ', permitted light treatment' : ''}${u.period ? `, ${u.period}` : ''}`})), ...plan.added.filter(k => k.kind !== 'retained').map(k => ({id: k.id, text: `${SKETCH_KINDS[k.kind].label.toLowerCase()}, sketched on screen and not surveyed`}))];
+    ul('Treatment units in the plan', units.filter(u => !skip.has(u.id)).map(u => `${u.id}: ${u.text}`));
+    ul('Units in the file left out of this run', units.filter(u => skip.has(u.id)).map(u => u.id));
+    const changed = Object.entries(plan.parcels).filter(([, c]) => c !== 'recorded');
+    ul('Changed from the file for this run', [...changed.map(([id, c]) => `${id}: ${PARCEL_CHOICES.find(x => x.id === c)?.label ?? c}`), ...plan.added.filter(k => k.kind === 'retained').map(k => `${k.id}: retained habitat sketched on screen, not surveyed`), ...(drafted ? ['The spine was drafted by the engine from the file\'s stream and link lines.'] : [])]);
+    add('h3', 'Parameters and their sources');
+    const dl = html('dl');
+    for (const p of receipt.parameters) dl.append(html('dt', '', p.name), html('dd', '', `${typeof p.value === 'object' ? JSON.stringify(p.value) : p.value}${p.source ? ` (source: ${p.source})` : ' (no source recorded)'}`));
+    a.append(dl);
+    add('h3', 'Receipt');
+    add('p', `Engine ${receipt.engine}${receipt.spineEngine ? ` and ${receipt.spineEngine}` : ''}, bundled from ${receipt.bundledFrom}. Input checksum ${receipt.inputChecksum ?? 'none'}. Anyone with the Landscape Package and this engine version gets the same checksum and the same answer.`, 'mono');
+    add('h3', 'What this does and does not establish');
+    add('p', 'A pass means the mapped corridors stay connected at the minimum width after the plan. It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that the plan meets any regulation. The check is as good as the layers it was given.');
+    lines(add, ['Prepared by', 'Reviewed by', 'Date']);
+  });
+}
+/** A one-page ask for the owner the build-out order names next. Needs the frontier and the shares. */
+function inviteReady() {
+  const first = got.frontier?.status === 'ok' ? got.frontier.frontier[0] : null;
+  $('o-print-invite').hidden = !(first && got.shares?.status === 'ok');
+}
+function buildInvite() {
+  const f = got.frontier, first = f.frontier[0], sh = got.shares, mine = sh.parcels.find(p => p.parcel === first.parcel);
+  sheet('o-invite', (add, a) => {
+    add('p', 'An invitation', 'sheet-eyebrow');
+    add('h1', 'Would you keep a strip of your land as it is, so the old habitat stays connected?');
+    add('p', `About ${first.parcel}, in ${file.name}. Prepared ${today()}.`, 'sheet-lede');
+    add('h2', 'What is being built');
+    add('p', `Your neighbors are keeping connected strips of old habitat ${followed()}, so that what remains of it is joined instead of cut off. The rest of each holding goes on being worked. So far, parcels holding ${pct(f.committed.share)} of the mapped strip have agreed.`);
+    add('h2', 'Why your land matters');
+    add('p', first.completesLinks.length
+      ? `Your parcel sits where the strip continues${first.direction ? ` to the ${first.direction}` : ''}. If you joined, ${first.completesLinks.length === 1 ? 'one more pair of core areas would be joined' : `${first.completesLinks.length} more pairs of core areas would be joined`} through ground whose owners have agreed: ${and(first.completesLinks.map(pair))}. No other single owner would add as much today.`
+      : `Your parcel sits where the strip continues${first.direction ? ` to the ${first.direction}` : ''}. Joining would not complete a link by itself yet, but it adds more of the strip than any other single owner would today.`);
+    a.append(mapCopy(`Map of ${file.name}; ${first.parcel} is outlined`));
+    add('p', `Your parcel, ${first.parcel}, is outlined with a dashed blue line. Dark green strips are on land whose owners have agreed; pale strips are proposed.`, 'mono');
+    add('h2', 'What it would ask of you');
+    if (mine) add('p', `On the map as drawn, ${ha(mine.keptM2)} of your ${ha(mine.areaM2)} hectares (${pct(mine.share)}) would be kept, and ${ha(mine.workingM2)} hectares would stay working ground. The design aims at ${pct(sh.band[0])} to ${pct(sh.band[1])} of the land overall; ${mine.band === 'above' ? 'your share would be above that, which is a reason to ask what the group offers in return' : mine.band === 'below' ? 'your share would be below that' : 'your share would be within it'}.`);
+    add('p', 'The line on the map is a proposal. Where it runs on your land, how wide it is, and what you may still do inside it are for you to settle before you agree to anything.');
+    add('h2', 'What nobody can promise you');
+    add('p', 'That wildlife will use the strip, or that it will raise the yield of the ground beside it. Those are the aims; they have not been measured here. What can be shown is the map: which core areas are joined, and what is kept.');
+    add('h2', 'Questions worth asking');
+    const ul = html('ul'); for (const q of ['What would I sign, and for how long?', 'What may I still cut, thin or build inside the strip?', 'Is there income or cost-share for the ground I keep, and who holds it?', 'What happens if I sell, or change my mind?']) ul.append(html('li', '', q)); a.append(ul);
+    lines(add, ['From', 'Contact']);
+    add('p', `Drawn from the corridor check on ${file.name}; engine ${got.check.receipt.engine}, input ${String(got.check.receipt.inputChecksum ?? '').slice(0, 19)}…. A structural map, not a survey and not an offer.`, 'mono');
+  });
+}
 
 // ---- Controls ----
 $('o-file').addEventListener('change', e => openFile(e.target.files?.[0]));
@@ -343,10 +454,10 @@ $('o-svg').addEventListener('keydown', e => {
   else if (e.key === 'Escape') { e.preventDefault(); endSketch(); $('o-sketch-note').textContent = 'Sketch cancelled.'; }
   else if (e.key === 'Backspace') { e.preventDefault(); sketch.pts.pop(); drawSketch(); }
 });
-for (const w of WANTS) $(`o-ask-${w}`).addEventListener('click', () => { asked.add(w); run(); });
+for (const w of WANTS) $(`o-ask-${w}`).addEventListener('click', () => { asked.add(w); if (w === 'frontier') asked.add('shares'); run(); if (w === 'shares') $('o-owners').scrollIntoView({block: 'nearest'}); });
 for (const id of ['o-download', 'o-download-result']) $(id).addEventListener('click', e => { if ($(id).getAttribute('aria-disabled')) e.preventDefault(); });
-window.addEventListener('beforeprint', () => { $('o-receipt').open = true; });
-$('o-print').addEventListener('click', () => { $('o-receipt').open = true; window.print(); });
+$('o-print').addEventListener('click', () => { if (!got.check) return; buildAppendix(); printSheet('o-appendix'); });
+$('o-print-invite').addEventListener('click', () => { if (!(got.frontier?.frontier?.[0] && got.shares?.status === 'ok' && got.check)) return; buildInvite(); printSheet('o-invite'); });
 spawn();
 worker.postMessage({type: 'own-examples', seq: 0});
 document.documentElement.classList.add('studio-on');

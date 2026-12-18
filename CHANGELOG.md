@@ -1,5 +1,29 @@
 # Releases
 
+## Any topography
+
+- New terrain tests (T1 to T6, `packages/dfm-core/test/terrains.test.mjs`): every engine function runs on five fictional landscapes besides the watershed and the prairie. A dry plateau with no stream at all, a mountain valley, a coast with a tidal inlet, a delta whose channels split and rejoin, and lake country with an island core. 6 new engine tests (177 in all).
+- What they establish: links alone make a spine where no stream runs; a link's kind is a record and never changes a result; a loop is found wherever it is, including in the streams themselves; open water is never habitat and is crossed only within `params.gapCrossingM`; an island with no habitat to it is reported unlinked; climate routes run upslope where upslope is cooler.
+- Five link kinds added for ground the list did not name: `slope` and `contour` (mountains), `terrace` (glaciated and river country), `levee` and `dune` (deltas and coasts). Additive: existing kinds and results are unchanged.
+- Open your own landscape: a file with links and no streams now has its spine drafted (it was drafted only when streams were present); one fictional example for each of the five terrains; the invitation describes the land in the file's own terms.
+- `/method/#terrain`: the five landscapes drawn from the examples, with what the engine finds on each, checked against the engine by the site tests.
+- Not built: finding a landscape's streams and ridges from elevation. The lines are still supplied.
+- 45 site tests (1 new).
+
+## What the spine asks of each owner; a plan appendix and an invitation on paper
+
+Engine (dfm-core, unreleased 0.4.0):
+
+- `parcelShares(input)` (PS1 to PS4): each parcel's area, the kept ground and spine inside it, the working ground left and the share kept; with `params.retainedShareBand` each parcel and the total are placed below, within or above it. Additive. 4 new engine tests (171 in all).
+- On the fictional watershed the landscape keeps 22 percent, inside a 20 to 30 percent band, while three central holdings keep 31 to 38 percent: a spine follows the streams and does not fall evenly on owners.
+
+Open your own landscape:
+
+- "What it asks of each owner": the engine's shares in a table, against the file's own band or the DFM design band (named as a design choice, not a tested threshold).
+- "Print the plan appendix": the result, map, reasons, units, parameters with sources, receipt, limits and signature lines, for a forester to attach to a management plan.
+- "Print an invitation for the next owner": a one-page plain-language ask for the holding the build-out order names next, with the map, what joining would complete, what it would ask of that owner, what nobody can promise, and questions worth asking.
+- 44 site tests (1 new).
+
 ## Site: open your own landscape
 
 - New page `/studio/open/`: choose or drop a DFM Landscape Package and the page draws it and runs the engine on it in the browser: the corridor check, a spine drafted from the file's stream and link lines, weak points, climate routes, the next holdings to invite and commitment terms. Treatment units can be taken in and out of the plan and each parcel's consent and commitment changed; the changed package, the check result and its receipt download from the page.

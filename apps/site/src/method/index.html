@@ -24,6 +24,21 @@ nav: method
 <p class="small">Every result records the engine version and a checksum of its inputs, so the same inputs always give the same answer.</p>
 </section>
 
+<section id="terrain">
+<p class="eyebrow">Any topography</p>
+<h2>The spine follows whatever the land has</h2>
+<p class="lede">A river network is the easiest spine to see, but nothing in the method needs a river. The spine follows the lines a landscape already has: streams where they run, and where they do not, ridges, slopes, shorelines, levees, moraines or hedgerows. The engine applies one set of rules to all of them and has no rule for any one kind of ground.</p>
+<!--#include terrains.html-->
+<p class="small">Five fictional landscapes, each run through every engine function in the tests. Blue lines are streams, dashed lines are links, pale bands are the corridors drafted along them, and blue areas are open water. <a href="/studio/open/">Open any of them in your browser.</a></p>
+<dl class="terms">
+<dt>No streams</dt><dd>On karst, dry plateau and dunes there is no surface stream. Links alone make the spine, and a ring of them leaves no single weak point.</dd>
+<dt>Mountains</dt><dd>A slope link runs up the elevation gradient and a contour link along one elevation band. Each core records its temperature, so a route to cooler ground runs uphill where uphill is cooler.</dd>
+<dt>Coasts, deltas and lakes</dt><dd>Open water is never habitat. Record the gap the species you plan for will cross, from a dispersal study, and water narrower than that no longer separates a corridor. Channels that split and rejoin are counted as the loop they are.</dd>
+<dt>What a link's kind does</dt><dd>It records why the line is there. It never changes how the link is tested: a corridor is habitat at least the minimum width across, whatever it follows.</dd>
+<dt>What is not built</dt><dd>The engine does not read elevation and find a landscape's streams and ridges itself. Today the lines come from a hydrography layer, a GIS or a steward's knowledge of the ground.</dd>
+</dl>
+</section>
+
 <section id="biomes">
 <h2>Prairie, savanna and flat country</h2>
 <p class="lede">The same rules hold where the land is flat and the habitat is grass. A corridor is habitat at least the minimum width across, a road cuts it unless a crossing is recorded, and every number comes with its source. Old growth is not only forest: prairie and savanna that have never been plowed are old-growth grassland, and once plowed they recover slowly, if at all.</p>

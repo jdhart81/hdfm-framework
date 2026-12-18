@@ -24,7 +24,7 @@ nav: format
 <tr><td><code>boundary</code></td><td>Polygon</td><td>Outline of the planning area; carried for reference, not used by the check</td></tr>
 <tr><td><code>parcels</code></td><td>Polygon</td><td><code>consent</code>: covered or none; corridor on covered parcels counts as committed. Optional <code>consent_year</code> for when consent began, or <code>planned_year</code> for a parcel expected to join. A covered parcel may record its commitment: <code>consent_instrument</code> (easement, covenant, carbon-contract, program-plan or co-op-pledge), <code>consent_ref</code>, and either <code>consent_term_years</code> or <code>consent_permanent</code>. The check never reads these; the engine's <code>commitmentTerms</code> does</td></tr>
 <tr><td><code>streams</code></td><td>Line</td><td>Optional, for the old-growth spine: <code>dfm_id</code> and <code>stream_order</code>, the Strahler order from 1 to 12</td></tr>
-<tr><td><code>connectors</code></td><td>Line</td><td>Optional, for the old-growth spine: <code>dfm_id</code> and <code>kind</code>. Landforms: ridge, valley, saddle, swale, escarpment, moraine or shoreline. Land use: right-of-way, field-margin or hedgerow. Or planned, for a link drawn where neither carries one. Optional <code>width_m</code> with <code>width_source</code> when the land fixes the width</td></tr>
+<tr><td><code>connectors</code></td><td>Line</td><td>Optional, for the old-growth spine: <code>dfm_id</code> and <code>kind</code>. Landforms: ridge, valley, saddle, slope, contour, swale, escarpment, moraine, terrace, shoreline, levee or dune. Land use: right-of-way, field-margin or hedgerow. Or planned, for a link drawn where neither carries one. Optional <code>width_m</code> with <code>width_source</code> when the land fixes the width</td></tr>
 <tr><td><code>exits</code></td><td>Polygon</td><td>Optional, for climate routes: where the spine continues into the next landscape. <code>dfm_id</code>, <code>temp_c</code> of the ground it leads to, and optional <code>toward</code></td></tr>
 </tbody>
 </table>
@@ -52,6 +52,7 @@ nav: format
 <tr><td><code>milestoneYears</code></td><td>Projections</td><td>Up to 12 years to project, from <code>ageAsOfYear</code> on</td></tr>
 <tr><td><code>nativeShareMin</code>, <code>nativeShareSource</code></td><td>Projections</td><td>The share of native species, from 0 to 1, that habitat must record to count at old-growth age. Habitat with no recorded <code>native_share</code> never counts. Leave it unset to project by age alone</td></tr>
 <tr><td><code>coreTempSource</code></td><td>Climate routes</td><td>Where the <code>temp_c</code> values of cores and exits come from, such as a 30-year climate normal</td></tr>
+<tr><td><code>retainedShareBand</code>, <code>retainedShareBandSource</code></td><td>Parcel shares</td><td>The share of a holding to keep as retained habitat and cores, as [min, max], such as [0.2, 0.3]. Each parcel is reported below, within or above it. The check never reads it</td></tr>
 <tr><td><code>climateWarmingC</code>, <code>climateSource</code></td><td>Climate routes</td><td>The warming to plan for: a route must reach a core or exit at least this much cooler</td></tr>
 </tbody>
 </table>

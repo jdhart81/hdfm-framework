@@ -3,8 +3,10 @@
 // The spine is the dendritic network of retained habitat that follows a landscape's natural
 // corridors: streams set its branches and it is widest along the largest rivers (a river network
 // is already a terrain-routed tree); links over ridges, along dry valleys and across saddles
-// close loops. In flat country, links follow swales, escarpments, moraines and shorelines, or
-// land use (rights-of-way, field margins, hedgerows), and stepping stones can join patches
+// close loops. Where no stream runs (karst, dry plateau, dunes), links alone make the spine. In
+// mountains, links run up slopes and along contours; in flat country they follow swales,
+// escarpments, moraines and terraces; on coasts and deltas, shorelines, levees and dunes; and
+// anywhere, land use (rights-of-way, field margins, hedgerows). Stepping stones can join patches
 // (params.gapCrossingM, as in the check). Loops can give a second route around a single
 // disturbance; this module finds where one disturbance would still cut a link. Two functions:
 //
@@ -64,7 +66,14 @@ export const SPINE_VERSION = 'dfm-spine-0.4.0';
  * moraine (and other glacial ridges), shoreline. Land use: right-of-way (road or rail verges),
  * field-margin, hedgerow. 'planned': a link drawn where neither carries one.
  */
-export const SPINE_LINK_KINDS = ['ridge', 'valley', 'saddle', 'swale', 'escarpment', 'moraine', 'shoreline', 'right-of-way', 'field-margin', 'hedgerow', 'planned'];
+/**
+ * What a link follows. Landforms of hill and mountain country (ridge, valley, saddle, slope: up an
+ * elevation gradient; contour: along one elevation band), of flat and glaciated country (swale,
+ * escarpment, moraine, terrace), of coasts, rivers and deltas (shoreline, levee, dune), and of
+ * land use (right-of-way, field-margin, hedgerow). planned: drawn where none of these carries one.
+ * The kind is a record of why the line is there; it never changes how a link is tested.
+ */
+export const SPINE_LINK_KINDS = ['ridge', 'valley', 'saddle', 'slope', 'contour', 'swale', 'escarpment', 'moraine', 'terrace', 'shoreline', 'levee', 'dune', 'right-of-way', 'field-margin', 'hedgerow', 'planned'];
 const MAX_ORDER = 12, DEFAULT_SNAP_M = 5, MAX_SNAP_M = 10, MIN_LINE_M = 1;
 const ATTACH_STEP_M = 5; // spacing of samples used to find where a line enters a core's reach
 

@@ -112,16 +112,18 @@ export function applyPlan(input, plan = {}) {
 }
 
 /** Whether a spine is drafted from the lines when the page has not said: only when nothing is retained yet. */
-export const draftsByDefault = input => !(input.retained ?? []).length && (input.streams ?? []).length > 0;
+/** Spine lines: streams, and links along any other landform or land use. Either alone can carry a spine. */
+export const lineCount = input => (input.streams ?? []).length + (input.connectors ?? []).length;
+export const draftsByDefault = input => !(input.retained ?? []).length && lineCount(input) > 0;
 
 /**
- * Run the check. With `draft` (default: when the package has spine lines and no retained habitat)
+ * Run the check. With `draft` (default: when the package has spine lines, streams or links, and no retained habitat)
  * the spine is drafted from the lines first and added to whatever habitat the file retains.
  * `onDraft` receives the draft before the slower check runs.
  * @returns {{drafted: boolean, draft?: object, input?: object, result?: object}} result is absent when a needed draft failed.
  */
 export function runOwn(input, engine, {draft = draftsByDefault(input), onDraft = () => {}} = {}) {
-  if (!draft || !(input.streams ?? []).length) return {drafted: false, draft: null, input, result: engine.checkConnectivitySync(input)};
+  if (!draft || !lineCount(input)) return {drafted: false, draft: null, input, result: engine.checkConnectivitySync(input)};
   const d = engine.deriveSpine(input);
   onDraft(d);
   if (d.status !== 'ok') return {drafted: true, draft: d};

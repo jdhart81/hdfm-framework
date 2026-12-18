@@ -699,3 +699,53 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .sketch-bar .hint{margin:.1rem 0 .3rem;min-height:1.3em}
 .sketch-bar .presets{grid-template-columns:repeat(3,minmax(0,1fr));margin:.2rem 0 .4rem}
 .sketch-bar .presets[hidden]{display:none}
+
+/* What the spine asks of each owner; printed sheets */
+.owners{margin-top:2.5rem}
+.owners h2{max-width:none}
+.owners .table-scroll,.owners table{max-width:none}
+.owners td,.owners th{padding:.5rem 1rem .5rem 0;font-size:.95rem}
+.owners tr.total th,.owners tr.total td{font-weight:700;border-top:2px solid var(--hemlock)}
+.owners .band-above{color:#8a4b12;font-weight:600}
+.owners .band-below{color:var(--muted)}
+.print-sheet{display:none}
+.button[hidden]{display:none}
+@media print{
+  body[data-print] main > *,body[data-print] .site-head,body[data-print] .site-foot{display:none !important}
+  body[data-print] main > #open{display:block !important}
+  body[data-print] #open > *{display:none !important}
+  body[data-print="o-appendix"] #o-appendix,body[data-print="o-invite"] #o-invite{display:block !important}
+  .print-sheet{font-size:11pt;line-height:1.45;color:#000;max-width:none}
+  .print-sheet h1{font-size:20pt;line-height:1.15;margin:.1rem 0 .4rem;max-width:none}
+  .print-sheet h2{font-size:13pt;margin:1rem 0 .25rem;max-width:none}
+  .print-sheet h3{font-size:11pt;margin:.8rem 0 .2rem}
+  .print-sheet p,.print-sheet li{max-width:none;margin:.2rem 0}
+  .print-sheet .sheet-eyebrow{font-family:var(--display);text-transform:uppercase;letter-spacing:.08em;font-size:9pt}
+  .print-sheet .sheet-lede{font-size:11pt;color:#333}
+  .print-sheet dl{display:grid;grid-template-columns:11rem 1fr;gap:.1rem .8rem;font-size:10pt;margin:.2rem 0}
+  .print-sheet dd{margin:0;overflow-wrap:anywhere}
+  .print-sheet .mono{font-family:var(--display);font-size:8.5pt;overflow-wrap:anywhere;color:#333;margin-top:.6rem}
+  .print-sheet .sign{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem;margin-top:2.2rem;break-inside:avoid}
+  .print-sheet .sign p{border-top:1px solid #000;padding-top:.25rem;font-size:9pt}
+  .print-sheet h2,.print-sheet h3{break-after:avoid}
+  .print-sheet svg{display:block;width:100%;max-height:82mm;margin:.5rem 0 .2rem;border:1px solid #999;box-shadow:none;break-inside:avoid}
+}
+
+/* Any topography */
+.split.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:900px){.split.three{grid-template-columns:1fr}}
+.terrains{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1rem;margin:1.5rem 0 .8rem}
+@media (max-width:1100px){.terrains{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.terrains{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.terrain{margin:0}
+.terrain svg{display:block;width:100%;height:auto;border:1px solid var(--rule);background:var(--paper)}
+.terrain .ground{fill:#f4f1e6}
+.terrain .corridors path{fill:none;stroke:#c9d9bd;stroke-linecap:round;stroke-linejoin:round}
+.terrain .water path{fill:#bcd8e6;stroke:#3f88b0;stroke-width:.8;fill-rule:evenodd}
+.terrain .lines path{fill:none;stroke-width:1.4;stroke-linecap:round}
+.terrain .lines .stream{stroke:#3f88b0}
+.terrain .lines .link{stroke:#4d6b3c;stroke-dasharray:4 3}
+.terrain .cores path{fill:var(--lichen);stroke:var(--moss);stroke-width:1.2}
+.terrain figcaption{display:grid;gap:.25rem;padding-top:.5rem;font-size:.86rem;line-height:1.4}
+.terrain figcaption strong{font-family:var(--display);font-stretch:95%;font-size:.95rem}
+.terrain .carries{font-family:var(--display);font-stretch:85%;color:var(--muted)}
