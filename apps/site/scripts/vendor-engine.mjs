@@ -32,6 +32,22 @@ for (const id of EXAMPLES) {
   const e = JSON.parse(await readFile(path.join(core, '..', 'dfm-mcp', 'examples', `${id}.json`), 'utf8'));
   examples.push({id, about: e.about, package: e.package});
 }
+// One fictional landscape for each kind of ground the terrain tests cover (packages/dfm-core/fixtures/terrains.mjs).
+const {TERRAINS} = await import(path.join(core, 'fixtures', 'terrains.mjs'));
+const {toLandscapePackage} = await import(path.join(core, 'src', 'index.mjs'));
+const TERRAIN_EXAMPLES = {
+  plateau: ['Fictional dry plateau, no streams', 'Fictional karst plateau with no surface stream: a ridge, an escarpment and a dry valley join three cores in a ring.'],
+  mountain: ['Fictional mountain valley', 'Fictional mountain valley: a stream climbs from a warm valley floor, a slope link runs on to a cold alpine core, and a contour link reaches the mid slope.'],
+  coast: ['Fictional coast with a tidal inlet', 'Fictional coast: a shoreline link joins two cores across a 40 m tidal inlet, crossed only within the recorded 60 m crossing distance; a dune link runs inland.'],
+  delta: ['Fictional delta', 'Fictional delta: the river splits into two channels that rejoin, so the streams themselves make a loop; levee links reach a core on each bank.'],
+  lakes: ['Fictional lake country', 'Fictional glaciated lake country: a moraine and a terrace carry the spine round a lake; an island core in the lake is reached by nothing.'],
+};
+const SOURCE = {title: 'Fictional landscape from the dfm-core terrain fixtures', notes: 'Not a real place. For learning the method only.'};
+for (const [id, [name, about]] of Object.entries(TERRAIN_EXAMPLES)) {
+  const input = TERRAINS[id]();
+  const layers = ['parcels', 'coreAreas', 'retained', 'roads', 'water', 'crossings', 'treatments', 'streams', 'connectors'];
+  examples.push({id: `terrain-${id}`, about, package: toLandscapePackage(input, {name, generator: 'dfm-core fixtures', created: '2026-12-17T00:00:00.000Z', sources: Object.fromEntries(layers.filter(k => input[k]?.length).map(k => [k, SOURCE]))})});
+}
 const text = `/* Example DFM Landscape Packages from packages/dfm-mcp/examples, written by scripts/vendor-engine.mjs. Fictional places. Do not edit. */\nexport const EXAMPLES = ${JSON.stringify(examples)};\n`;
 await writeFile(path.join(root, 'src', 'vendor', 'dfm-examples.js'), text);
-console.log(`Wrote src/vendor/dfm-examples.js (${Math.round(text.length / 1024)} kB): ${EXAMPLES.join(', ')}.`);
+console.log(`Wrote src/vendor/dfm-examples.js (${Math.round(text.length / 1024)} kB): ${examples.map(e => e.id).join(', ')}.`);

@@ -202,7 +202,7 @@ function drawSketches() {
 
 // ---- The plan ----
 function drawPlan() {
-  const hasLines = file.counts.streams > 0;
+  const hasLines = file.counts.streams + file.counts.connectors > 0;
   $('o-draft-row').hidden = $('o-draft-hint').hidden = !hasLines;
   $('o-draft').checked = plan.draft;
   const units = $('o-units');
@@ -241,7 +241,7 @@ function showCheck() {
     fail: 'This plan breaks a link or enters retained habitat without a recorded permission.',
     incomplete: 'Inputs are missing or wrong, so the engine reports no result.',
   }[result.status];
-  const hint = !drafted && file.counts.streams && before < pairs ? ' This file has stream and link lines: tick "Draft a spine" to add corridors along them.' : '';
+  const hint = !drafted && file.counts.streams + file.counts.connectors && before < pairs ? ' This file has spine lines: tick "Draft a spine" to add corridors along them.' : '';
   status(result.status, {pass: 'Pass', fail: 'Fail', incomplete: 'Incomplete'}[result.status], note + (drafted ? ' The spine was drafted from the file\'s lines for this run.' : hint));
   list($('o-reasons'), result.reasons ?? []);
   list($('o-warnings'), result.warnings ?? [], 12);
@@ -339,13 +339,20 @@ const show = {
     row(sh.total, `All ${sh.total.parcels} parcels`, true);
     const above = sh.parcels.filter(p => p.band === 'above'), below = sh.parcels.filter(p => p.band === 'below');
     $('o-owners-lede').textContent = `Across all parcels ${pct(sh.total.share)} of the ground is kept, ${word[sh.total.band]} of ${pct(lo)} to ${pct(hi)}. `
-      + (above.length ? `${above.length === 1 ? 'One parcel keeps' : `${above.length} parcels keep`} more than ${pct(hi)}: ${and(above.slice(0, 6).map(p => `${p.parcel} (${pct(p.share)})`))}${above.length > 6 ? ' and others' : ''}. A spine follows the streams, so it does not fall evenly on owners.` : `No parcel keeps more than ${pct(hi)}.`)
+      + (above.length ? `${above.length === 1 ? 'One parcel keeps' : `${above.length} parcels keep`} more than ${pct(hi)}: ${and(above.slice(0, 6).map(p => `${p.parcel} (${pct(p.share)})`))}${above.length > 6 ? ' and others' : ''}. A spine follows the land's own lines, so it does not fall evenly on owners.` : `No parcel keeps more than ${pct(hi)}.`)
       + (below.length ? ` ${below.length} ${below.length === 1 ? 'keeps' : 'keep'} less than ${pct(lo)}.` : '');
     $('o-owners-note').textContent = `Kept ground is retained habitat and core areas as mapped, before any treatment. The band is ${sh.bandFromFile ? 'the one the file records' : 'the DFM design band, a design choice and not a tested threshold'} (${sh.bandSource}). A share is ground, not value: it says nothing of timber volume, access, or what keeping the ground costs or earns. An owner asked for more than the band is the case for the co-op to share income or cost.${sh.parcels.length > 200 ? ` The first 200 of ${sh.parcels.length} parcels are listed.` : ''}`;
     inviteReady();
   },
 };
 // ---- Printed sheets ----
+/** What the spine follows on this landscape, in the file's own terms: "the streams and ridges", "the shoreline and dunes". */
+const LINE_WORDS = {ridge: 'ridges', valley: 'valleys', saddle: 'saddles', slope: 'slopes', contour: 'contours', swale: 'swales', escarpment: 'escarpments', moraine: 'moraines', terrace: 'terraces', shoreline: 'shoreline', levee: 'levees', dune: 'dunes', 'right-of-way': 'rights-of-way', 'field-margin': 'field margins', hedgerow: 'hedgerows'};
+function followed() {
+  const kinds = [...new Set(file.layers.connectors.map(f => LINE_WORDS[f.properties?.kind]).filter(Boolean))];
+  const words = [...(file.layers.streams.length ? ['streams'] : []), ...kinds].slice(0, 4);
+  return words.length ? `along the ${and(words)}` : 'across the land';
+}
 const today = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; }; // the reader's own date
 /** A copy of the map as it stands, for a printed sheet. */
 function mapCopy(label) {
@@ -403,21 +410,21 @@ function buildInvite() {
   const f = got.frontier, first = f.frontier[0], sh = got.shares, mine = sh.parcels.find(p => p.parcel === first.parcel);
   sheet('o-invite', (add, a) => {
     add('p', 'An invitation', 'sheet-eyebrow');
-    add('h1', 'Would you keep a strip of your woods standing, so the old forest stays connected?');
+    add('h1', 'Would you keep a strip of your land as it is, so the old habitat stays connected?');
     add('p', `About ${first.parcel}, in ${file.name}. Prepared ${today()}.`, 'sheet-lede');
     add('h2', 'What is being built');
-    add('p', `Your neighbors are keeping connected strips of older forest along the streams and ridges, so that the remaining old woods are joined instead of cut off from one another. The rest of each woodlot goes on being worked. So far, parcels holding ${pct(f.committed.share)} of the mapped strip have agreed.`);
+    add('p', `Your neighbors are keeping connected strips of old habitat ${followed()}, so that what remains of it is joined instead of cut off. The rest of each holding goes on being worked. So far, parcels holding ${pct(f.committed.share)} of the mapped strip have agreed.`);
     add('h2', 'Why your land matters');
     add('p', first.completesLinks.length
-      ? `Your parcel sits where the strip continues${first.direction ? ` to the ${first.direction}` : ''}. If you joined, ${first.completesLinks.length === 1 ? 'one more pair of old stands would be joined' : `${first.completesLinks.length} more pairs of old stands would be joined`} through ground whose owners have agreed: ${and(first.completesLinks.map(pair))}. No other single owner would add as much today.`
+      ? `Your parcel sits where the strip continues${first.direction ? ` to the ${first.direction}` : ''}. If you joined, ${first.completesLinks.length === 1 ? 'one more pair of core areas would be joined' : `${first.completesLinks.length} more pairs of core areas would be joined`} through ground whose owners have agreed: ${and(first.completesLinks.map(pair))}. No other single owner would add as much today.`
       : `Your parcel sits where the strip continues${first.direction ? ` to the ${first.direction}` : ''}. Joining would not complete a link by itself yet, but it adds more of the strip than any other single owner would today.`);
     a.append(mapCopy(`Map of ${file.name}; ${first.parcel} is outlined`));
     add('p', `Your parcel, ${first.parcel}, is outlined with a dashed blue line. Dark green strips are on land whose owners have agreed; pale strips are proposed.`, 'mono');
     add('h2', 'What it would ask of you');
-    if (mine) add('p', `On the map as drawn, ${ha(mine.keptM2)} of your ${ha(mine.areaM2)} hectares (${pct(mine.share)}) would be kept standing, and ${ha(mine.workingM2)} hectares would stay working ground. The design aims at ${pct(sh.band[0])} to ${pct(sh.band[1])} of the land overall; ${mine.band === 'above' ? 'your share would be above that, which is a reason to ask what the group offers in return' : mine.band === 'below' ? 'your share would be below that' : 'your share would be within it'}.`);
+    if (mine) add('p', `On the map as drawn, ${ha(mine.keptM2)} of your ${ha(mine.areaM2)} hectares (${pct(mine.share)}) would be kept, and ${ha(mine.workingM2)} hectares would stay working ground. The design aims at ${pct(sh.band[0])} to ${pct(sh.band[1])} of the land overall; ${mine.band === 'above' ? 'your share would be above that, which is a reason to ask what the group offers in return' : mine.band === 'below' ? 'your share would be below that' : 'your share would be within it'}.`);
     add('p', 'The line on the map is a proposal. Where it runs on your land, how wide it is, and what you may still do inside it are for you to settle before you agree to anything.');
     add('h2', 'What nobody can promise you');
-    add('p', 'That wildlife will use the strip, or that it will raise the yield of the ground beside it. Those are the aims; they have not been measured here. What can be shown is the map: which stands are joined, and what is kept.');
+    add('p', 'That wildlife will use the strip, or that it will raise the yield of the ground beside it. Those are the aims; they have not been measured here. What can be shown is the map: which core areas are joined, and what is kept.');
     add('h2', 'Questions worth asking');
     const ul = html('ul'); for (const q of ['What would I sign, and for how long?', 'What may I still cut, thin or build inside the strip?', 'Is there income or cost-share for the ground I keep, and who holds it?', 'What happens if I sell, or change my mind?']) ul.append(html('li', '', q)); a.append(ul);
     lines(add, ['From', 'Contact']);

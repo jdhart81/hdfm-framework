@@ -25,7 +25,7 @@ The spine and biome additions do not change `dfm_package` (still `1.0`):
 
 - New optional layers:
   - `streams`: lines with `dfm_id` and `stream_order`, the Strahler order from 1 to 12.
-  - `connectors`: lines with `dfm_id` and `kind`. Landforms: `ridge`, `valley`, `saddle`, `swale`, `escarpment`, `moraine`, `shoreline`. Land use: `right-of-way`, `field-margin`, `hedgerow`. `planned` for a link drawn where neither carries one. A connector may record its own `width_m`, which then needs `width_source`.
+  - `connectors`: lines with `dfm_id` and `kind`. Landforms: `ridge`, `valley`, `saddle`, `slope`, `contour`, `swale`, `escarpment`, `moraine`, `terrace`, `shoreline`, `levee`, `dune`. Land use: `right-of-way`, `field-margin`, `hedgerow`. `planned` for a link drawn where none of these carries one. A connector may record its own `width_m`, which then needs `width_source`.
   - `exits`: polygons where the spine continues into the next landscape, with `dfm_id`, `temp_c` (the ground it leads to) and an optional `toward`.
 
   Writers include these layers only when they hold features, so packages without them are byte-for-byte what 0.1.0 wrote, and their checksums are unchanged.

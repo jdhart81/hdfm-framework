@@ -724,7 +724,7 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
   const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
   const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
   const by = Object.fromEntries(EXAMPLES.map(e => [e.id, e]));
-  assert.deepEqual(Object.keys(by), ['watershed-lines', 'woodlot-clearcut', 'prairie-stepping-stones']);
+  assert.deepEqual(Object.keys(by), ['watershed-lines', 'woodlot-clearcut', 'prairie-stepping-stones', 'terrain-plateau', 'terrain-mountain', 'terrain-coast', 'terrain-delta', 'terrain-lakes']);
   const open = id => { const r = O.readPackage(JSON.stringify(by[id].package), engine); assert.equal(r.status, 'ok', id); return r; };
 
   // What cannot be read says why, in words a landowner can act on, and never throws.
@@ -918,4 +918,57 @@ test('what the spine asks of each owner: shares from the engine against the desi
   const h = html['studio/open/index.html'];
   assert.match(h, /<article id="o-appendix" class="print-sheet" aria-hidden="true"><\/article>/);
   assert.match(h, /<article id="o-invite" class="print-sheet" aria-hidden="true"><\/article>/);
+});
+
+test('any topography: each terrain example opens, drafts and checks in the page\'s own code, and the method page says only what the engine finds', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
+  const {terrainFigures, TERRAIN_NOTES} = await import(path.join(siteRoot, 'scripts', 'system-figure.mjs'));
+  assert.equal(await readFile(path.join(siteRoot, 'src', 'partials', 'terrains.html'), 'utf8'), terrainFigures(), 'run npm run figure:system');
+  const run = (id, change = x => x) => {
+    const read = O.readPackage(JSON.stringify(EXAMPLES.find(e => e.id === id).package), engine);
+    assert.equal(read.status, 'ok', id);
+    const input = change(read.input);
+    assert.equal(O.draftsByDefault(input), true, `${id}: lines and nothing retained, so the spine is drafted`);
+    const r = O.runOwn(input, engine);
+    assert.deepEqual([r.drafted, r.result.status], [true, 'pass'], id);
+    return {...r, network: S.runNetwork(r.input, engine), climate: S.runClimate(r.input, r.result, engine), shares: S.runShares(r.input, engine), frontier: S.runFrontier(r.input, engine)};
+  };
+  const pairs = r => { const n = r.result.cores.length; return [r.result.linkedAfter.length, (n * (n - 1)) / 2]; };
+  const land = Object.fromEntries(Object.keys(TERRAIN_NOTES).map(id => [id, run(id)]));
+  for (const r of Object.values(land)) for (const k of ['network', 'climate', 'shares', 'frontier']) assert.equal(r[k].status, 'ok');
+
+  // Dry plateau: a landscape with no stream is drafted from its links alone.
+  const plateau = land['terrain-plateau'];
+  assert.equal(O.lineCount(plateau.input), 3);
+  assert.equal(plateau.input.streams?.length ?? 0, 0);
+  assert.deepEqual([...pairs(plateau), plateau.network.loops, plateau.network.weakPoints.length, plateau.network.robustPairs], [3, 3, 1, 0, 3]);
+  // Mountain: the valley floor's route runs upslope to the alpine core.
+  const mountain = land['terrain-mountain'], floor = mountain.climate.cores.find(c => c.id === 'valley-floor');
+  assert.deepEqual([...pairs(mountain), floor.status, floor.coolest.id, floor.coolingC], [3, 3, 'route', 'alpine', 7.5]);
+  // Coast: linked across the inlet only within the recorded crossing distance.
+  assert.deepEqual(pairs(land['terrain-coast']), [3, 3]);
+  const noGap = run('terrain-coast', input => ({...input, params: Object.fromEntries(Object.entries(input.params).filter(([k]) => !k.startsWith('gapCrossing')))}));
+  assert.deepEqual(pairs(noGap), [1, 3]);
+  assert.equal(land['terrain-coast'].input.params.gapCrossingM, 60);
+  // Delta: a loop in the streams, and weak points that remain.
+  const delta = land['terrain-delta'];
+  assert.deepEqual([...pairs(delta), delta.network.loops], [6, 6, 1]);
+  assert.ok(delta.network.weakPoints.length > 0);
+  // Lake country: the shores are robust; the island is unlinked.
+  const lakes = land['terrain-lakes'];
+  assert.deepEqual([...pairs(lakes), lakes.network.robustPairs, lakes.network.weakPoints.length], [1, 3, 1, 0]);
+  assert.match(lakes.result.warnings.join(' '), /Cores island and west-shore are not linked/);
+
+  // The page's captions are these findings, and it says what is not built.
+  const h = html['method/index.html'];
+  for (const [name, carries, found] of Object.values(TERRAIN_NOTES)) for (const text of [name, carries, found]) assert.ok(h.includes(text), text);
+  assert.match(h, /The engine does not read elevation and find a landscape's streams and ridges itself/);
+  assert.match(h, /It records why the line is there\. It never changes how the link is tested/);
+  assert.match(html['index.html'], /<a href="\/method\/#terrain">/);
+  // The invitation describes the land in the file's own terms, not as stream country.
+  const src = await readFile(path.join(siteRoot, 'src', 'js', 'open.js'), 'utf8');
+  assert.doesNotMatch(src, /along the streams and ridges|follows the streams/);
 });

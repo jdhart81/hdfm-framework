@@ -20,14 +20,14 @@ scripts: /js/open.js
 <label for="o-file">A Landscape Package (.json)</label>
 <input type="file" id="o-file" accept=".json,.geojson,application/json,application/geo+json">
 <p class="hint">Or drop the file on the map. Files from the mapping workspace, VergeCommon and the agent server open as they are.</p>
-<p class="hint" id="o-examples-label">No file to hand? Open a fictional one:</p>
+<p class="hint" id="o-examples-label">No file to hand? Open a fictional one, on any kind of ground:</p>
 <div class="presets" id="o-examples" aria-labelledby="o-examples-label"></div>
 <dl class="file-facts" id="o-facts" hidden></dl>
 
 <div id="o-plan" hidden>
 <h2 class="panel-title">2. Change the plan</h2>
-<label class="check" id="o-draft-row" hidden><input type="checkbox" id="o-draft"> Draft a spine from the stream and link lines</label>
-<p class="hint" id="o-draft-hint" hidden>The engine draws corridors along the file's lines at the widths its parameters record, and adds them to the retained habitat.</p>
+<label class="check" id="o-draft-row" hidden><input type="checkbox" id="o-draft"> Draft a spine from the file's lines</label>
+<p class="hint" id="o-draft-hint" hidden>The engine draws corridors along the file's streams and links (ridges, slopes, shorelines, hedgerows and the rest) at the widths its parameters record, and adds them to the retained habitat. A landscape with no stream is drafted from its links alone.</p>
 <fieldset class="commitments" id="o-units-box" hidden>
 <legend>Treatment units in the plan</legend>
 <ul id="o-units" class="commit-list units"></ul>

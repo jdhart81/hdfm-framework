@@ -1,5 +1,15 @@
 # Releases
 
+## Any topography
+
+- New terrain tests (T1 to T6, `packages/dfm-core/test/terrains.test.mjs`): every engine function runs on five fictional landscapes besides the watershed and the prairie. A dry plateau with no stream at all, a mountain valley, a coast with a tidal inlet, a delta whose channels split and rejoin, and lake country with an island core. 6 new engine tests (177 in all).
+- What they establish: links alone make a spine where no stream runs; a link's kind is a record and never changes a result; a loop is found wherever it is, including in the streams themselves; open water is never habitat and is crossed only within `params.gapCrossingM`; an island with no habitat to it is reported unlinked; climate routes run upslope where upslope is cooler.
+- Five link kinds added for ground the list did not name: `slope` and `contour` (mountains), `terrace` (glaciated and river country), `levee` and `dune` (deltas and coasts). Additive: existing kinds and results are unchanged.
+- Open your own landscape: a file with links and no streams now has its spine drafted (it was drafted only when streams were present); one fictional example for each of the five terrains; the invitation describes the land in the file's own terms.
+- `/method/#terrain`: the five landscapes drawn from the examples, with what the engine finds on each, checked against the engine by the site tests.
+- Not built: finding a landscape's streams and ridges from elevation. The lines are still supplied.
+- 45 site tests (1 new).
+
 ## What the spine asks of each owner; a plan appendix and an invitation on paper
 
 Engine (dfm-core, unreleased 0.4.0):

@@ -98,7 +98,7 @@ Drafts retained-habitat polygons from stream and link lines. Each corridor is th
 
 - **SP1** Every section is at least `minWidthM` wide. Stream widths come from `spineWidthByOrderM` (each at least the minimum, with `spineWidthSource`) or, with no table, the minimum plus the pinch margin rounded up past the next 5 m, recorded as a default. A link uses its own `width_m` (with `width_source`) when recorded, otherwise `connectorWidthM`. A width at the minimum, or within the pinch margin, warns; a width below the minimum is `incomplete`.
 - **SP2** Width never decreases with stream order.
-- **SP3** Streams need a whole `stream_order` from 1 to 12; links need a `kind` from `SPINE_LINK_KINDS` (`ridge`, `valley`, `saddle`, `swale`, `escarpment`, `moraine`, `shoreline`, `right-of-way`, `field-margin`, `hedgerow`, `planned`); every line is at least 1 m long; IDs are unique. Anything else is `incomplete`, naming the line.
+- **SP3** Streams need a whole `stream_order` from 1 to 12; links need a `kind` from `SPINE_LINK_KINDS` (`ridge`, `valley`, `saddle`, `slope`, `contour`, `swale`, `escarpment`, `moraine`, `terrace`, `shoreline`, `levee`, `dune`, `right-of-way`, `field-margin`, `hedgerow`, `planned`); every line is at least 1 m long; IDs are unique. Anything else is `incomplete`, naming the line.
 - **SP4** Provenance is recorded on every section, and derivation never assigns a core class. A corridor that overlaps mapped open water warns.
 
 ### `spineNetwork(input, {cuts = true, cutBudget = 20000})`
@@ -138,6 +138,20 @@ The parcels without consent whose spine touches the committed spine, with the co
 - **FR1** Only features marked `spine: true` count as spine when any are marked. With no committed spine yet, every parcel holding spine is listed, without a direction.
 - **FR2** Links each parcel would complete are computed through committed habitat, with the proposed treatment units applied.
 - **FR3** Ordered by links completed, then spine area, then ID. Parcel IDs must be unique.
+
+### Any topography
+
+Nothing in the engine needs a stream, a valley, a slope or a tree-shaped network. `test/terrains.test.mjs` runs every function on five fictional landscapes besides the watershed and the prairie (T1 to T6):
+
+| Ground | What carries the spine | What the tests establish |
+|---|---|---|
+| Dry plateau, no streams | A ridge, an escarpment and a dry valley | Links alone make a spine; three links in a ring leave no single point of failure |
+| Mountain valley | A stream, a slope link above it and a contour link | Climate routes run upslope to the alpine core |
+| Coast | A shoreline link across a tidal inlet, and a dune link inland | Open water cuts a corridor; it is crossed only within `params.gapCrossingM` |
+| Delta | Channels that split and rejoin, with levee links | A loop made by the streams themselves is counted as a loop |
+| Lake country | A moraine and a terrace round a lake, with an island core | The shores survive losing either way round; the island is reported unlinked |
+
+The lines are supplied: the engine does not yet read elevation and find a landscape's streams and ridges itself.
 
 ### `commitmentTerms(input)`
 
@@ -211,7 +225,7 @@ The rules are the same in every biome: a corridor is retained habitat at least t
 | **B1** | No rule reads a biome label. Minimum width, crossing distance, old-growth age and remnant status are recorded parameters or properties, each with its source; naming the biome changes nothing but the checksum. | Every function |
 | **B2** | Stepping stones. With `params.gapCrossingM` (0 to 1,000 m, with `gapCrossingSource`), pieces of habitat at least the minimum width across link when the gap between them is at most that distance. A gap may cross cropland or open water but never a road; only a recorded crossing carries a link over a road. `0` or unset gives exactly the results without it, and a longer distance never removes a link. | Check, network, projections, climate, frontier |
 | **B3** | Robustness with stepping stones stays sound: a pair reported robust cannot be separated by any single disturbance under the stepping-stone rule (tested against the exact rule at sampled positions, at the equator and at 45° N). | `spineNetwork` |
-| **B4** | Flat-land links: `swale`, `escarpment`, `moraine`, `shoreline`, `right-of-way`, `field-margin`, `hedgerow` and `planned`, besides `ridge`, `valley` and `saddle`. A link may carry its own `width_m` with `width_source`, because land use often fixes it (a railroad right-of-way is as wide as the deed). | `deriveSpine` |
+| **B4** | Links for any ground: `slope` and `contour` in mountains; `swale`, `escarpment`, `moraine` and `terrace` in flat and glaciated country; `shoreline`, `levee` and `dune` on coasts and deltas; `right-of-way`, `field-margin`, `hedgerow` and `planned` anywhere; besides `ridge`, `valley` and `saddle`. The kind is a record and never changes how a link is tested. A link may carry its own `width_m` with `width_source`, because land use often fixes it (a railroad right-of-way is as wide as the deed). | `deriveSpine` |
 | **B5** | Remnants. `remnant: true` with `remnant_source` (never plowed or clear-cut, as recorded) is at old-growth age in every year; restored habitat waits for its recorded age. A remnant that also records `stand_age` warns that remnant status applies. | `projectSpine` |
 | **B6** | Upkeep. `prescribed-burn`, `prescribed-grazing`, `late-season-mowing` and `brush-management` are permitted light treatments, on the same terms as forest ones: `corridor_permitted` and a recorded reason. Anything else, such as plowing, removes habitat and is named when it breaks a link. | Check |
 | **B7** | Exits. Climate velocity is highest where the land is flat (Loarie et al. 2009), so cooler ground usually lies beyond the landscape. Exits let routes reach it (CL4), and each landscape checks its own stretch of the route. | `climateRoutes` |

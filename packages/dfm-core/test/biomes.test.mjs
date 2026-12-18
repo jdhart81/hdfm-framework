@@ -331,7 +331,7 @@ test('B4 a link narrower than the minimum, or with a width but no source, is inc
   assert.match(deriveSpine(pinch).warnings.join(' '), /Connector rail is 64 m wide, within the pinch margin/);
   const unknown = prairie();
   unknown.connectors[0].properties.kind = 'fence';
-  assert.match(deriveSpine(unknown).reasons.join(' '), /Connector rail needs a kind: ridge, valley, saddle, swale/);
+  assert.match(deriveSpine(unknown).reasons.join(' '), /Connector rail needs a kind: ridge, valley, saddle, slope, contour, swale/);
 });
 
 test('B5 remnants count at old-growth age from the start; restored habitat waits for its age', () => {
