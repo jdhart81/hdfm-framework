@@ -3,7 +3,7 @@
 // (own-engine.js); this file draws. The file's contents never leave the page: nothing here makes
 // a network request, and the site's Content-Security-Policy would refuse one.
 import {extentOf, projector, pathOf, areaM2, labelPoint} from './map-fit.js';
-import {PARCEL_CHOICES, MAX_BYTES, SKETCH_KINDS, MAX_SKETCHES, MAX_CORNERS, ringProblem} from './own-engine.js';
+import {PARCEL_CHOICES, MAX_BYTES, SKETCH_KINDS, MAX_SKETCHES, MAX_CORNERS, ringProblem, ELEVATION_DEFAULTS} from './own-engine.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -21,6 +21,8 @@ const STAGE = {network: 'Testing every stretch for a single point of failure.', 
 const app = $('open-app');
 let worker = null, seq = 0, busy = false, file = null; // file: what the worker read
 let plan = {skip: [], parcels: {}, draft: false, added: []}, asked = new Set(), got = {key: null};
+let elev = {...ELEVATION_DEFAULTS}, keepAdded = null; // elevation settings; sketches carried across a change of settings
+const STREAM_HA = [2, 5, 10, 15, 25, 50, 100, 200]; // the stream threshold's steps, in hectares
 let sketch = null, sketchCount = 0; // sketch: the shape being drawn, {kind, pts, cursor} in drawing units
 let fit = null, pkgUrl = null, resultUrl = null, source = null; // source: {text} or {example}, to reload after a restart
 const layer = {};
@@ -33,7 +35,7 @@ function spawn() {
     if (data.type === 'own-loaded') { opened(data); return; }
     if (data.type === 'error') { busy = false; fail(`The engine stopped: ${data.message}`); return; }
     if (data.key !== got.key) return;
-    if (data.type === 'own-draft') { if (data.status !== 'ok') incomplete('The engine could not draft a spine from this file\'s lines, so it reports no result.', data.reasons); else stage('Checking every link between core areas.'); }
+    if (data.type === 'own-draft') { if (data.status !== 'ok') incomplete('The engine could not draft a spine from this file\'s lines, so it reports no result.', data.reasons); else { drawDraft(data.features); stage('Checking every link between core areas.'); } }
     else if (data.type === 'own-check') { got.check = data; showCheck(); next(); }
     else if (data.type === 'done') { busy = false; app.classList.remove('checking'); stage(''); }
     else { got[data.type] = data[data.type]; show[data.type](); next(); }
@@ -53,22 +55,28 @@ function incomplete(note, reasons) { status('incomplete', 'Incomplete', note); l
 
 // ---- Opening ----
 function load(what) {
-  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false, added: []}; endSketch(); sketchCount = 0;
+  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false, added: []}; endSketch(); if (!keepAdded) sketchCount = 0;
   if (busy) { worker.terminate(); spawn(); busy = false; }
   app.classList.add('checking');
   status('working', 'Reading', 'Reading the file in your browser.');
   list($('o-reasons'), []); $('o-warnings-box').hidden = true; $('o-results').hidden = true; $('o-plan').hidden = true; $('o-facts').hidden = true; $('o-owners').hidden = true; $('o-print-invite').hidden = true;
   worker.postMessage({type: 'own-load', seq: ++seq, ...what});
 }
+/** The same elevation grid with new settings; what was sketched stays. */
+function reElevate() { if (!file?.elevation || !source) return; keepAdded = plan.added; load({...source, options: {...elev}}); }
 async function openFile(f) {
   if (!f) return;
   if (f.size > MAX_BYTES) { fail(`That file is ${Math.round(f.size / 1e5) / 10} MB. This page reads packages up to ${MAX_BYTES / 1e6} MB.`); return; }
-  load({text: await f.text()});
+  const text = await f.text();
+  // An Esri ASCII grid starts with its column count; anything else is read as a Landscape Package.
+  if (/^\s*ncols\s/i.test(text)) { elev = {...ELEVATION_DEFAULTS}; load({type: 'own-elevation', text, options: {...elev}}); } else load({text});
 }
 function opened(data) {
   app.classList.remove('checking');
-  if (data.status !== 'ok') { status('incomplete', 'Not opened', 'This file could not be read as a Landscape Package.'); list($('o-reasons'), data.reasons); drawEmpty(); return; }
+  if (data.status !== 'ok') { keepAdded = null; status('incomplete', 'Not opened', 'This file could not be read as a Landscape Package or an elevation grid.'); list($('o-reasons'), data.reasons); drawEmpty(); $('o-elev-box').hidden = true; return; }
   file = data; plan.draft = data.drafts;
+  if (keepAdded) { plan.added = keepAdded; keepAdded = null; }
+  showElevation();
   const facts = $('o-facts');
   facts.replaceChildren();
   const row = (k, v) => { if (v) facts.append(html('dt', '', k), html('dd', '', v)); };
@@ -82,7 +90,7 @@ function opened(data) {
 function showExamples(examples) {
   const box = $('o-examples');
   box.replaceChildren();
-  for (const e of examples) { const b = html('button', '', e.name); b.type = 'button'; b.title = e.about; b.addEventListener('click', () => { $('o-file').value = ''; load({example: e.id}); }); box.append(b); }
+  for (const e of examples) { const b = html('button', '', e.name); b.type = 'button'; b.title = e.about; b.addEventListener('click', () => { $('o-file').value = ''; if (e.id === 'elevation-hills') { elev = {...ELEVATION_DEFAULTS}; load({type: 'own-elevation', example: e.id, options: {...elev}}); } else load({example: e.id}); }); box.append(b); }
 }
 
 // ---- Running ----
@@ -106,13 +114,15 @@ function drawEmpty() {
   svg.replaceChildren(el('title', {id: 'o-svg-title'}, 'No landscape is open.'), el('rect', {class: 'ground', width: 560, height: 360}), el('text', {x: 280, y: 184, 'text-anchor': 'middle', class: 'empty'}, 'Open a file, or drop one here'));
 }
 function drawBase() {
-  const all = Object.values(file.layers).flat(), extent = extentOf(all);
+  const all = Object.values(file.layers).flat(), e = file.elevation?.extent;
+  const extent = e ? extentOf([{geometry: {coordinates: [[e[0], e[1]], [e[2], e[3]]]}}, ...all]) : extentOf(all);
   if (!extent) { drawEmpty(); return; }
   fit = projector(extent);
   const svg = $('o-svg'), to = fit.toXY, L = file.layers;
   svg.setAttribute('viewBox', `0 0 ${fit.width} ${fit.height}`);
   svg.replaceChildren(el('title', {id: 'o-svg-title'}, `Map of ${file.name}: ${L.coreAreas.length} core areas, ${L.parcels.length} parcels and ${L.treatments.length} treatment units.`), el('rect', {class: 'ground', width: fit.width, height: fit.height}));
-  for (const name of ['boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
+  for (const name of ['relief', 'boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
+  if (file.elevation) drawRelief(file.elevation);
   for (const f of L.boundary) layer.boundary.append(el('path', {d: pathOf(f.geometry, to)}));
   for (const f of L.parcels) layer.parcels.append(el('path', {d: pathOf(f.geometry, to), 'data-parcel': f.properties?.dfm_id ?? ''}));
   for (const f of L.water) layer.water.append(el('path', {d: pathOf(f.geometry, to), class: /Line/.test(f.geometry.type) ? 'line' : 'area'}));
@@ -128,6 +138,32 @@ function drawBase() {
   $('o-caption').textContent = `Drawn by this page from the file: about ${km(fit.mPerUnit * (fit.width - 28))} km across at its widest. Nothing is uploaded.`;
   drawUnits();
 }
+/** Shaded relief under an elevation landscape: one rectangle per coarse cell, lit from the northwest. */
+function drawRelief({extent: [w, s, e, n], relief}) {
+  const dx = (e - w) / relief.cols, dy = (n - s) / relief.rows, [x0, y0] = fit.toXY([w, n]), [x1, y1] = fit.toXY([w + dx, n - dy]), cw = x1 - x0, ch = y1 - y0;
+  let d = {};
+  relief.shade.forEach((v, i) => { if (v < 0) return; const r = (i / relief.cols) | 0, c = i % relief.cols, tone = Math.round(v / 16); (d[tone] ??= []).push(`M${r1(x0 + c * cw)} ${r1(y0 + r * ch)}h${r1(cw + 0.3)}v${r1(ch + 0.3)}h${r1(-cw - 0.3)}z`); });
+  for (const [tone, parts] of Object.entries(d)) layer.relief.append(el('path', {d: parts.join(''), class: `tone-${tone}`}));
+}
+/** The corridors the engine drafted, shown while the check runs or when it cannot (no core areas yet). */
+function drawDraft(features) {
+  layer.habitat?.replaceChildren();
+  for (const f of features ?? []) layer.habitat.append(el('path', {d: pathOf(f.geometry, fit.toXY), class: 'proposed'}));
+}
+/** Elevation settings and what the terrain reading found. */
+function showElevation() {
+  const box = $('o-elev-box'), ev = file?.elevation;
+  box.hidden = !ev;
+  if (!ev) return;
+  elev = {...ev.options};
+  $('o-elev-area').value = String(Math.max(0, STREAM_HA.indexOf(elev.streamAreaHa)));
+  $('o-elev-area-out').textContent = `${elev.streamAreaHa} ha`;
+  $('o-elev-saddles').value = String(elev.saddles); $('o-elev-saddles-out').textContent = String(elev.saddles);
+  $('o-elev-ridges').checked = elev.ridges;
+  const s = ev.summary;
+  $('o-elev-note').textContent = `${s.streams} stream line${s.streams === 1 ? '' : 's'} up to order ${s.highestOrder}, ${s.ridges} ridge line${s.ridges === 1 ? '' : 's'} and ${s.saddles} saddle link${s.saddles === 1 ? '' : 's'}, read from ${s.cols} by ${s.rows} cells of about ${Math.round(s.cellHeightM)} m with ${Math.round(s.reliefM)} m of relief.${file.coarsened > 1 ? ` The grid was averaged down ${file.coarsened} times to fit.` : ''} ${Math.round(s.filledShare * 100)} percent of the ground is flat or was filled to drain.`;
+  list($('o-elev-warnings'), ev.warnings);
+}
 function drawUnits() {
   layer.units.replaceChildren();
   const skip = new Set(plan.skip);
@@ -139,7 +175,7 @@ function drawUnits() {
   layer.sketched.replaceChildren();
   for (const sk of plan.added) {
     const geometry = {type: 'Polygon', coordinates: [[...sk.ring, sk.ring[0]]]};
-    if (sk.kind !== 'retained') layer.units.append(el('path', {d: pathOf(geometry, fit.toXY), 'data-unit': sk.id, class: `unit ${skip.has(sk.id) ? 'off' : sk.kind}`}));
+    if (sk.kind === 'harvest' || sk.kind === 'light') layer.units.append(el('path', {d: pathOf(geometry, fit.toXY), 'data-unit': sk.id, class: `unit ${skip.has(sk.id) ? 'off' : sk.kind}`}));
     layer.sketched.append(el('path', {d: pathOf(geometry, fit.toXY), class: sk.kind}));
   }
 }
@@ -237,17 +273,19 @@ function showCheck() {
   const before = result.linkedBefore?.length ?? 0, after = result.linkedAfter?.length ?? 0, n = result.cores?.length ?? 0, pairs = (n * (n - 1)) / 2;
   const planned = file.plan.treatments.length - plan.skip.length;
   const note = {
-    pass: before ? `${before === 1 ? 'The one link between core areas holds' : `All ${before} links between core areas hold`}${planned ? ' under this plan.' : '. No treatment is in the plan.'}` : 'Nothing is broken, but no core areas are linked at this width to begin with.',
+    pass: before ? `${before === 1 ? 'The one link between core areas holds' : `All ${before} links between core areas hold`}${planned ? ' under this plan.' : '. No treatment is in the plan.'}` : 'Nothing is broken, but no core areas are linked at this width to begin with. A core the corridors do not touch is not linked: where no line reaches one, the land needs a mapped link to it.',
     fail: 'This plan breaks a link or enters retained habitat without a recorded permission.',
     incomplete: 'Inputs are missing or wrong, so the engine reports no result.',
   }[result.status];
   const hint = !drafted && file.counts.streams + file.counts.connectors && before < pairs ? ' This file has spine lines: tick "Draft a spine" to add corridors along them.' : '';
-  status(result.status, {pass: 'Pass', fail: 'Fail', incomplete: 'Incomplete'}[result.status], note + (drafted ? ' The spine was drafted from the file\'s lines for this run.' : hint));
+  const noCores = result.status === 'incomplete' && (file.counts.coreAreas + plan.added.filter(k => k.kind === 'core').length) < 2;
+  status(result.status, noCores ? 'Lines found' : {pass: 'Pass', fail: 'Fail', incomplete: 'Incomplete'}[result.status], noCores ? 'The check joins core areas, and this landscape has fewer than two. Sketch the old growth you want joined ("Sketch a core area") and the check will run.' : note + (drafted ? ' The spine was drafted from the file\'s lines for this run.' : hint));
   list($('o-reasons'), result.reasons ?? []);
   list($('o-warnings'), result.warnings ?? [], 12);
   $('o-warnings-box').hidden = !(result.warnings ?? []).length;
   $('o-results').hidden = result.status === 'incomplete';
-  layer.habitat.replaceChildren(); layer.loss.replaceChildren();
+  layer.loss.replaceChildren();
+  if (result.geometry?.features?.length) layer.habitat.replaceChildren(); // else keep the draft on the map
   for (const f of result.geometry?.features ?? []) {
     const kind = f.properties?.dfm_layer;
     if (kind === 'connectivity-loss') layer.loss.append(el('path', {d: pathOf(f.geometry, fit.toXY)}));
@@ -255,7 +293,7 @@ function showCheck() {
   }
   const culprits = new Set((result.lostLinks ?? []).flatMap(l => l.causes).concat((result.overlaps ?? []).filter(o => !o.permitted).map(o => o.unit)));
   for (const p of layer.units.children) p.classList.toggle('culprit', culprits.has(p.dataset.unit));
-  if (result.status === 'incomplete') return;
+  if (result.status === 'incomplete') { if (noCores) list($('o-reasons'), []); return; }
   $('o-links').textContent = `${after} of ${before}`;
   $('o-links-note').textContent = (after < before ? `${before - after} lost under this plan: ${and((result.lostLinks ?? []).map(pair))}.` : 'None lost under this plan.')
     + (before < pairs ? ` Before any treatment, ${before} of ${pairs} pairs of core areas are linked at ${result.parameters?.minWidthM ?? file.params.minWidthM} m.` : '');
@@ -439,6 +477,11 @@ for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, e => {
 for (const type of ['dragleave', 'drop']) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('dropping'); });
 drop.addEventListener('drop', e => openFile(e.dataTransfer?.files?.[0]));
 $('o-draft').addEventListener('change', e => { plan = {...plan, draft: e.target.checked}; run(); });
+$('o-elev-area').addEventListener('input', e => { $('o-elev-area-out').textContent = `${STREAM_HA[+e.target.value]} ha`; });
+$('o-elev-area').addEventListener('change', e => { elev.streamAreaHa = STREAM_HA[+e.target.value]; reElevate(); });
+$('o-elev-saddles').addEventListener('input', e => { $('o-elev-saddles-out').textContent = e.target.value; });
+$('o-elev-saddles').addEventListener('change', e => { elev.saddles = +e.target.value; reElevate(); });
+$('o-elev-ridges').addEventListener('change', e => { elev.ridges = e.target.checked; reElevate(); });
 for (const kind of Object.keys(SKETCH_KINDS)) $(`o-sketch-${kind}`).addEventListener('click', () => startSketch(kind));
 $('o-sketch-finish').addEventListener('click', finishSketch);
 $('o-sketch-undo').addEventListener('click', () => { if (sketch) { sketch.pts.pop(); sketch.cursor = sketch.pts.at(-1) ?? sketch.cursor; drawSketch(); } });

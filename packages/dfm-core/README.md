@@ -151,7 +151,24 @@ Nothing in the engine needs a stream, a valley, a slope or a tree-shaped network
 | Delta | Channels that split and rejoin, with levee links | A loop made by the streams themselves is counted as a loop |
 | Lake country | A moraine and a terrace round a lake, with an island core | The shores survive losing either way round; the island is reported unlinked |
 
-The lines are supplied: the engine does not yet read elevation and find a landscape's streams and ridges itself.
+Where no one has mapped the lines, `linesFromElevation` reads them off the terrain.
+
+### `linesFromElevation(grid, options)`
+
+In this repository, not yet on npm. Stream lines with their Strahler order, ridge lines and saddle links, from a grid of elevations: `{west, south, cellDeg, cols, rows, values}` in WGS84 degrees and meters, north row first, up to 400,000 cells. `options.streamAreaM2` (the area that must drain to a cell for it to be a stream) is required with `options.streamAreaSource`; `ridges` (default true), `ridgeAreaM2` and `saddles` (a count, default 0) are optional. The result's `streams` and `connectors` are valid input to `deriveSpine`.
+
+Method: closed depressions are filled so every cell drains to the edge (priority-flood with a small gradient across flats; Barnes, Lehman and Mulla 2014), each cell's flow goes to its steepest downhill neighbor of eight (D8; O'Callaghan and Mark 1984), and a cell is a stream where the area draining through it reaches the threshold. Ridges are the same reading of the terrain turned upside down. A saddle link crosses the lowest pass on the divide between two headwater catchments.
+
+- **EL1, EL2** A grid that cannot be read, or a threshold with no source, is `incomplete` with reasons.
+- **EL3** Every cell drains to the edge of the data, through pits and across flats, and never into a cell without data.
+- **EL4** Streams form a forest whose lines meet at shared coordinates; `stream_order` is Strahler order and never decreases downstream.
+- **EL5** `drainage_m2` is the area above a line's lower end; a larger threshold never adds a stream.
+- **EL6** Ridge lines follow the crests and never pass through a stream.
+- **EL7** Saddle links join neighboring headwaters over the divide, lowest climb first, and end on the streams' own coordinates.
+- **EL8** `summary.filledShare` reports the flat and filled ground, with a warning past a quarter of the grid: lines there follow the fill, not the ground.
+- **EL9** Deterministic, with an input checksum.
+
+A draft for a steward to review, not a hydrologic model. A grid misses culverts, ditches, drains and dams, and where a stream begins depends on the threshold recorded.
 
 ### `commitmentTerms(input)`
 

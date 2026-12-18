@@ -54,6 +54,8 @@ export const SKETCH_KINDS = {
   light: {label: 'Light thinning, permitted', layer: 'treatments', properties: {intensity: 'light-thinning', corridor_permitted: true,
     reason: 'Sketched on dendriticforest.com to test a plan. Record the real reason for the permission before relying on this result.'}},
   retained: {label: 'Retained habitat', layer: 'retained', properties: {}},
+  // A core sketched here is a candidate by definition: nobody has walked it.
+  core: {label: 'Core area', layer: 'coreAreas', properties: {core_class: 'old-growth-candidate'}},
 };
 export const MAX_SKETCHES = 20, MAX_CORNERS = 60, MIN_SKETCH_M2 = 100;
 
@@ -101,14 +103,14 @@ export function applyPlan(input, plan = {}) {
       ...(pr.consent === 'covered' && pr.consent_year != null ? {consent_year: pr.consent_year} : {}), ...term.record}};
   });
   // Sketches: at most MAX_SKETCHES, each valid, none reusing an ID the file or another sketch already has.
-  const taken = new Set([...(input.treatments ?? []), ...(input.retained ?? [])].map(idOf));
-  const added = {treatments: [], retained: []};
+  const taken = new Set([...(input.treatments ?? []), ...(input.retained ?? []), ...(input.coreAreas ?? [])].map(idOf));
+  const added = {treatments: [], retained: [], coreAreas: []};
   for (const sk of (Array.isArray(plan.added) ? plan.added : []).slice(0, MAX_SKETCHES)) {
     const f = sketchFeature(sk ?? {});
     if (!f || taken.has(idOf(f))) continue;
     taken.add(idOf(f)); added[SKETCH_KINDS[sk.kind].layer].push(f);
   }
-  return {...input, parcels, retained: [...(input.retained ?? []), ...added.retained], treatments: [...(input.treatments ?? []), ...added.treatments].filter(f => !skip.has(idOf(f)))};
+  return {...input, parcels, coreAreas: [...(input.coreAreas ?? []), ...added.coreAreas], retained: [...(input.retained ?? []), ...added.retained], treatments: [...(input.treatments ?? []), ...added.treatments].filter(f => !skip.has(idOf(f)))};
 }
 
 /** Whether a spine is drafted from the lines when the page has not said: only when nothing is retained yet. */
@@ -141,4 +143,101 @@ export function receiptFor(input, result, engine, extra = {}) {
     parameters: [...Object.entries(params).filter(([k]) => !/Source$/.test(k)).map(([k, v]) => ({name: k, value: v, source: params[SOURCE_KEY[k] ?? `${k}Source`] ?? null})),
       ...(params.coreTempSource ? [{name: 'core temp_c', value: 'one per core area', source: params.coreTempSource}] : [])],
   };
+}
+
+// ---- Elevation: find a landscape's lines when no one has mapped them ----
+const M_PER_DEG = (2 * Math.PI * 6371008.8) / 360;
+/** The widest a page-side grid may be before it is coarsened; the engine's own limit is higher. */
+export const PAGE_MAX_CELLS = 160000;
+
+/**
+ * Read an Esri ASCII grid (.asc): the plain-text elevation format every GIS exports.
+ * The grid must be in WGS84 degrees. A grid larger than PAGE_MAX_CELLS is averaged down.
+ * @returns {{status: 'ok', grid, coarsened: number}|{status: 'unreadable', reasons: string[]}}
+ */
+export function parseAsciiGrid(text) {
+  const no = (...reasons) => ({status: 'unreadable', reasons});
+  if (typeof text !== 'string' || !text.trim()) return no('The file is empty.');
+  if (text.length > 30e6) return no('The elevation file is larger than 30 MB. Export a smaller area or a coarser grid.');
+  const head = {}; let at = 0;
+  const line = /([^\r\n]*)(\r?\n|$)/y;
+  for (let k = 0; k < 8; k++) {
+    line.lastIndex = at;
+    const m = line.exec(text), h = /^\s*([A-Za-z_]+)\s+(-?[\d.eE+-]+)\s*$/.exec(m?.[1] ?? '');
+    if (!h) break;
+    head[h[1].toLowerCase()] = Number(h[2]); at = line.lastIndex;
+  }
+  const {ncols, nrows, cellsize} = head;
+  if (!(Number.isInteger(ncols) && Number.isInteger(nrows) && ncols >= 3 && nrows >= 3)) return no('This is not an Esri ASCII grid: it needs ncols and nrows in its first lines.');
+  if (ncols * nrows > 4e6) return no(`The grid has ${(ncols * nrows).toLocaleString('en-US')} cells. Export an area of at most four million cells.`);
+  if (!(cellsize > 0)) return no('The grid needs a cellsize above 0.');
+  if (head.dx != null || head.dy != null) return no('This grid has different cell sizes east and north; export square cells.');
+  const center = head.xllcenter != null;
+  const west = center ? head.xllcenter - cellsize / 2 : head.xllcorner, south = center ? head.yllcenter - cellsize / 2 : head.yllcorner;
+  if (!Number.isFinite(west) || !Number.isFinite(south)) return no('The grid needs xllcorner and yllcorner (or xllcenter and yllcenter).');
+  if (cellsize >= 0.5 || Math.abs(west) > 180 || Math.abs(south) > 90) return no('This grid is in projected coordinates (meters or feet). Export it in WGS84 longitude and latitude (EPSG:4326), with elevations in meters.');
+  const nodata = head.nodata_value ?? -9999, n = ncols * nrows, values = new Float32Array(n);
+  let i = 0;
+  const num = /-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/g;
+  num.lastIndex = at;
+  for (let m; i < n && (m = num.exec(text)); i++) values[i] = Number(m[0]);
+  if (i < n) return no(`The grid says ${ncols} by ${nrows} cells but holds only ${i.toLocaleString('en-US')} values.`);
+  let grid = {west, south, cellDeg: cellsize, cols: ncols, rows: nrows, values, nodata}, coarsened = 1;
+  while (grid.cols * grid.rows > PAGE_MAX_CELLS) { grid = halve(grid); coarsened *= 2; }
+  return {status: 'ok', grid: {...grid, values: Array.from(grid.values)}, coarsened};
+}
+/** Average each 2 x 2 block of cells that has data into one. */
+function halve(g) {
+  const cols = g.cols >> 1, rows = g.rows >> 1, values = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    let sum = 0, k = 0;
+    for (const i of [2 * r * g.cols + 2 * c, 2 * r * g.cols + 2 * c + 1, (2 * r + 1) * g.cols + 2 * c, (2 * r + 1) * g.cols + 2 * c + 1]) if (g.values[i] !== g.nodata) { sum += g.values[i]; k++; }
+    values[r * cols + c] = k ? sum / k : g.nodata;
+  }
+  // The top-left cell stays the top-left: the grid's north edge does not move.
+  return {west: g.west, south: g.south + (g.rows - 2 * rows) * g.cellDeg, cellDeg: g.cellDeg * 2, cols, rows, values, nodata: g.nodata};
+}
+
+/** A fictional piece of hill country, by formula: ridges, valleys and a tilt to the south. Not a real place. */
+export function fictionalHills(size = 140, cellM = 30) {
+  const values = [];
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) {
+    const x = c * cellM, y = (size - r) * cellM;
+    values.push(Math.round((420 + 0.022 * y + 70 * Math.sin(x / 760 + 0.4) * Math.cos(y / 940) + 28 * Math.sin(x / 250 + 1) * Math.sin(y / 330) + 9 * Math.sin(x / 95) * Math.cos(y / 75)) * 10) / 10);
+  }
+  return {west: 0, south: 0, cellDeg: cellM / M_PER_DEG, cols: size, rows: size, values};
+}
+
+/** Shaded relief for drawing: at most `max` cells a side, each 0 (dark) to 255 (light), lit from the northwest. */
+export function reliefShade(grid, max = 70) {
+  const step = Math.max(1, Math.ceil(Math.max(grid.cols, grid.rows) / max)), cols = Math.floor(grid.cols / step), rows = Math.floor(grid.rows / step);
+  const at = (r, c) => { const v = grid.values[Math.min(grid.rows - 1, r * step) * grid.cols + Math.min(grid.cols - 1, c * step)]; return v === grid.nodata ? NaN : v; };
+  const dy = grid.cellDeg * step * M_PER_DEG, dx = dy * Math.cos((grid.south + grid.rows * grid.cellDeg / 2) * Math.PI / 180), shade = [];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const z = at(r, c), e = at(r, c + 1), s = at(r + 1, c);
+    if (Number.isNaN(z)) { shade.push(-1); continue; }
+    const gx = ((Number.isNaN(e) ? z : e) - z) / dx, gy = ((Number.isNaN(s) ? z : s) - z) / dy; // slope east, and south
+    shade.push(Math.max(0, Math.min(255, Math.round(178 + 900 * (gx + gy)))));
+  }
+  return {cols, rows, step, shade};
+}
+
+export const ELEVATION_DEFAULTS = {streamAreaHa: 15, saddles: 3, ridges: true};
+const ELEVATION_NOTE = 'Chosen on dendriticforest.com for a first look; compare the lines with mapped streams or the ground, and record your own source';
+/**
+ * A landscape made of nothing but the lines the terrain gives: read like a package, so the rest of
+ * the page works on it. It has no core areas, parcels or retained habitat until they are sketched
+ * or mapped.
+ */
+export function elevationLandscape(grid, options, engine, name = 'Landscape from elevation') {
+  const o = {...ELEVATION_DEFAULTS, ...options};
+  const lines = engine.linesFromElevation(grid, {streamAreaM2: o.streamAreaHa * 1e4, streamAreaSource: ELEVATION_NOTE, ridges: o.ridges, saddles: o.saddles});
+  if (lines.status !== 'ok') return {status: 'unreadable', reasons: lines.reasons};
+  const input = {boundary: [], parcels: [], coreAreas: [], retained: [], roads: [], water: [], crossings: [], treatments: [], streams: lines.streams, connectors: lines.connectors,
+    params: {minWidthM: 100, minWidthSource: 'Chosen on dendriticforest.com for a first look; record the width your own species and source call for'}};
+  const source = {title: `Lines read from an elevation grid by ${lines.engine}`, notes: `Streams where at least ${o.streamAreaHa} ha drain. ${ELEVATION_NOTE}. Input ${lines.inputChecksum}.`};
+  return {status: 'ok', name, generator: lines.engine, created: null, input, sources: {streams: source, connectors: source},
+    counts: Object.fromEntries(LAYERS.map(k => [k, input[k]?.length ?? 0])),
+    elevation: {options: o, summary: lines.summary, warnings: lines.warnings, limitations: lines.limitations, checksum: lines.inputChecksum,
+      extent: [grid.west, grid.south, grid.west + grid.cols * grid.cellDeg, grid.south + grid.rows * grid.cellDeg], relief: reliefShade(grid)}};
 }

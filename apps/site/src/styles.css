@@ -749,3 +749,12 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .terrain figcaption{display:grid;gap:.25rem;padding-top:.5rem;font-size:.86rem;line-height:1.4}
 .terrain figcaption strong{font-family:var(--display);font-stretch:95%;font-size:.95rem}
 .terrain .carries{font-family:var(--display);font-stretch:85%;color:var(--muted)}
+
+/* Lines from elevation: shaded relief under the map, lit from the northwest */
+.open-svg .l-relief path{stroke:none;opacity:.55}
+.open-svg .l-relief .tone-0{fill:rgb(120,128,104)}.open-svg .l-relief .tone-1{fill:rgb(127,135,111)}.open-svg .l-relief .tone-2{fill:rgb(135,142,118)}.open-svg .l-relief .tone-3{fill:rgb(142,149,126)}.open-svg .l-relief .tone-4{fill:rgb(150,156,133)}.open-svg .l-relief .tone-5{fill:rgb(158,164,141)}.open-svg .l-relief .tone-6{fill:rgb(165,171,148)}.open-svg .l-relief .tone-7{fill:rgb(173,178,155)}.open-svg .l-relief .tone-8{fill:rgb(180,185,163)}.open-svg .l-relief .tone-9{fill:rgb(188,192,170)}.open-svg .l-relief .tone-10{fill:rgb(196,200,178)}.open-svg .l-relief .tone-11{fill:rgb(203,207,185)}.open-svg .l-relief .tone-12{fill:rgb(211,214,192)}.open-svg .l-relief .tone-13{fill:rgb(218,221,200)}.open-svg .l-relief .tone-14{fill:rgb(226,228,207)}.open-svg .l-relief .tone-15{fill:rgb(234,236,215)}.open-svg .l-relief .tone-16{fill:rgb(241,243,222)}
+.open-svg .l-sketched .core{fill:rgba(199,214,160,.75);stroke:var(--moss);stroke-dasharray:none;stroke-width:1.6}
+.cards.five{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media (max-width:1200px){.cards.five{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.cards.five{grid-template-columns:1fr}}
+#o-elev-box input[type=range]{width:100%}
