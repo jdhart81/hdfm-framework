@@ -5,8 +5,10 @@
 - New page `/studio/open/`: choose or drop a DFM Landscape Package and the page draws it and runs the engine on it in the browser: the corridor check, a spine drafted from the file's stream and link lines, weak points, climate routes, the next holdings to invite and commitment terms. Treatment units can be taken in and out of the plan and each parcel's consent and commitment changed; the changed package, the check result and its receipt download from the page.
 - The file is read by the page and never uploaded. The page makes no network request, uses no storage and puts nothing about the file in its address; a test holds its scripts to that, and the site's Content-Security-Policy (`connect-src 'none'`) refuses a request in any case.
 - Three fictional example packages from the agent server are bundled (`npm run vendor:engine` writes `src/vendor/dfm-examples.js`).
-- Drawing and editing shapes in the browser is not built; the page says so.
-- 41 site tests (1 new).
+- Sketch a harvest unit, a permitted light thinning or a patch of retained habitat onto the opened map, by mouse, touch or keyboard, and the check reruns with it. A sketch is validated (corners in order, no self-crossing, at least 100 m²), marked `sketched: true` in the package, and can be removed. A sketched light thinning carries a reason that says the real one must be recorded.
+- Drawing a whole landscape on a blank map is not built, and the page shows no imagery; the page says so.
+- A test now checks that the stylesheet's braces balance: a stray closing brace had silently dropped one rule.
+- 43 site tests (3 new).
 
 ## Commitment records, and a studio that saves, shares and prints
 

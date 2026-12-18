@@ -3,7 +3,7 @@
 // (own-engine.js); this file draws. The file's contents never leave the page: nothing here makes
 // a network request, and the site's Content-Security-Policy would refuse one.
 import {extentOf, projector, pathOf, areaM2, labelPoint} from './map-fit.js';
-import {PARCEL_CHOICES, MAX_BYTES} from './own-engine.js';
+import {PARCEL_CHOICES, MAX_BYTES, SKETCH_KINDS, MAX_SKETCHES, MAX_CORNERS, ringProblem} from './own-engine.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -19,7 +19,8 @@ const STAGE = {network: 'Testing every stretch for a single point of failure.', 
 
 const app = $('open-app');
 let worker = null, seq = 0, busy = false, file = null; // file: what the worker read
-let plan = {skip: [], parcels: {}, draft: false}, asked = new Set(), got = {key: null};
+let plan = {skip: [], parcels: {}, draft: false, added: []}, asked = new Set(), got = {key: null};
+let sketch = null, sketchCount = 0; // sketch: the shape being drawn, {kind, pts, cursor} in drawing units
 let fit = null, pkgUrl = null, resultUrl = null, source = null; // source: {text} or {example}, to reload after a restart
 const layer = {};
 
@@ -51,7 +52,7 @@ function incomplete(note, reasons) { status('incomplete', 'Incomplete', note); l
 
 // ---- Opening ----
 function load(what) {
-  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false};
+  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false, added: []}; endSketch(); sketchCount = 0;
   if (busy) { worker.terminate(); spawn(); busy = false; }
   app.classList.add('checking');
   status('working', 'Reading', 'Reading the file in your browser.');
@@ -73,7 +74,7 @@ function opened(data) {
   row('Landscape', data.name); row('Written by', data.generator); row('Created', data.created?.slice(0, 10));
   row('Layers', Object.entries(data.counts).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(', ') || 'none');
   facts.hidden = false;
-  drawBase(); drawPlan();
+  drawBase(); drawPlan(); drawSketches();
   $('o-plan').hidden = false;
   run();
 }
@@ -110,7 +111,7 @@ function drawBase() {
   const svg = $('o-svg'), to = fit.toXY, L = file.layers;
   svg.setAttribute('viewBox', `0 0 ${fit.width} ${fit.height}`);
   svg.replaceChildren(el('title', {id: 'o-svg-title'}, `Map of ${file.name}: ${L.coreAreas.length} core areas, ${L.parcels.length} parcels and ${L.treatments.length} treatment units.`), el('rect', {class: 'ground', width: fit.width, height: fit.height}));
-  for (const name of ['boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
+  for (const name of ['boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
   for (const f of L.boundary) layer.boundary.append(el('path', {d: pathOf(f.geometry, to)}));
   for (const f of L.parcels) layer.parcels.append(el('path', {d: pathOf(f.geometry, to), 'data-parcel': f.properties?.dfm_id ?? ''}));
   for (const f of L.water) layer.water.append(el('path', {d: pathOf(f.geometry, to), class: /Line/.test(f.geometry.type) ? 'line' : 'area'}));
@@ -132,6 +133,69 @@ function drawUnits() {
   for (const f of file.layers.treatments) {
     const id = f.properties?.dfm_id ?? '';
     layer.units.append(el('path', {d: pathOf(f.geometry, fit.toXY), 'data-unit': id, class: `unit ${skip.has(id) ? 'off' : f.properties?.corridor_permitted === true ? 'light' : 'harvest'}`}));
+  }
+  // Sketches: units among the units, and every sketch outlined so it can be told from the file's own shapes.
+  layer.sketched.replaceChildren();
+  for (const sk of plan.added) {
+    const geometry = {type: 'Polygon', coordinates: [[...sk.ring, sk.ring[0]]]};
+    if (sk.kind !== 'retained') layer.units.append(el('path', {d: pathOf(geometry, fit.toXY), 'data-unit': sk.id, class: `unit ${skip.has(sk.id) ? 'off' : sk.kind}`}));
+    layer.sketched.append(el('path', {d: pathOf(geometry, fit.toXY), class: sk.kind}));
+  }
+}
+
+// ---- Sketching ----
+const svgPoint = e => { const svg = $('o-svg'), m = svg.getScreenCTM(); if (!m) return null; const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); return [p.x, p.y]; };
+const inside = ([x, y]) => x >= 0 && y >= 0 && x <= fit.width && y <= fit.height;
+function startSketch(kind) {
+  if (!file || !fit) return;
+  if (plan.added.length >= MAX_SKETCHES) { $('o-sketch-note').textContent = `This page keeps at most ${MAX_SKETCHES} sketches. Remove one to add another.`; return; }
+  sketch = {kind, pts: [], cursor: [fit.width / 2, fit.height / 2]};
+  const svg = $('o-svg');
+  svg.classList.add('sketching'); svg.setAttribute('role', 'application'); svg.tabIndex = 0;
+  svg.setAttribute('aria-label', `Sketching ${SKETCH_KINDS[kind].label.toLowerCase()}. Arrow keys move the cross, Space places a corner, Enter finishes, Escape cancels.`); svg.removeAttribute('aria-labelledby');
+  $('o-sketch-tools').hidden = false;
+  drawSketch(); svg.focus({preventScroll: true});
+  $('o-drop').scrollIntoView({block: 'nearest'}); // on a narrow screen the map is above the controls
+}
+function endSketch() {
+  sketch = null;
+  const svg = $('o-svg');
+  svg.classList.remove('sketching'); svg.setAttribute('role', 'img'); svg.tabIndex = -1; svg.removeAttribute('aria-label'); svg.setAttribute('aria-labelledby', 'o-svg-title');
+  $('o-sketch-tools').hidden = true;
+  layer.sketch?.replaceChildren();
+}
+function drawSketch() {
+  if (!sketch) return;
+  const {pts, cursor} = sketch, at = p => `${r1(p[0])} ${r1(p[1])}`;
+  layer.sketch.replaceChildren();
+  if (pts.length) layer.sketch.append(el('path', {d: 'M' + [...pts, cursor].map(at).join('L') + (pts.length > 1 ? 'Z' : ''), class: 'outline'}));
+  for (const p of pts) layer.sketch.append(el('circle', {cx: r1(p[0]), cy: r1(p[1]), r: 3.5, class: 'corner'}));
+  layer.sketch.append(el('path', {d: `M${r1(cursor[0] - 7)} ${r1(cursor[1])}h14M${r1(cursor[0])} ${r1(cursor[1] - 7)}v14`, class: 'cross'}));
+  $('o-sketch-note').textContent = `${SKETCH_KINDS[sketch.kind].label}: ${pts.length} corner${pts.length === 1 ? '' : 's'} placed. Click or tap the map to place corners; finish with three or more.`;
+}
+function addCorner(p) {
+  if (!sketch || !inside(p)) return;
+  if (sketch.pts.length >= MAX_CORNERS) { $('o-sketch-note').textContent = `A sketched shape can have at most ${MAX_CORNERS} corners. Finish it or undo one.`; return; }
+  sketch.pts.push(p); sketch.cursor = p; drawSketch();
+}
+function finishSketch() {
+  if (!sketch) return;
+  const ring = sketch.pts.map(fit.toLonLat), problem = ringProblem(ring);
+  if (problem) { $('o-sketch-note').textContent = `${problem} The shape is still open.`; return; }
+  const kind = sketch.kind, id = `sketch-${kind === 'light' ? 'thinning' : kind}-${++sketchCount}`;
+  plan = {...plan, added: [...plan.added, {kind, id, ring}]};
+  endSketch();
+  $('o-sketch-note').textContent = `${SKETCH_KINDS[kind].label} ${id} added. The check is running with it.`;
+  drawUnits(); drawSketches(); run();
+}
+function drawSketches() {
+  const ul = $('o-sketches');
+  ul.replaceChildren();
+  for (const sk of plan.added) {
+    const li = html('li', 'sketch-row'), b = html('button', '', 'Remove');
+    b.type = 'button'; b.setAttribute('aria-label', `Remove ${sk.id}`);
+    b.addEventListener('click', () => { plan = {...plan, added: plan.added.filter(x => x.id !== sk.id), skip: plan.skip.filter(x => x !== sk.id)}; $('o-sketch-note').textContent = `${sk.id} removed.`; drawUnits(); drawSketches(); run(); });
+    li.append(html('span', '', `${sk.id}: ${SKETCH_KINDS[sk.kind].label.toLowerCase()}`), b); ul.append(li);
   }
 }
 
@@ -264,6 +328,21 @@ for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, e => {
 for (const type of ['dragleave', 'drop']) drop.addEventListener(type, e => { e.preventDefault(); drop.classList.remove('dropping'); });
 drop.addEventListener('drop', e => openFile(e.dataTransfer?.files?.[0]));
 $('o-draft').addEventListener('change', e => { plan = {...plan, draft: e.target.checked}; run(); });
+for (const kind of Object.keys(SKETCH_KINDS)) $(`o-sketch-${kind}`).addEventListener('click', () => startSketch(kind));
+$('o-sketch-finish').addEventListener('click', finishSketch);
+$('o-sketch-undo').addEventListener('click', () => { if (sketch) { sketch.pts.pop(); sketch.cursor = sketch.pts.at(-1) ?? sketch.cursor; drawSketch(); } });
+$('o-sketch-cancel').addEventListener('click', () => { endSketch(); $('o-sketch-note').textContent = 'Sketch cancelled.'; });
+$('o-svg').addEventListener('click', e => { if (sketch) { const p = svgPoint(e); if (p) addCorner(p); } });
+$('o-svg').addEventListener('pointermove', e => { if (sketch) { const p = svgPoint(e); if (p && inside(p)) { sketch.cursor = p; drawSketch(); } } });
+$('o-svg').addEventListener('keydown', e => {
+  if (!sketch) return;
+  const step = (e.shiftKey ? 0.05 : 0.01) * fit.width, move = {ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step]}[e.key];
+  if (move) { e.preventDefault(); sketch.cursor = [Math.max(0, Math.min(fit.width, sketch.cursor[0] + move[0])), Math.max(0, Math.min(fit.height, sketch.cursor[1] + move[1]))]; drawSketch(); }
+  else if (e.key === ' ') { e.preventDefault(); addCorner([...sketch.cursor]); }
+  else if (e.key === 'Enter') { e.preventDefault(); finishSketch(); }
+  else if (e.key === 'Escape') { e.preventDefault(); endSketch(); $('o-sketch-note').textContent = 'Sketch cancelled.'; }
+  else if (e.key === 'Backspace') { e.preventDefault(); sketch.pts.pop(); drawSketch(); }
+});
 for (const w of WANTS) $(`o-ask-${w}`).addEventListener('click', () => { asked.add(w); run(); });
 for (const id of ['o-download', 'o-download-result']) $(id).addEventListener('click', e => { if ($(id).getAttribute('aria-disabled')) e.preventDefault(); });
 window.addEventListener('beforeprint', () => { $('o-receipt').open = true; });

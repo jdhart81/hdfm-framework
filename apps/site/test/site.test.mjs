@@ -803,11 +803,12 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
   // The page: says where the file goes, offers every choice the script binds, and makes no request.
   const h = html['studio/open/index.html'];
   assert.match(h, /It is not uploaded: the site's security policy lets its scripts send nothing anywhere/);
-  assert.match(h, /Sketching streams, cores and stands here is not built yet/);
+  assert.match(h, /Sketching streams, cores, roads and parcels on a blank map is not built yet, and this page shows no aerial imagery/);
+  assert.match(h, /A sketch is as accurate as your hand on this map\. It is marked as sketched in the package, and is no substitute for a surveyed boundary/);
   assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
   for (const id of ['open-app', 'o-file', 'o-examples', 'o-facts', 'o-plan', 'o-draft', 'o-draft-row', 'o-draft-hint', 'o-units', 'o-units-box', 'o-parcels', 'o-parcels-box', 'o-drop', 'o-svg', 'o-caption',
     'o-status', 'o-status-word', 'o-status-note', 'o-stage', 'o-reasons', 'o-warnings', 'o-warnings-box', 'o-results', 'o-links', 'o-links-note', 'o-area', 'o-area-note', 'o-timeline', 'o-engine', 'o-checksum',
-    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list',
+    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
     ...['network', 'climate', 'frontier', 'commitments'].flatMap(w => [`o-ask-${w}`, `o-${w}-box`, `o-${w}`, `o-${w}-note`])])
     assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
   for (const file of ['open.js', 'own-engine.js', 'map-fit.js', 'studio-worker.js']) {
@@ -815,4 +816,70 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
     assert.doesNotMatch(src, /\bfetch\s*\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|localStorage|sessionStorage|indexedDB|document\.cookie/, `${file}: no network and no storage`);
   }
   assert.doesNotMatch(await readFile(path.join(siteRoot, 'src', 'js', 'open.js'), 'utf8'), /location\.(hash|search|href)|history\./, 'nothing about the file goes in the address');
+});
+
+test('a sketch on an opened landscape is checked like any other shape, and a bad sketch is refused with the reason', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const {extentOf, projector} = await import(path.join(siteRoot, 'src', 'js', 'map-fit.js'));
+  const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
+  const lot = O.readPackage(JSON.stringify(EXAMPLES.find(e => e.id === 'woodlot-clearcut').package), engine).input;
+  // A rectangle across the woodlot's one corridor, west of the file's own clearcut.
+  const [w, s, e, n] = extentOf(lot.retained), x0 = w + (e - w) * 0.08, x1 = w + (e - w) * 0.14, pad = (n - s) * 0.5;
+  const across = [[x0, s - pad], [x1, s - pad], [x1, n + pad], [x0, n + pad]];
+  const run = added => O.runOwn(O.applyPlan(lot, {skip: ['harvest-3'], added}), engine).result;
+
+  // With the file's clearcut left out the plan passes; a sketched harvest across the corridor fails it, by name.
+  assert.equal(run([]).status, 'pass');
+  const cut = run([{kind: 'harvest', id: 'sketch-harvest-1', ring: across}]);
+  assert.equal(cut.status, 'fail');
+  assert.match(cut.reasons.join(' '), /sketch-harvest-1/);
+  // The same footprint as a permitted light thinning passes, with a warning that names it.
+  const thin = run([{kind: 'light', id: 'sketch-thinning-1', ring: across}]);
+  assert.equal(thin.status, 'pass');
+  assert.match(thin.warnings.join(' '), /sketch-thinning-1 overlaps retained habitat or a core as a permitted light treatment/);
+  // Sketched retained habitat is added to the file's; a sketched unit can be taken out of the plan like any other.
+  const kept = O.applyPlan(lot, {added: [{kind: 'retained', id: 'sketch-retained-1', ring: across}, {kind: 'harvest', id: 'sketch-harvest-2', ring: across}], skip: ['sketch-harvest-2']});
+  assert.equal(kept.retained.length, lot.retained.length + 1);
+  assert.deepEqual(kept.treatments.map(f => f.properties.dfm_id), ['harvest-3']);
+  // Every sketch says it is one, in the feature and so in the downloaded package.
+  const f = O.sketchFeature({kind: 'light', id: 'sketch-thinning-1', ring: across});
+  assert.equal(f.properties.sketched, true);
+  assert.match(f.properties.reason, /Record the real reason for the permission before relying on this result/);
+  assert.deepEqual(f.geometry.coordinates[0][0], f.geometry.coordinates[0].at(-1), 'the ring is closed');
+  const pkg = engine.toLandscapePackage(O.applyPlan(lot, {added: [{kind: 'harvest', id: 'sketch-harvest-1', ring: across}]}), {name: 'x'});
+  assert.equal(pkg.layers.treatments.find(t => t.properties.dfm_id === 'sketch-harvest-1').properties.sketched, true);
+
+  // Refused, each with its reason; nothing refused reaches the engine.
+  const d = (e - w) / 10;
+  assert.match(O.ringProblem([[w, s], [e, s]]), /at least three corners/);
+  assert.match(O.ringProblem([[w, s], [e, n], [e, s], [w, n]]), /crosses itself/);
+  assert.match(O.ringProblem([[w, s], [w, s], [e, n]]), /same place/);
+  assert.match(O.ringProblem([[w, s], [w + 1e-7, s], [w, s + 1e-7]]), /smaller than 100 square meters/);
+  assert.match(O.ringProblem([[w, s], [e, s], [e, 'north']]), /not a longitude and latitude/);
+  assert.match(O.ringProblem(Array.from({length: O.MAX_CORNERS + 1}, (_, i) => [w + Math.cos(i) * d, s + Math.sin(i) * d])), /at most 60 corners/);
+  assert.equal(O.ringProblem(across), null);
+  for (const bad of [{kind: 'bonfire', id: 'sketch-harvest-1', ring: across}, {kind: 'harvest', id: 'harvest-3', ring: across}, {kind: 'harvest', id: 'sketch-harvest-1', ring: [[w, s], [e, n], [e, s], [w, n]]}, null, 7])
+    assert.equal(O.applyPlan(lot, {added: [bad]}).treatments.length, lot.treatments.length, JSON.stringify(bad));
+  // A second sketch with an ID already used is dropped, and no more than the limit are kept.
+  assert.equal(O.applyPlan(lot, {added: [{kind: 'harvest', id: 'sketch-harvest-1', ring: across}, {kind: 'harvest', id: 'sketch-harvest-1', ring: across}]}).treatments.length, lot.treatments.length + 1);
+  const many = Array.from({length: O.MAX_SKETCHES + 5}, (_, i) => ({kind: 'harvest', id: `sketch-harvest-${i + 1}`, ring: across}));
+  assert.equal(O.applyPlan(lot, {added: many}).treatments.length, lot.treatments.length + O.MAX_SKETCHES);
+
+  // A corner clicked on the map comes back as the same place on the ground, to within a few centimeters.
+  const fit = projector(extentOf([...lot.coreAreas, ...lot.retained]));
+  for (const p of across) { const q = fit.toLonLat(fit.toXY(p)); assert.ok(Math.abs(q[0] - p[0]) < 5e-7 && Math.abs(q[1] - p[1]) < 5e-7); }
+});
+
+test('the stylesheet\'s braces balance, so no rule is silently dropped', async () => {
+  // A stray closing brace makes a browser discard the rule that follows it, with no error anywhere.
+  const css = (await readFile(path.join(siteRoot, 'src', 'styles.css'), 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').replace(/"[^"\n]*"|'[^'\n]*'/g, '""');
+  let depth = 0, line = 1;
+  for (const ch of css) {
+    if (ch === '\n') line++;
+    else if (ch === '{') depth++;
+    else if (ch === '}') { depth--; assert.ok(depth >= 0, `styles.css line ${line}: a closing brace with nothing open`); }
+    assert.ok(depth <= 3, `styles.css line ${line}: nested deeper than expected`);
+  }
+  assert.equal(depth, 0, 'styles.css: a block is left open');
 });

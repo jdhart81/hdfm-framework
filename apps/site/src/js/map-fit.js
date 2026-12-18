@@ -16,14 +16,16 @@ export function extentOf(features) {
   return Number.isFinite(w) ? [w, s, e, n] : null;
 }
 
-/** A drawing `width` units wide for an extent: toXY([lon, lat]), its height and meters per unit. */
+/** A drawing `width` units wide for an extent: toXY([lon, lat]), toLonLat([x, y]), its height and meters per unit. */
 export function projector([w, s, e, n], {width = 560, pad = 14} = {}) {
   const k = Math.cos(((s + n) / 2) * Math.PI / 180);
   const spanX = Math.max((e - w) * k, 1e-9), spanY = Math.max(n - s, 1e-9);
   const scale = (width - 2 * pad) / Math.max(spanX, spanY * 0.6);
   const height = Math.round(spanY * scale + 2 * pad);
   const offX = (width - spanX * scale) / 2;
-  return {width, height, mPerUnit: M_PER_DEG / scale, toXY: ([x, y]) => [offX + (x - w) * k * scale, pad + (n - y) * scale]};
+  return {width, height, mPerUnit: M_PER_DEG / scale, toXY: ([x, y]) => [offX + (x - w) * k * scale, pad + (n - y) * scale],
+    /** The inverse: a point of the drawing as [lon, lat], to eight decimal places (about a millimeter). */
+    toLonLat: ([x, y]) => [Math.round((w + (x - offX) / (k * scale)) * 1e8) / 1e8, Math.round((n - (y - pad) / scale) * 1e8) / 1e8]};
 }
 
 const r1 = v => Math.round(v * 10) / 10;
