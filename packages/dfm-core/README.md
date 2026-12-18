@@ -70,7 +70,7 @@ The spine is the dendritic network of retained habitat that follows a landscape'
 Five functions, all synchronous. Each returns `status: 'ok' | 'incomplete'` with `reasons` and `warnings`, the engine version, an input checksum and its `limitations`; none throws on bad input. Result shapes are in [`../dfm-schema/spine-results.schema.json`](../dfm-schema/spine-results.schema.json).
 
 ```js
-import {deriveSpine, spineNetwork, projectSpine, climateRoutes, buildOutFrontier, commitmentTerms} from '@viridisconservation/dfm-core';
+import {deriveSpine, spineNetwork, projectSpine, climateRoutes, buildOutFrontier, commitmentTerms, parcelShares} from '@viridisconservation/dfm-core';
 
 const input = {
   streams,     // lines: dfm_id, stream_order (Strahler, 1-12)
@@ -151,6 +151,17 @@ In this repository, not yet on npm. Which parcels are committed under a recorded
 - **CM6** Additive: the check, the spine network, the projection, climate routes and the frontier never read these records.
 
 An instrument and a term are as recorded. Whether an instrument binds, and what it permits, is for the parties and their counsel; the function reads no document.
+
+### `parcelShares(input)`
+
+In this repository, not yet on npm. What the mapped spine asks of each parcel: its area, the kept ground inside it (retained habitat and core areas), the spine inside it, the working ground left, and the share kept.
+
+- **PS1** Every parcel once, in ID order, with its consent.
+- **PS2** `share` is kept ground over parcel area. With `params.retainedShareBand` (`[min, max]`, with `retainedShareBandSource`) each parcel and the total also report `below`, `within` or `above`.
+- **PS3** The total is measured on the union of the parcels; overlapping parcels raise a warning.
+- **PS4** Additive, and ground only: a share says nothing of timber volume, access, cost or income.
+
+A landscape can sit inside a band while single holdings sit far outside it. On the fictional watershed the total is 22 percent, and holdings range from under 20 to 38 percent.
 
 ### `clipSpineToWooded(input)`
 

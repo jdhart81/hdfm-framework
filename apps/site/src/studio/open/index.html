@@ -55,6 +55,7 @@ scripts: /js/open.js
 <button type="button" id="o-ask-climate">Trace climate routes</button>
 <button type="button" id="o-ask-frontier">Next holdings to invite</button>
 <button type="button" id="o-ask-commitments">Read commitment terms</button>
+<button type="button" id="o-ask-shares">What it asks of each owner</button>
 </div>
 <p class="hint">Each runs in your browser and can take from a second to a minute on a large landscape.</p>
 </div>
@@ -130,7 +131,8 @@ scripts: /js/open.js
 <div class="actions">
 <a class="button primary" id="o-download" href="#open" download="landscape.landscape-package.json" aria-disabled="true">Download the Landscape Package</a>
 <a class="button" id="o-download-result" href="#open" download="landscape-check.result.json" aria-disabled="true">Download the check result and receipt</a>
-<button type="button" class="button" id="o-print">Print this plan</button>
+<button type="button" class="button" id="o-print">Print the plan appendix</button>
+<button type="button" class="button" id="o-print-invite" hidden>Print an invitation for the next owner</button>
 </div>
 <details class="receipt" id="o-receipt" hidden>
 <summary>Receipt: what was run, on what, from which source</summary>
@@ -140,6 +142,21 @@ scripts: /js/open.js
 </div>
 </div>
 </div>
+<div id="o-owners" class="owners" hidden>
+<h2>What the spine asks of each owner</h2>
+<p class="lede" id="o-owners-lede"></p>
+<div class="table-scroll" role="region" aria-label="Each parcel's area, kept ground, working ground and the share kept" tabindex="0">
+<table class="wide" id="o-owners-table">
+<thead><tr><th scope="col">Parcel</th><th scope="col">Consent</th><th scope="col">Area</th><th scope="col">Kept</th><th scope="col">Of it, spine</th><th scope="col">Working</th><th scope="col">Share kept</th></tr></thead>
+<tbody id="o-owners-body"></tbody>
+</table>
+</div>
+<p class="small" id="o-owners-note"></p>
+</div>
+
+<article id="o-appendix" class="print-sheet" aria-hidden="true"></article>
+<article id="o-invite" class="print-sheet" aria-hidden="true"></article>
+
 <div class="studio-fallback">
 <p><strong>This page needs JavaScript.</strong> It reads your file and runs the corridor check in your browser, and sends nothing anywhere. The <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> runs the same check on your own machine.</p>
 </div>
@@ -149,7 +166,7 @@ scripts: /js/open.js
 <h2>What this page does and does not do</h2>
 <div class="cards four">
 <div class="card"><p class="chip live">Available</p><h3>Reads a Landscape Package</h3><p>Core areas, retained habitat, roads, water, crossings, treatment units, parcels and spine lines, in WGS84, up to about 50 km across. <a href="/data-format/">The data format</a> lists every layer and property.</p></div>
-<div class="card"><p class="chip live">Available</p><h3>Runs the engine on it</h3><p>The corridor check, a spine drafted from your stream lines, weak points, climate routes, the next holdings to invite and commitment terms. Every answer carries a receipt.</p></div>
+<div class="card"><p class="chip live">Available</p><h3>Runs the engine on it</h3><p>The corridor check, a spine drafted from your stream lines, weak points, climate routes, the next holdings to invite, commitment terms and what the spine asks of each owner. Every answer carries a receipt, and the plan prints as an appendix a forester can attach.</p></div>
 <div class="card"><p class="chip live">Available</p><h3>Sketches a plan onto it</h3><p>Sketch a harvest unit, a light thinning or a patch of retained habitat on the map and see at once what the check says. Sketches are marked as sketches in the package.</p></div>
 <div class="card planned"><p class="chip planned">Planned</p><h3>Drawing a landscape from nothing</h3><p>Sketching streams, cores, roads and parcels on a blank map is not built yet, and this page shows no aerial imagery. Until then, map the land in the <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> or any GIS and open the package here.</p></div>
 </div>

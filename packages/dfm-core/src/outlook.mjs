@@ -82,6 +82,15 @@
 //       how much records no age. Age is reported, never condition.
 //   CM6 Additive: these records are never read by the check, the spine network, the projection,
 //       climate routes or the frontier.
+//   PS1 Parcel shares list every parcel once, in ID order, with its area, the kept ground inside it
+//       (retained habitat and core areas, as mapped, before any treatment), the spine inside it
+//       (features marked spine: true when any are; else all retained habitat) and its consent.
+//   PS2 share is kept ground over parcel area. With params.retainedShareBand ([min, max], shares
+//       between 0 and 1, with retainedShareBandSource) each parcel and the total also report
+//       'below', 'within' or 'above'. Without it no band is judged.
+//   PS3 The total is measured on the union of the parcels, so ground two parcels share is counted
+//       once; where parcels overlap by more than 1 m² a warning names how many do.
+//   PS4 Additive, and structure only: nothing here says what a share is worth or costs.
 //   I7, I8 Invalid inputs return 'incomplete' with reasons; results are deterministic.
 
 import * as turf from './turf.mjs';
@@ -634,6 +643,55 @@ export function commitmentTerms(input) {
         'An instrument and a term are as recorded. Whether an instrument binds, and what it permits, is for the parties and their counsel; this function reads no document.',
         'Old-growth age means a recorded age at or above the threshold, or recorded remnant status. Old-growth condition needs field evidence.',
         gapOf(p) ? `Structural connectivity at the minimum width, with stepping stones up to ${gapOf(p)} m apart; not species movement or genetics.` : 'Structural connectivity at the minimum width only; not species movement or genetics.',
+      ],
+    };
+  } catch (e) {
+    return {...base, status: 'incomplete', reasons: [`Geometry engine error: ${e.message}`], warnings: [...new Set(warnings)]};
+  }
+}
+
+/**
+ * What the mapped spine asks of each parcel (PS1-PS4): its area, the kept ground and the spine
+ * inside it, and the share of the parcel that is kept.
+ * @param {object} input - connectivity input with parcels. Optional params.retainedShareBand
+ *   ([min, max]) with params.retainedShareBandSource.
+ */
+export function parcelShares(input) {
+  const base = begin(OUTLOOK_VERSION, input);
+  const {errors, warnings} = validateBase(input);
+  const p = input?.params ?? {}, band = p.retainedShareBand ?? null;
+  if (!errors.length) {
+    if (!(input.parcels ?? []).length) errors.push('Parcels are required to report what the spine asks of each.');
+    if (band != null) {
+      if (!(Array.isArray(band) && band.length === 2 && band.every(Number.isFinite) && band[0] >= 0 && band[1] <= 1 && band[0] < band[1])) errors.push('params.retainedShareBand must be [min, max] with 0 <= min < max <= 1, such as [0.2, 0.3].');
+      if (!hasText(p.retainedShareBandSource)) errors.push('params.retainedShareBandSource must record where the band comes from.');
+    }
+  }
+  if (errors.length) return {...base, status: 'incomplete', reasons: errors, warnings};
+  try {
+    const parcels = input.parcels.slice().sort(byId);
+    const marked = input.retained.filter(f => f.properties?.spine === true);
+    if (!marked.length && input.retained.length) warnings.push('No retained feature is marked spine: true, so all retained habitat counts as spine.');
+    const spine = union(marked.length ? marked : input.retained);
+    const kept = union([...input.retained, ...input.coreAreas]);
+    const m2 = g => Math.round(areaM2(g));
+    const place = share => (band == null ? {} : {band: share < band[0] ? 'below' : share > band[1] ? 'above' : 'within'});
+    const list = parcels.map(f => {
+      const area = m2(f), keptM2 = Math.min(area, m2(kept ? intersect(kept, f) : null)), share = area ? keptM2 / area : 0;
+      return {parcel: id(f), consent: f.properties?.consent === 'covered' ? 'covered' : 'none', areaM2: area, keptM2, spineM2: Math.min(area, m2(spine ? intersect(spine, f) : null)), workingM2: area - keptM2, share, ...place(share)};
+    });
+    const all = union(parcels), allM2 = m2(all), allKept = Math.min(allM2, m2(kept ? intersect(kept, all) : null));
+    const overlapM2 = list.reduce((t, e) => t + e.areaM2, 0) - allM2;
+    if (overlapM2 > Math.max(1, parcels.length)) warnings.push(`Parcels overlap by about ${overlapM2.toLocaleString('en-US')} m² in all; shared ground is counted in each parcel and once in the total.`);
+    const share = allM2 ? allKept / allM2 : 0;
+    return {
+      ...base, status: 'ok', reasons: [], warnings: [...new Set(warnings)],
+      parameters: band == null ? {} : {retainedShareBand: band, retainedShareBandSource: p.retainedShareBandSource},
+      parcels: list,
+      total: {parcels: list.length, areaM2: allM2, keptM2: allKept, spineM2: Math.min(allM2, m2(spine ? intersect(spine, all) : null)), workingM2: allM2 - allKept, share, ...place(share)},
+      limitations: [
+        'Kept ground is retained habitat and core areas as mapped, before any treatment unit; areas are geodesic, rounded to the square meter.',
+        'A share is ground, not value: it says nothing of timber volume, access, or what keeping the ground costs or earns.',
       ],
     };
   } catch (e) {

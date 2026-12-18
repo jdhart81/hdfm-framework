@@ -1,5 +1,19 @@
 # Releases
 
+## What the spine asks of each owner; a plan appendix and an invitation on paper
+
+Engine (dfm-core, unreleased 0.4.0):
+
+- `parcelShares(input)` (PS1 to PS4): each parcel's area, the kept ground and spine inside it, the working ground left and the share kept; with `params.retainedShareBand` each parcel and the total are placed below, within or above it. Additive. 4 new engine tests (171 in all).
+- On the fictional watershed the landscape keeps 22 percent, inside a 20 to 30 percent band, while three central holdings keep 31 to 38 percent: a spine follows the streams and does not fall evenly on owners.
+
+Open your own landscape:
+
+- "What it asks of each owner": the engine's shares in a table, against the file's own band or the DFM design band (named as a design choice, not a tested threshold).
+- "Print the plan appendix": the result, map, reasons, units, parameters with sources, receipt, limits and signature lines, for a forester to attach to a management plan.
+- "Print an invitation for the next owner": a one-page plain-language ask for the holding the build-out order names next, with the map, what joining would complete, what it would ask of that owner, what nobody can promise, and questions worth asking.
+- 44 site tests (1 new).
+
 ## Site: open your own landscape
 
 - New page `/studio/open/`: choose or drop a DFM Landscape Package and the page draws it and runs the engine on it in the browser: the corridor check, a spine drafted from the file's stream and link lines, weak points, climate routes, the next holdings to invite and commitment terms. Treatment units can be taken in and out of the plan and each parcel's consent and commitment changed; the changed package, the check result and its receipt download from the page.

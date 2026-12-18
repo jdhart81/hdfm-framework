@@ -52,6 +52,7 @@ nav: format
 <tr><td><code>milestoneYears</code></td><td>Projections</td><td>Up to 12 years to project, from <code>ageAsOfYear</code> on</td></tr>
 <tr><td><code>nativeShareMin</code>, <code>nativeShareSource</code></td><td>Projections</td><td>The share of native species, from 0 to 1, that habitat must record to count at old-growth age. Habitat with no recorded <code>native_share</code> never counts. Leave it unset to project by age alone</td></tr>
 <tr><td><code>coreTempSource</code></td><td>Climate routes</td><td>Where the <code>temp_c</code> values of cores and exits come from, such as a 30-year climate normal</td></tr>
+<tr><td><code>retainedShareBand</code>, <code>retainedShareBandSource</code></td><td>Parcel shares</td><td>The share of a holding to keep as retained habitat and cores, as [min, max], such as [0.2, 0.3]. Each parcel is reported below, within or above it. The check never reads it</td></tr>
 <tr><td><code>climateWarmingC</code>, <code>climateSource</code></td><td>Climate routes</td><td>The warming to plan for: a route must reach a core or exit at least this much cooler</td></tr>
 </tbody>
 </table>

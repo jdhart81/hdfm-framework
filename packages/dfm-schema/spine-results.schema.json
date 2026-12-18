@@ -985,6 +985,137 @@
           }
         }
       }
+    },
+    "parcelShares": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/common"
+        }
+      ],
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parameters",
+          "parcels",
+          "total",
+          "limitations"
+        ]
+      },
+      "properties": {
+        "parameters": {
+          "type": "object"
+        },
+        "parcels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "parcel",
+              "consent",
+              "areaM2",
+              "keptM2",
+              "spineM2",
+              "workingM2",
+              "share"
+            ],
+            "properties": {
+              "parcel": {
+                "type": "string"
+              },
+              "consent": {
+                "enum": [
+                  "covered",
+                  "none"
+                ]
+              },
+              "areaM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "keptM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "spineM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "workingM2": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "share": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "band": {
+                "enum": [
+                  "below",
+                  "within",
+                  "above"
+                ]
+              }
+            }
+          }
+        },
+        "total": {
+          "type": "object",
+          "required": [
+            "parcels",
+            "areaM2",
+            "keptM2",
+            "spineM2",
+            "workingM2",
+            "share"
+          ],
+          "properties": {
+            "parcels": {
+              "type": "integer"
+            },
+            "areaM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "keptM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "spineM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "workingM2": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "share": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "band": {
+              "enum": [
+                "below",
+                "within",
+                "above"
+              ]
+            }
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
     }
   }
 }

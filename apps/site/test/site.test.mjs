@@ -809,6 +809,7 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
   for (const id of ['open-app', 'o-file', 'o-examples', 'o-facts', 'o-plan', 'o-draft', 'o-draft-row', 'o-draft-hint', 'o-units', 'o-units-box', 'o-parcels', 'o-parcels-box', 'o-drop', 'o-svg', 'o-caption',
     'o-status', 'o-status-word', 'o-status-note', 'o-stage', 'o-reasons', 'o-warnings', 'o-warnings-box', 'o-results', 'o-links', 'o-links-note', 'o-area', 'o-area-note', 'o-timeline', 'o-engine', 'o-checksum',
     'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
+    'o-ask-shares', 'o-owners', 'o-owners-lede', 'o-owners-table', 'o-owners-body', 'o-owners-note', 'o-appendix', 'o-invite', 'o-print-invite',
     ...['network', 'climate', 'frontier', 'commitments'].flatMap(w => [`o-ask-${w}`, `o-${w}-box`, `o-${w}`, `o-${w}-note`])])
     assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
   for (const file of ['open.js', 'own-engine.js', 'map-fit.js', 'studio-worker.js']) {
@@ -882,4 +883,39 @@ test('the stylesheet\'s braces balance, so no rule is silently dropped', async (
     assert.ok(depth <= 3, `styles.css line ${line}: nested deeper than expected`);
   }
   assert.equal(depth, 0, 'styles.css: a block is left open');
+});
+
+test('what the spine asks of each owner: shares from the engine against the design band, and sheets that claim no more', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const S = await import(path.join(siteRoot, 'src', 'js', 'system-engine.js'));
+  const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
+  const lines = O.runOwn(O.readPackage(JSON.stringify(EXAMPLES[0].package), engine).input, engine);
+  const sh = S.runShares(lines.input, engine);
+  assert.equal(sh.status, 'ok');
+  // The landscape is inside the design band while three owners are asked for more than it.
+  assert.deepEqual([sh.band, sh.bandFromFile, sh.total.band, Math.round(sh.total.share * 100)], [[0.2, 0.3], false, 'within', 22]);
+  assert.deepEqual(sh.parcels.filter(p => p.band === 'above').map(p => [p.parcel, Math.round(p.share * 100)]), [['woodlot-1', 31], ['woodlot-2', 38], ['woodlot-3', 33]]);
+  assert.match(sh.bandSource, /a design choice, not a tested threshold/);
+  // A band the file records is used instead of the page's.
+  const own = S.runShares({...lines.input, params: {...lines.input.params, retainedShareBand: [0, 0.5], retainedShareBandSource: 'Co-op policy'}}, engine);
+  assert.deepEqual([own.bandFromFile, own.bandSource, own.parcels.filter(p => p.band !== 'within').length], [true, 'Co-op policy', 0]);
+  // The owner named next is in the table, so an invitation can say what is asked of them.
+  const next = S.runFrontier(lines.input, engine).frontier[0].parcel;
+  const mine = sh.parcels.find(p => p.parcel === next);
+  assert.deepEqual([next, Math.round(mine.share * 100), mine.band], ['woodlot-4', 27, 'within']);
+
+  // The printed sheets: built from results, with the limits on them and nothing sold or promised.
+  const src = await readFile(path.join(siteRoot, 'src', 'js', 'open.js'), 'utf8');
+  assert.match(src, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that the plan meets any regulation/);
+  assert.match(src, /What nobody can promise you/);
+  assert.match(src, /A structural map, not a survey and not an offer/);
+  assert.match(src, /The line on the map is a proposal/);
+  assert.doesNotMatch(src, /guarantee|certif|proven|[€£]\d|\$\d{2,}/i);
+  const css = await readFile(path.join(siteRoot, 'src', 'styles.css'), 'utf8');
+  assert.match(css, /\.print-sheet\{display:none\}/, 'sheets never show on screen');
+  assert.match(css, /\.button\[hidden\]\{display:none\}/, 'a hidden button is hidden');
+  const h = html['studio/open/index.html'];
+  assert.match(h, /<article id="o-appendix" class="print-sheet" aria-hidden="true"><\/article>/);
+  assert.match(h, /<article id="o-invite" class="print-sheet" aria-hidden="true"><\/article>/);
 });

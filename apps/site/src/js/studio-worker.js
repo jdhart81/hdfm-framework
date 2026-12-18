@@ -2,7 +2,7 @@
 // main thread. Every pass/fail, link, weak point, route and area comes from dfm-core through
 // system-engine.js; nothing here recomputes it. Nothing leaves the browser.
 import * as engine from '../vendor/dfm-engine.js';
-import {runDesign, runNetwork, runClimate, runFrontier, runCommitments, widthSweep} from './system-engine.js';
+import {runDesign, runNetwork, runClimate, runFrontier, runCommitments, runShares, widthSweep} from './system-engine.js';
 import {readPackage, planOf, applyPlan, runOwn, receiptFor, draftsByDefault} from './own-engine.js';
 import {EXAMPLES} from '../vendor/dfm-examples.js';
 
@@ -49,6 +49,7 @@ self.onmessage = ({data}) => {
         if (w === 'climate') post({type: 'climate', climate: runClimate(own.input, own.result, engine)});
         if (w === 'frontier') post({type: 'frontier', frontier: runFrontier(own.input, engine)});
         if (w === 'commitments') post({type: 'commitments', commitments: runCommitments(own.input, engine)});
+        if (w === 'shares') post({type: 'shares', shares: runShares(own.input, engine)});
       }
       post({type: 'done'});
       return;

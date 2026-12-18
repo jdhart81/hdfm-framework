@@ -127,3 +127,16 @@ export function runCommitments(input, engine) {
   return {status: 'ok', engine: c.engine, warnings: c.warnings, asOf: c.parameters.ageAsOfYear, oldGrowthAgeYears: c.parameters.oldGrowthAgeYears,
     parcels: c.parcels.filter(p => p.status !== 'none'), timeline: c.timeline, summary: c.summary};
 }
+
+/** The design band the pages compare a share with when a file records none of its own. */
+export const DESIGN_BAND = {retainedShareBand: [0.2, 0.3], retainedShareBandSource: 'DFM design band of 20 to 30 percent of the land (dendriticforest.com/why/): a design choice, not a tested threshold'};
+/**
+ * What the spine asks of each parcel: area, kept ground, working ground and the share kept, placed
+ * against the file's own band or the DFM design band. Every figure is dfm-core's parcelShares.
+ */
+export function runShares(input, engine) {
+  const own = input.params?.retainedShareBand != null;
+  const r = engine.parcelShares(own ? input : {...input, params: {...input.params, ...DESIGN_BAND}});
+  if (r.status !== 'ok') return {status: r.status, reasons: r.reasons};
+  return {status: 'ok', engine: r.engine, warnings: r.warnings, band: r.parameters.retainedShareBand, bandSource: r.parameters.retainedShareBandSource, bandFromFile: own, parcels: r.parcels, total: r.total};
+}

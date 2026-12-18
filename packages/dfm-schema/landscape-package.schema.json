@@ -173,6 +173,20 @@
           "description": "Where the native status of planted species comes from, such as a state flora or the USDA PLANTS database. When set, every restoration planting permitted inside corridors and cores must list its species.",
           "type": "string",
           "minLength": 1
+        },
+        "retainedShareBand": {
+          "description": "[min, max] share of a holding to keep as retained habitat and cores, such as [0.2, 0.3]. Read only by parcelShares.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "retainedShareBandSource": {
+          "type": "string"
         }
       },
       "description": "Parameters with a recorded source for every width, age and temperature that changes a result.",
