@@ -1129,3 +1129,19 @@ test('a first-time visitor is told the idea in plain words before any term is us
   assert.match(primer, /has not been tested in the field/);
   assert.doesNotMatch(primer, /guarantee|proven|certif/i);
 });
+
+test('the design pages hand a finished design to VergeCommon as a file the owner carries', () => {
+  for (const page of ['studio/index.html', 'studio/open/index.html']) {
+    const h = html[page];
+    const box = h.slice(h.indexOf('class="handoff"'), h.indexOf('</aside>', h.indexOf('class="handoff"')));
+    assert.ok(box.length > 200, page);
+    assert.match(box, /It stays on your device; this page sends nothing/);
+    assert.match(box, /Draw corridor layers/);
+    assert.match(box, /Links the engine proposed arrive still marked proposed/);
+    assert.match(box, /woodlots and consent, which each owner records there for their own land/);
+    assert.ok(box.includes('href="https://vergecommon.com/woodland/"') && box.includes('href="https://vergecommon.com/try"'), page);
+    // S7: the handoff is a download, never a link that carries the design.
+    assert.doesNotMatch(box, /vergecommon\.com\/[^"]*[?#]/);
+    assert.doesNotMatch(box, /committed|guarantee|certif/i);
+  }
+});

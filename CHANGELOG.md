@@ -1,5 +1,11 @@
 # Releases
 
+## Continue in VergeCommon
+
+- The Design Studio and "Open your own landscape" end with "Take this design to your neighbors": download the Landscape Package, open a woodland project on VergeCommon, upload it in Draw corridor layers. It says what comes across and what does not (woodlots and consent are recorded there by each owner; a lake with an island must be redrawn). The handoff is a file the owner carries; no link carries a design.
+- VergeCommon's repository now runs packages written by this page through its importer in CI (its `tests/dfm-site-handoff.test.mjs`): every link kind imports, the check links the same core areas, and proposed loops arrive marked proposed.
+- 50 site tests (1 new).
+
 ## A first screen for someone who has never heard of this
 
 - The home page's opening paragraph now names the problem (old forest in scattered patches) and explains the project's own name ("dendritic": branching the way a river does) before any term is used.
