@@ -526,7 +526,7 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
         const search = model ? searchDisturbances(model, {rhoM: rho, minWidthM: mw, pairs: linked, scale, budget: cutBudget}) : null;
         if (search?.exhausted) {
           cutsTested = search.tested;
-          warnings.push(`The disturbance search needs more than ${cutBudget} cuts at this size, so robustness is not reported. Analyze one watershed at a time, or raise the cut budget.`);
+          warnings.push(`The disturbance search needs more than ${cutBudget} test disturbances at this size, so robustness is not reported. Analyze one watershed at a time, or raise the budget (cutBudget).`);
         } else if (search) {
           robustnessTested = search.tested > 0 || !model.baseline.size;
           if (!robustnessTested) warnings.push('No disturbance position could be tested, so robustness is not reported.');

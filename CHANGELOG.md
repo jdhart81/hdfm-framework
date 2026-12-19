@@ -1,5 +1,17 @@
 # Releases
 
+## A first screen for someone who has never heard of this
+
+- The home page's opening paragraph now names the problem (old forest in scattered patches) and explains the project's own name ("dendritic": branching the way a river does) before any term is used.
+- New section "The idea in one minute", ahead of everything else: the problem, the idea, the deal for the owner, what the software does; a glossary of the eight words the site leans on (old growth, core area, corridor, spine, link, weak point, loop, consent); and a next step for each kind of visitor. A landowner's next step is VergeCommon's no-account try.
+- 49 site tests (1 new).
+
+## dfm-core 0.4.0, ready to publish
+
+- One wording change before release: the network analysis's budget warning says "test disturbances", not "cuts". On a client's page "cut" reads as logging (VergeCommon's alignment doc, gap 10).
+- VergeCommon vendors this exact `npm pack` (sha256 `bbfda2404c016cd7887e4650f94a478f49755e2c5ed9a59f6fd149270ce1e226`) from its `engine/dfm-core-0.4.0` branch.
+- Not yet on npm. `dfm-mcp` still depends on the published 0.3.0, so the agent server does not offer commitment terms, owner shares, lines from elevation or loops until 0.4.0 is published.
+
 ## Loops by rule
 
 Engine (dfm-core, unreleased 0.4.0):
