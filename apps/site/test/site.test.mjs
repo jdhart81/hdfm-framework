@@ -1145,3 +1145,17 @@ test('the design pages hand a finished design to VergeCommon as a file the owner
     assert.doesNotMatch(box, /committed|guarantee|certif/i);
   }
 });
+
+test('the design pages say in plain words what is on the screen before any control is used', () => {
+  const studio = html['studio/index.html'], open = html['studio/open/index.html'];
+  for (const h of [studio, open]) {
+    const box = h.slice(h.indexOf('class="plain-words"'), h.indexOf('</details>', h.indexOf('class="plain-words"')));
+    assert.ok(h.indexOf('class="plain-words"') > 0 && h.indexOf('class="plain-words"') < h.indexOf('<section id='), 'in the page head, before the tool');
+    assert.ok(box.includes('href="/#new-here"'));
+    assert.doesNotMatch(box, /guarantee|proven|certif/i);
+  }
+  assert.match(studio, /if this harvest goes ahead, are the old-forest patches still joined\?/);
+  for (const term of ['core areas', 'corridors', 'spine']) assert.match(studio, new RegExp(`<strong>${term}</strong>`));
+  assert.match(open, /<strong>No such file\?<\/strong> Most people do not have one\./);
+  assert.ok(open.includes('href="https://vergecommon.com/try"'));
+});
