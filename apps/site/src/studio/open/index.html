@@ -17,12 +17,24 @@ scripts: /js/open.js
 
 <div class="studio-controls">
 <h2 class="panel-title">1. Open a file</h2>
-<label for="o-file">A Landscape Package (.json)</label>
-<input type="file" id="o-file" accept=".json,.geojson,application/json,application/geo+json">
-<p class="hint">Or drop the file on the map. Files from the mapping workspace, VergeCommon and the agent server open as they are.</p>
+<label for="o-file">A Landscape Package (.json), or an elevation grid (.asc)</label>
+<input type="file" id="o-file" accept=".json,.geojson,.asc,.txt,application/json,application/geo+json,text/plain">
+<p class="hint">Or drop the file on the map. Packages from the mapping workspace, VergeCommon and the agent server open as they are. With nothing mapped yet, open an elevation grid (Esri ASCII, in WGS84 degrees) and the engine finds the streams, ridges and saddles itself.</p>
 <p class="hint" id="o-examples-label">No file to hand? Open a fictional one, on any kind of ground:</p>
 <div class="presets" id="o-examples" aria-labelledby="o-examples-label"></div>
 <dl class="file-facts" id="o-facts" hidden></dl>
+<fieldset class="commitments" id="o-elev-box" hidden>
+<legend>Lines from elevation</legend>
+<label for="o-elev-area">A stream starts where this much land drains <output id="o-elev-area-out" for="o-elev-area">15 ha</output></label>
+<input type="range" id="o-elev-area" min="0" max="7" step="1" value="3">
+<label for="o-elev-saddles">Saddle links between neighboring headwaters <output id="o-elev-saddles-out" for="o-elev-saddles">3</output></label>
+<input type="range" id="o-elev-saddles" min="0" max="10" step="1" value="3">
+<label class="check"><input type="checkbox" id="o-elev-ridges" checked> Ridge lines</label>
+<p class="hint" id="o-elev-note" role="status" aria-live="polite"></p>
+<p class="hint agree" id="o-elev-agree" role="status" aria-live="polite" hidden></p>
+<ul id="o-elev-warnings" class="reasons" hidden></ul>
+<p class="hint">These settings are yours, and the package records them as chosen here. Compare the lines with mapped streams or the ground: a grid misses culverts, ditches and small brooks, and on flat land the lines follow the fill more than the ground.</p>
+</fieldset>
 
 <div id="o-plan" hidden>
 <h2 class="panel-title">2. Change the plan</h2>
@@ -42,6 +54,7 @@ scripts: /js/open.js
 <button type="button" id="o-sketch-harvest">Sketch a harvest unit</button>
 <button type="button" id="o-sketch-light">Sketch a light thinning</button>
 <button type="button" id="o-sketch-retained">Sketch retained habitat</button>
+<button type="button" id="o-sketch-core">Sketch a core area</button>
 </div>
 <p class="hint">Test a cut, or a patch you would keep, before you propose it. The map comes into view and its corners are placed there.</p>
 <ul id="o-sketches" class="commit-list units"></ul>
@@ -80,6 +93,7 @@ scripts: /js/open.js
 <span class="key k-loss">Corridor lost</span>
 <span class="key k-weak">Weak point</span>
 <span class="key k-sketch">Sketched here</span>
+<span class="key k-mapped" id="o-key-mapped" hidden>Stream mapped by the state</span>
 <span class="caption-note" id="o-caption">The map is drawn by this page from the file.</span>
 </figcaption>
 </figure>
@@ -164,11 +178,12 @@ scripts: /js/open.js
 
 <section id="open-notes">
 <h2>What this page does and does not do</h2>
-<div class="cards four">
+<div class="cards five">
 <div class="card"><p class="chip live">Available</p><h3>Reads a Landscape Package</h3><p>Core areas, retained habitat, roads, water, crossings, treatment units, parcels and spine lines, in WGS84, up to about 50 km across. <a href="/data-format/">The data format</a> lists every layer and property.</p></div>
 <div class="card"><p class="chip live">Available</p><h3>Runs the engine on it</h3><p>The corridor check, a spine drafted from your stream lines, weak points, climate routes, the next holdings to invite, commitment terms and what the spine asks of each owner. Every answer carries a receipt, and the plan prints as an appendix a forester can attach.</p></div>
 <div class="card"><p class="chip live">Available</p><h3>Sketches a plan onto it</h3><p>Sketch a harvest unit, a light thinning or a patch of retained habitat on the map and see at once what the check says. Sketches are marked as sketches in the package.</p></div>
-<div class="card planned"><p class="chip planned">Planned</p><h3>Drawing a landscape from nothing</h3><p>Sketching streams, cores, roads and parcels on a blank map is not built yet, and this page shows no aerial imagery. Until then, map the land in the <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> or any GIS and open the package here.</p></div>
+<div class="card"><p class="chip live">Available, experimental</p><h3>Finds the lines from elevation</h3><p>Open an elevation grid for ground nobody has mapped and the engine reads the streams and their order, the ridge lines and the saddle links off the terrain. Sketch the core areas you want joined and the check runs. On real Vermont ground its streams match about three quarters of the mapped stream length; <a href="/method/#terrain">see the comparison</a>.</p></div>
+<div class="card planned"><p class="chip planned">Planned</p><h3>Roads, parcels and imagery</h3><p>Roads, water and ownership still come from a file: this page shows no aerial imagery and does not draw them. Map them in the <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> or any GIS and open the package here.</p></div>
 </div>
 <p class="small">Your file stays on your device. Keep real landowner data out of public issue trackers and shared links: this page puts nothing about your file in its address. Want a reviewed check on a real ownership? <a href="https://viridisconservation.com/organizations">Bring a landscape to Viridis.</a></p>
 </section>

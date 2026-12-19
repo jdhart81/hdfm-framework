@@ -11,6 +11,7 @@
     "serve": "node scripts/serve.mjs",
     "vendor:engine": "node scripts/vendor-engine.mjs",
     "vendor:globe": "node scripts/vendor-globe.mjs",
+    "vendor:terrain": "node scripts/vendor-terrain.mjs",
     "figure:layouts": "node scripts/layout-figure.mjs",
     "figure:system": "node scripts/system-figure.mjs"
   },

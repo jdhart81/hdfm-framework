@@ -803,12 +803,12 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
   // The page: says where the file goes, offers every choice the script binds, and makes no request.
   const h = html['studio/open/index.html'];
   assert.match(h, /It is not uploaded: the site's security policy lets its scripts send nothing anywhere/);
-  assert.match(h, /Sketching streams, cores, roads and parcels on a blank map is not built yet, and this page shows no aerial imagery/);
+  assert.match(h, /Roads, water and ownership still come from a file: this page shows no aerial imagery and does not draw them/);
   assert.match(h, /A sketch is as accurate as your hand on this map\. It is marked as sketched in the package, and is no substitute for a surveyed boundary/);
   assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
   for (const id of ['open-app', 'o-file', 'o-examples', 'o-facts', 'o-plan', 'o-draft', 'o-draft-row', 'o-draft-hint', 'o-units', 'o-units-box', 'o-parcels', 'o-parcels-box', 'o-drop', 'o-svg', 'o-caption',
     'o-status', 'o-status-word', 'o-status-note', 'o-stage', 'o-reasons', 'o-warnings', 'o-warnings-box', 'o-results', 'o-links', 'o-links-note', 'o-area', 'o-area-note', 'o-timeline', 'o-engine', 'o-checksum',
-    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
+    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-core', 'o-elev-box', 'o-elev-area', 'o-elev-area-out', 'o-elev-saddles', 'o-elev-saddles-out', 'o-elev-ridges', 'o-elev-note', 'o-elev-agree', 'o-key-mapped', 'o-elev-warnings', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
     'o-ask-shares', 'o-owners', 'o-owners-lede', 'o-owners-table', 'o-owners-body', 'o-owners-note', 'o-appendix', 'o-invite', 'o-print-invite',
     ...['network', 'climate', 'frontier', 'commitments'].flatMap(w => [`o-ask-${w}`, `o-${w}-box`, `o-${w}`, `o-${w}-note`])])
     assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
@@ -965,10 +965,108 @@ test('any topography: each terrain example opens, drafts and checks in the page\
   // The page's captions are these findings, and it says what is not built.
   const h = html['method/index.html'];
   for (const [name, carries, found] of Object.values(TERRAIN_NOTES)) for (const text of [name, carries, found]) assert.ok(h.includes(text), text);
-  assert.match(h, /The engine does not read elevation and find a landscape's streams and ridges itself/);
+  assert.match(h, /Given a grid of elevations, the engine reads the lines off the terrain itself/);
+  assert.match(h, /on flat land the lines follow the fill more than the ground, which the result reports/);
+  assert.match(h, /Roads, open water, ownership and the old growth itself are not read from elevation/);
   assert.match(h, /It records why the line is there\. It never changes how the link is tested/);
   assert.match(html['index.html'], /<a href="\/method\/#terrain">/);
   // The invitation describes the land in the file's own terms, not as stream country.
   const src = await readFile(path.join(siteRoot, 'src', 'js', 'open.js'), 'utf8');
   assert.doesNotMatch(src, /along the streams and ridges|follows the streams/);
+});
+
+test('lines from elevation on the open page: an Esri grid is read, the engine finds the lines, and sketched cores make it checkable', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const M = (2 * Math.PI * 6371008.8) / 360;
+  // The fictional hills, written out as the .asc a GIS would export, come back as the same grid.
+  const hills = O.fictionalHills(60, 30);
+  const asc = g => `ncols ${g.cols}\nnrows ${g.rows}\nxllcorner ${g.west}\nyllcorner ${g.south}\ncellsize ${g.cellDeg}\nNODATA_value -9999\n` + Array.from({length: g.rows}, (_, r) => g.values.slice(r * g.cols, (r + 1) * g.cols).join(' ')).join('\n') + '\n';
+  const read = O.parseAsciiGrid(asc(hills));
+  assert.equal(read.status, 'ok', read.reasons?.join(' '));
+  assert.deepEqual([read.grid.cols, read.grid.rows, read.coarsened], [60, 60, 1]);
+  assert.ok(read.grid.values.every((v, i) => Math.abs(v - hills.values[i]) < 0.06));
+  // xllcenter grids, CRLF line ends and lower-case headers read the same.
+  const centered = O.parseAsciiGrid(asc(hills).replace('xllcorner 0', `XLLCENTER ${hills.cellDeg / 2}`).replace('yllcorner 0', `YLLCENTER ${hills.cellDeg / 2}`).replace(/\n/g, '\r\n'));
+  assert.equal(centered.status, 'ok');
+  assert.ok(Math.abs(centered.grid.west) < 1e-12 && Math.abs(centered.grid.south) < 1e-12);
+  // What cannot be read says why.
+  const why = text => { const r = O.parseAsciiGrid(text); assert.equal(r.status, 'unreadable'); return r.reasons.join(' '); };
+  assert.match(why(''), /empty/);
+  assert.match(why('{"dfm_package": "1.0"}'), /not an Esri ASCII grid/);
+  assert.match(why('ncols 3\nnrows 3\nxllcorner 500000\nyllcorner 4900000\ncellsize 30\n1 2 3 4 5 6 7 8 9\n'), /projected coordinates.*WGS84 longitude and latitude \(EPSG:4326\)/);
+  assert.match(why('ncols 3\nnrows 3\nxllcorner 0\nyllcorner 0\ncellsize 0.001\n1 2 3 4 5\n'), /holds only 5 values/);
+  assert.match(why('ncols 3000\nnrows 3000\nxllcorner 0\nyllcorner 0\ncellsize 0.0001\n'), /at most four million cells/);
+  // A grid too large for the page is averaged down, and the north edge stays where it was.
+  const big = {...O.fictionalHills(420, 10)}, coarse = O.parseAsciiGrid(asc(big));
+  assert.equal(coarse.status, 'ok');
+  assert.deepEqual([coarse.grid.cols, coarse.grid.rows, coarse.coarsened], [210, 210, 2]);
+  assert.ok(coarse.grid.cols * coarse.grid.rows <= O.PAGE_MAX_CELLS);
+  assert.ok(Math.abs((coarse.grid.south + coarse.grid.rows * coarse.grid.cellDeg) - (big.south + big.rows * big.cellDeg)) < 1e-12);
+
+  // The landscape the page builds from the example: lines and nothing else, with its settings recorded.
+  const land = O.elevationLandscape(O.fictionalHills(), {}, engine, 'Fictional hills');
+  assert.equal(land.status, 'ok');
+  assert.deepEqual([land.counts.coreAreas, land.counts.parcels, land.counts.retained], [0, 0, 0]);
+  assert.ok(land.counts.streams > 10 && land.counts.connectors > 10);
+  assert.deepEqual(land.elevation.options, O.ELEVATION_DEFAULTS);
+  assert.equal(land.elevation.summary.saddles, O.ELEVATION_DEFAULTS.saddles);
+  assert.match(land.sources.streams.notes, /Streams where at least 15 ha drain\. Chosen on dendriticforest\.com for a first look/);
+  assert.match(land.input.params.minWidthSource, /record the width your own species and source call for/);
+  assert.equal(land.elevation.relief.shade.length, land.elevation.relief.cols * land.elevation.relief.rows);
+  assert.ok(land.elevation.relief.shade.every(v => v >= 0 && v <= 255));
+  // A coarser threshold draws fewer streams from the same ground.
+  assert.ok(O.elevationLandscape(O.fictionalHills(), {streamAreaHa: 100}, engine).counts.streams < land.counts.streams);
+  // With no core areas the check cannot run, and says what is missing; the spine is still drafted from the lines.
+  assert.equal(O.draftsByDefault(land.input), true);
+  const bare = O.runOwn(O.applyPlan(land.input), engine);
+  assert.equal(bare.draft.status, 'ok');
+  assert.equal(bare.result.status, 'incomplete');
+  assert.match(bare.result.reasons.join(' '), /At least two core areas are needed/);
+  // Two core areas sketched across the largest stream, at its two ends: the check runs and finds them linked along it.
+  const trunk = land.input.streams.reduce((a, b) => (b.properties.drainage_m2 > a.properties.drainage_m2 ? b : a)).geometry.coordinates;
+  const square = ([lon, lat], half = 90) => { const d = half / M; return [[lon - d, lat - d], [lon + d, lat - d], [lon + d, lat + d], [lon - d, lat + d]]; };
+  const added = [{kind: 'core', id: 'sketch-core-1', ring: square(trunk[0])}, {kind: 'core', id: 'sketch-core-2', ring: square(trunk.at(-1))}];
+  const cores = O.applyPlan(land.input, {added});
+  assert.deepEqual(cores.coreAreas.map(f => [f.properties.dfm_id, f.properties.core_class, f.properties.sketched]), [['sketch-core-1', 'old-growth-candidate', true], ['sketch-core-2', 'old-growth-candidate', true]]);
+  const linked = O.runOwn(cores, engine);
+  assert.deepEqual([linked.drafted, linked.result.status, linked.result.linkedAfter.length], [true, 'pass', 1]);
+  // The page offers the control for every setting it sends.
+  const h = html['studio/open/index.html'];
+  assert.match(h, /open an elevation grid \(Esri ASCII, in WGS84 degrees\) and the engine finds the streams, ridges and saddles itself/);
+  assert.match(h, /These settings are yours, and the package records them as chosen here/);
+});
+
+test('real ground: the bundled valley is read by the engine, compared with the state\'s mapped streams, and credited', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const {REAL_TERRAIN: T} = await import(path.join(siteRoot, 'src', 'vendor', 'real-terrain.js'));
+  assert.equal(T.grid.decimeters.length, T.grid.cols * T.grid.rows);
+  assert.ok(T.grid.cols * T.grid.rows <= O.PAGE_MAX_CELLS);
+  assert.ok(T.mapped.length > 20 && T.mapped.every(f => f.geometry.type === 'LineString' && f.geometry.coordinates.length >= 2));
+  // Public layers only, each named with where and when it was fetched; nothing about ownership.
+  assert.match(T.sources.elevation, /Terrain Tiles \(terrarium\), zoom 12, fetched \d{4}-\d\d-\d\d/);
+  assert.match(T.sources.mapped, /Vermont Center for Geographic Information, VT Hydrography Dataset/);
+  assert.match(T.sources.attribution, /USGS 3DEP/);
+  assert.deepEqual(Object.keys(T).sort(), ['about', 'grid', 'mapped', 'name', 'sources']);
+  const real = O.realTerrain(T);
+  const elevations = real.grid.values;
+  assert.ok(Math.min(...elevations) > 100 && Math.max(...elevations) < 1400, 'Vermont elevations in meters');
+  const land = O.elevationLandscape(real.grid, real.options, engine, real.name, real.compare);
+  assert.equal(land.status, 'ok');
+  const a = land.elevation.agreement;
+  // The page states these shares; the method page's "about three quarters" is the wider measurement in docs/TERRAIN_VALIDATION.md.
+  assert.deepEqual([a.toleranceM, Math.round(a.mappedFound * 100), Math.round(a.derivedOnMapped * 100)], [40, 71, 61]);
+  assert.ok(a.mappedKm > 15 && a.mappedKm < 30);
+  assert.equal(land.elevation.mapped, T.mapped);
+  // Lowering the threshold finds more of the mapped streams and puts less of the reading on them.
+  const fine = O.elevationLandscape(real.grid, {streamAreaHa: 5}, engine, real.name, real.compare).elevation.agreement;
+  assert.ok(fine.mappedFound > a.mappedFound && fine.derivedOnMapped < a.derivedOnMapped);
+  // Without a mapped layer there is nothing to compare, and nothing is claimed.
+  assert.equal(O.elevationLandscape(O.fictionalHills(), {}, engine).elevation.agreement, undefined);
+  const m = html['method/index.html'];
+  assert.match(m, /75 percent of mapped length found in a mountain valley, 74 percent on a lowland plain/);
+  assert.match(m, /Neither layer is the ground truth, and two boxes in one state is a start, not a validation/);
+  const doc = await readFile(path.join(siteRoot, '..', '..', 'docs', 'TERRAIN_VALIDATION.md'), 'utf8').catch(() => null);
+  if (doc) { assert.match(doc, /\| \*\*12 ha\*\* \| \*\*736\*\* \| \*\*5\*\* \| \*\*75%\*\* \| \*\*73%\*\* \|/); assert.match(doc, /\| \*\*5 ha\*\* \| \*\*1,814\*\* \| \*\*5\*\* \| \*\*74%\*\* \| \*\*75%\*\* \|/); }
 });
