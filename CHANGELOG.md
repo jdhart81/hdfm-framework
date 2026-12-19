@@ -1,5 +1,11 @@
 # Releases
 
+## Plain words on the design pages
+
+- The Design Studio opens with "What am I looking at?": what each shape on the map is, the one question the page answers, and where to start.
+- "Open your own landscape" opens with "What is this page for?": what a Landscape Package is, that most people do not have one, the examples, and VergeCommon's no-account try for land of your own.
+- 51 site tests (1 new).
+
 ## Continue in VergeCommon
 
 - The Design Studio and "Open your own landscape" end with "Take this design to your neighbors": download the Landscape Package, open a woodland project on VergeCommon, upload it in Draw corridor layers. It says what comes across and what does not (woodlots and consent are recorded there by each owner; a lake with an island must be redrawn). The handoff is a file the owner carries; no link carries a design.
