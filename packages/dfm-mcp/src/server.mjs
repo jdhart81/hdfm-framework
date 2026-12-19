@@ -1,8 +1,10 @@
 // Dendritic Forest Management as a local MCP server (stdio).
 //
 // Agents can check a harvest or treatment plan against a landscape's retained corridors,
-// draft the old-growth spine, test it as a network, project it forward, find climate
-// routes and list the next holdings that would extend it. Every analysis is the
+// draft the old-growth spine, test it as a network and propose loops for its weak points,
+// project it forward, find climate routes, list the next holdings that would extend it, report
+// what the spine asks of each parcel and how long its commitments last, and read stream and
+// ridge lines off an elevation grid. Every analysis is the
 // @viridisconservation/dfm-core engine, unchanged; this package only adds the protocol.
 //
 // Invariants (each tested in test/server.test.mjs):
@@ -42,7 +44,7 @@ const SOURCE = {
   repository: REPO,
   package: PKG.name,
   version: PKG.version,
-  engine: {connectivity: core.ENGINE_VERSION, spine: core.SPINE_VERSION, outlook: core.OUTLOOK_VERSION, landscapePackage: core.SCHEMA_VERSION},
+  engine: {connectivity: core.ENGINE_VERSION, spine: core.SPINE_VERSION, outlook: core.OUTLOOK_VERSION, loops: core.LOOPS_VERSION, terrain: core.TERRAIN_VERSION, landscapePackage: core.SCHEMA_VERSION},
   license: 'MIT',
   cite: `${REPO}/blob/main/CITATION.cff`,
   method: 'https://dendriticforest.com/',
@@ -154,7 +156,7 @@ export function buildServer() {
     description: 'What a DFM corridor check and the old-growth spine establish and do not establish, the input format, versions and how to cite.',
     inputSchema: {type: 'object', properties: {}, additionalProperties: false},
   }, async () => answer({
-    what: 'Checks a treatment or harvest plan against a landscape\'s retained corridors and reports which links between core areas it would break or pinch; drafts an old-growth spine along streams, valleys and ridges, tests it as a network and finds the next holdings that would extend it.',
+    what: 'Checks a treatment or harvest plan against a landscape\'s retained corridors and reports which links between core areas it would break or pinch; drafts an old-growth spine along streams, valleys and ridges, tests it as a network, proposes loops for its weak points, finds the next holdings that would extend it, reports what it asks of each parcel and how long its commitments last, and reads stream and ridge lines off an elevation grid where nothing is mapped.',
     input: 'DFM Landscape Package v1: one JSON object of WGS84 GeoJSON layers (parcels, coreAreas, retained, roads, water, crossings, treatments, optional streams, connectors, exits) with params.minWidthM and its source.',
     statuses: {pass: 'every link holds at the minimum width', fail: 'a link is lost, or a unit overlaps retained habitat without permission', incomplete: 'no result; see reasons', ok: 'spine analysis completed'},
     tools: [...server.tools.keys()],
@@ -253,6 +255,70 @@ export function buildServer() {
     return answer({landscape: name, status: r.status,
       summary: statusSummary(r, x => (x.frontier.length ? `${x.frontier.length} holding${x.frontier.length === 1 ? '' : 's'} would extend the committed spine; first: ${x.frontier[0].parcel}.` : 'No holding without consent touches the committed spine.')),
       result: trim(r, args.include_geometry)});
+  });
+
+  server.tool('propose_loops', {
+    title: 'Propose loops for the weak points',
+    description: `For each place where one disturbance would part two core areas, the shortest straight link around it, re-tested by the network analysis and kept only if it helps. Each proposal lists the parcels it crosses and their consent. A proposed link is a line to walk, not a route, and not a commitment. Several network runs: can take a minute. ${ONE_OF}`,
+    inputSchema: inputTool({
+      covered_only: {type: 'boolean', description: 'Only propose links that stay on parcels with covering consent (default false). Needs parcels.'},
+      max_links: {type: 'integer', minimum: 1, maximum: 8, description: 'Most links to propose (default 3).'},
+      max_trials: {type: 'integer', minimum: 1, maximum: 30, description: 'Most network re-tests to spend (default 10).'},
+    }),
+  }, async (args) => {
+    const {input, name} = await loadInput(args);
+    const r = await runInWorker('placeLoops', {...input, treatments: []}, {coveredOnly: args.covered_only ?? false, maxLinks: args.max_links ?? 3, maxTrials: args.max_trials ?? 10});
+    const result = args.include_geometry || !r.proposals ? r : {...r, proposals: r.proposals.map(({feature, ...p}) => ({...p, id: feature.properties.dfm_id, kind: feature.properties.kind})), geometryOmitted: 'Pass include_geometry: true for each link as GeoJSON.'};
+    return answer({landscape: name, status: r.status,
+      summary: statusSummary(r, x => (x.proposals.length
+        ? `${x.proposals.length} link${x.proposals.length === 1 ? '' : 's'} proposed: robust core pairs ${x.before.robustPairs} to ${x.after.robustPairs} of ${x.after.totalPairs}; ${x.after.singlePointsOfFailure} weak point${x.after.singlePointsOfFailure === 1 ? '' : 's'} left. Straight lines to walk, not routes.`
+        : x.before.singlePointsOfFailure ? `No link tried removed a weak point; ${x.unresolved.length} left, each with a reason.` : 'No single point of failure was found, so no loop is proposed.')),
+      result});
+  });
+
+  server.tool('owner_shares', {
+    title: 'What the spine asks of each parcel',
+    description: `For each parcel, the ground kept standing (retained habitat and core areas) and its share of the parcel, and the same for all parcels together. With params.retainedShareBand and its source, each share is placed below, within or above the band. Ground, not timber or value. ${ONE_OF}`,
+    inputSchema: inputTool(),
+  }, async (args) => {
+    const {input, name} = await loadInput(args);
+    const r = await runInWorker('parcelShares', input);
+    return answer({landscape: name, status: r.status,
+      summary: statusSummary(r, x => `${Math.round(x.total.share * 100)}% of the mapped parcels is kept standing (${x.total.parcels} parcel${x.total.parcels === 1 ? '' : 's'}); shares range from ${Math.round(Math.min(...x.parcels.map(p => p.share)) * 100)}% to ${Math.round(Math.max(...x.parcels.map(p => p.share)) * 100)}%.`),
+      result: trim(r, args.include_geometry)});
+  });
+
+  server.tool('commitment_terms', {
+    title: 'How long the commitments last',
+    description: `Reads each parcel's recorded instrument and term (consent_instrument, consent_term_years or consent_permanent, consent_ref) and reports which stretches are committed, consent-only or lapsed, when each term ends, and how much of the spine outlasts the years to old-growth age. An instrument is as recorded; no document is read. ${ONE_OF}`,
+    inputSchema: inputTool(),
+  }, async (args) => {
+    const {input, name} = await loadInput(args);
+    const r = await runInWorker('commitmentTerms', input);
+    return answer({landscape: name, status: r.status, summary: statusSummary(r, () => 'Commitment terms read as recorded; "committed" here means an instrument and a term are on record.'), result: trim(r, args.include_geometry)});
+  });
+
+  server.tool('lines_from_elevation', {
+    title: 'Read stream and ridge lines off an elevation grid',
+    description: 'Where nothing is mapped: stream lines with their Strahler order, ridge lines and saddle links from a grid of elevations (WGS84 degrees, north row first, at most 400,000 cells). The stream threshold must come with its source. Lines are a draft to check on the ground; elevation gives no roads, water, ownership or old growth. Give exactly one of grid or grid_path.',
+    inputSchema: {type: 'object', additionalProperties: false, required: ['stream_area_ha', 'stream_area_source'], properties: {
+      grid: {type: 'object', description: 'Elevation grid: {west, south, cellDeg, cols, rows, values (meters, north row first), nodata?}.'},
+      grid_path: {type: 'string', description: 'Path to a .json file on this machine holding that grid (read, never written).'},
+      stream_area_ha: {type: 'number', exclusiveMinimum: 0, description: 'Drainage area, in hectares, at which a stream begins.'},
+      stream_area_source: {type: 'string', description: 'Where that threshold comes from, such as a comparison with mapped streams nearby.'},
+      saddles: {type: 'integer', minimum: 0, maximum: 50, description: 'Most saddle links to return (default 0).'},
+      ridges: {type: 'boolean', description: 'Return ridge lines (default true).'},
+      ...withGeometry,
+    }},
+  }, async (args) => {
+    if ((args.grid === undefined) === (args.grid_path === undefined)) throw new ToolError('Give exactly one of grid or grid_path.');
+    const grid = args.grid ?? await readJsonFile(args.grid_path);
+    if (!grid || typeof grid !== 'object' || Array.isArray(grid)) throw new ToolError('grid must be a JSON object');
+    const r = await runInWorker('linesFromElevation', grid, {streamAreaM2: args.stream_area_ha * 1e4, streamAreaSource: args.stream_area_source, saddles: args.saddles ?? 0, ridges: args.ridges ?? true});
+    const strip = list => (args.include_geometry ? list : (list ?? []).map(f => ({properties: f.properties})));
+    return answer({status: r.status,
+      summary: statusSummary(r, x => `${x.summary.streams} stream line${x.summary.streams === 1 ? '' : 's'} to order ${x.summary.highestOrder}, ${x.summary.ridges} ridge line${x.summary.ridges === 1 ? '' : 's'}, ${x.summary.saddles} saddle link${x.summary.saddles === 1 ? '' : 's'}. A draft to check on the ground.`),
+      result: r.status === 'ok' ? {...r, streams: strip(r.streams), connectors: strip(r.connectors), ...(args.include_geometry ? {} : {geometryOmitted: 'Pass include_geometry: true for GeoJSON.'})} : r});
   });
 
   return server;

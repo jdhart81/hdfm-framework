@@ -1,5 +1,10 @@
 # Releases
 
+## dfm-core 0.4.0 on npm; dfm-mcp 0.2.0
+
+- `@viridisconservation/dfm-core` 0.4.0 was published to npm on 19 December 2026. The registry tarball has the SHA-256 both sites pin (`bbfda240...e226`).
+- dfm-mcp 0.2.0 depends on it and adds four read-only tools: `propose_loops`, `owner_shares`, `commitment_terms` and `lines_from_elevation`. Each relays the engine's result unchanged (tests compare against a direct engine call). 20 tests. Not yet published to npm or the MCP registry.
+
 ## Continue in VergeCommon
 
 - The Design Studio and "Open your own landscape" end with "Take this design to your neighbors": download the Landscape Package, open a woodland project on VergeCommon, upload it in Draw corridor layers. It says what comes across and what does not (woodlots and consent are recorded there by each owner; a lake with an island must be redrawn). The handoff is a file the owner carries; no link carries a design.
@@ -16,7 +21,7 @@
 
 - One wording change before release: the network analysis's budget warning says "test disturbances", not "cuts". On a client's page "cut" reads as logging (VergeCommon's alignment doc, gap 10).
 - VergeCommon vendors this exact `npm pack` (sha256 `bbfda2404c016cd7887e4650f94a478f49755e2c5ed9a59f6fd149270ce1e226`) from its `engine/dfm-core-0.4.0` branch.
-- Not yet on npm. `dfm-mcp` still depends on the published 0.3.0, so the agent server does not offer commitment terms, owner shares, lines from elevation or loops until 0.4.0 is published.
+- Published to npm later the same day (see above).
 
 ## Loops by rule
 

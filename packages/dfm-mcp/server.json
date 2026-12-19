@@ -9,12 +9,12 @@
     "subfolder": "packages/dfm-mcp"
   },
   "websiteUrl": "https://dendriticforest.com/",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "@viridisconservation/dfm-mcp",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "runtimeHint": "npx",
       "transport": {"type": "stdio"},
       "environmentVariables": [
