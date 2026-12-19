@@ -3,6 +3,7 @@ export {checkConnectivity, checkConnectivitySync, validateInput, ENGINE_VERSION,
 export {canonicalJSON, canonicalHash, canonicalHashSync, sha256Hex} from './hash.mjs';
 export {SCHEMA_VERSION, LAYERS, toLandscapePackage, fromLandscapePackage} from './package.mjs';
 export {deriveSpine, spineNetwork, SPINE_VERSION, SPINE_LINK_KINDS} from './spine.mjs';
+export {placeLoops, LOOPS_VERSION} from './loops.mjs';
 export {projectSpine, climateRoutes, buildOutFrontier, commitmentTerms, parcelShares, OUTLOOK_VERSION, COMMITMENT_INSTRUMENTS} from './outlook.mjs';
 export {clipSpineToWooded, crossingsFromInventory, GROUND_VERSION, STRUCTURE_KINDS, PASSAGE_RATINGS} from './ground.mjs';
 export {linesFromElevation, lineAgreement, TERRAIN_VERSION, MAX_CELLS} from './terrain.mjs';

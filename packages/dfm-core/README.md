@@ -151,6 +151,21 @@ Nothing in the engine needs a stream, a valley, a slope or a tree-shaped network
 | Delta | Channels that split and rejoin, with levee links | A loop made by the streams themselves is counted as a loop |
 | Lake country | A moraine and a terrace round a lake, with an island core | The shores survive losing either way round; the island is reported unlinked |
 
+### `placeLoops(input, options)`
+
+`spineNetwork` reports where one disturbance parts core areas. `placeLoops` proposes a link for each such place and proves it: it adds the link, runs `spineNetwork` again, and keeps the link only if more core pairs come out robust or a separation is gone.
+
+```js
+import {placeLoops} from '@viridisconservation/dfm-core';
+const r = placeLoops(input, {coveredOnly: false, maxLinks: 4, maxTrials: 12, candidates: ridgeLines});
+// r.before, r.after: {robustPairs, totalPairs, rho2, singlePointsOfFailure, separations, ...}
+// r.proposals[]: {feature, source: 'generated' | 'candidate', lengthM, robustPairsGained,
+//                 separationsRemoved, nowRobust, crosses: [{parcel, consent}], needsConsent}
+// r.unresolved[]: {location, separates, reason};  r.dropped: IDs the others made unnecessary
+```
+
+`candidates` are link lines you already have in mind (ridges from `linesFromElevation`, a right-of-way); they are tried before any generated link and returned unchanged. A generated link is a straight `planned` connector marked `proposed: true`: no terrain, land cover or ownership went into its route, so treat it as a place to walk, not a plan. `coveredOnly: true` tries only links that stay on parcels with covering consent. Each re-test costs one network analysis (seconds), so `maxTrials` bounds the run. Invariants LP1 to LP7 are in `src/loops.mjs`.
+
 Where no one has mapped the lines, `linesFromElevation` reads them off the terrain.
 
 ### `linesFromElevation(grid, options)`

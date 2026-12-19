@@ -808,7 +808,7 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
   assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
   for (const id of ['open-app', 'o-file', 'o-examples', 'o-facts', 'o-plan', 'o-draft', 'o-draft-row', 'o-draft-hint', 'o-units', 'o-units-box', 'o-parcels', 'o-parcels-box', 'o-drop', 'o-svg', 'o-caption',
     'o-status', 'o-status-word', 'o-status-note', 'o-stage', 'o-reasons', 'o-warnings', 'o-warnings-box', 'o-results', 'o-links', 'o-links-note', 'o-area', 'o-area-note', 'o-timeline', 'o-engine', 'o-checksum',
-    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-core', 'o-elev-box', 'o-elev-area', 'o-elev-area-out', 'o-elev-saddles', 'o-elev-saddles-out', 'o-elev-ridges', 'o-elev-note', 'o-elev-agree', 'o-key-mapped', 'o-elev-warnings', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
+    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-core', 'o-elev-box', 'o-elev-area', 'o-elev-area-out', 'o-elev-saddles', 'o-elev-saddles-out', 'o-elev-ridges', 'o-elev-note', 'o-elev-agree', 'o-key-mapped', 'o-elev-warnings', 'o-loops-box', 'o-loops-go', 'o-loops-add', 'o-loops-clear', 'o-loops-covered', 'o-loops-covered-row', 'o-loops-out', 'o-loops-note', 'o-loops-list', 'o-loops-added', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
     'o-ask-shares', 'o-owners', 'o-owners-lede', 'o-owners-table', 'o-owners-body', 'o-owners-note', 'o-appendix', 'o-invite', 'o-print-invite',
     ...['network', 'climate', 'frontier', 'commitments'].flatMap(w => [`o-ask-${w}`, `o-${w}-box`, `o-${w}`, `o-${w}-note`])])
     assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
@@ -1069,4 +1069,44 @@ test('real ground: the bundled valley is read by the engine, compared with the s
   assert.match(m, /Neither layer is the ground truth, and two boxes in one state is a start, not a validation/);
   const doc = await readFile(path.join(siteRoot, '..', '..', 'docs', 'TERRAIN_VALIDATION.md'), 'utf8').catch(() => null);
   if (doc) { assert.match(doc, /\| \*\*12 ha\*\* \| \*\*736\*\* \| \*\*5\*\* \| \*\*75%\*\* \| \*\*73%\*\* \|/); assert.match(doc, /\| \*\*5 ha\*\* \| \*\*1,814\*\* \| \*\*5\*\* \| \*\*74%\*\* \| \*\*75%\*\* \|/); }
+});
+
+test('loops: the engine proposes links for the weak points, the page adds them as planned connectors, and nothing is called committed', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const {EXAMPLES} = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-examples.js'));
+  const read = O.readPackage(JSON.stringify(EXAMPLES.find(e => e.id === 'watershed-lines').package), engine);
+  assert.equal(read.status, 'ok');
+  const first = O.runOwn(O.applyPlan(read.input, {}), engine, {draft: true});
+  const loops = O.runLoops(first.input, engine);
+  assert.equal(loops.status, 'ok');
+  assert.ok(loops.proposals.length >= 1 && loops.proposals.length <= 4);
+  assert.ok(loops.after.robustPairs > loops.before.robustPairs);
+  assert.ok(loops.after.singlePointsOfFailure < loops.before.singlePointsOfFailure);
+  for (const p of loops.proposals) { assert.match(p.id, /^loop-\d+$/); assert.equal(p.line.length, 2); assert.deepEqual(p.needsConsent, p.crosses.filter(c => c.consent !== 'covered').map(c => c.parcel)); }
+  // Added to the plan: planned connectors marked proposed, and the next run agrees with what was promised.
+  const plan = {loops: loops.proposals.map(p => ({id: p.id, line: p.line}))};
+  const applied = O.applyPlan(read.input, plan);
+  const added = applied.connectors.filter(f => f.properties.proposed);
+  assert.equal(added.length, loops.proposals.length);
+  assert.ok(added.every(f => f.properties.kind === 'planned' && Object.keys(f.properties).sort().join() === 'dfm_id,kind,proposed'));
+  const second = O.runOwn(applied, engine, {draft: true});
+  const net = engine.spineNetwork({...second.input, treatments: []});
+  assert.equal(net.summary.robustPairs, loops.after.robustPairs);
+  assert.equal(net.singlePointsOfFailure.length, loops.after.singlePointsOfFailure);
+  // The plan takes only well-formed links, and no more than the limit.
+  assert.equal(O.loopFeature({id: 'loop-1', line: [[0, 0]]}), null);
+  assert.equal(O.loopFeature({id: 'main', line: [[0, 0], [0.01, 0]]}), null);
+  assert.equal(O.loopFeature({id: 'loop-1', line: [[0, 0], [200, 0]]}), null);
+  assert.equal(O.loopFeature({id: 'loop-1', line: [[0, 0], ['1', 0]]}), null);
+  const many = O.applyPlan(read.input, {loops: Array.from({length: 20}, (_, i) => ({id: `loop-${i + 1}`, line: [[0.01, 0.01 + i * 1e-4], [0.012, 0.01 + i * 1e-4]]}))});
+  assert.equal(many.connectors.filter(f => f.properties.proposed).length, O.MAX_LOOPS);
+  assert.equal(O.applyPlan(read.input, {loops: [{id: 'loop-1', line: plan.loops[0].line}, {id: 'loop-1', line: plan.loops[0].line}]}).connectors.filter(f => f.properties.proposed).length, 1);
+  // Where the file's habitat is already mapped (no draft), an added link still gets its corridor.
+  const mapped = O.runOwn({...applied, retained: first.input.retained}, engine, {draft: false});
+  assert.ok(mapped.input.retained.some(f => f.properties.source_id === plan.loops[0].id));
+  const page = html['studio/open/index.html'];
+  assert.match(page, /Propose loops/);
+  assert.doesNotMatch(JSON.stringify(loops), /committed|guarantee/i);
+  assert.match(loops.limitations.join(' '), /straight line/);
 });

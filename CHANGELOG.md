@@ -1,5 +1,20 @@
 # Releases
 
+## Loops by rule
+
+Engine (dfm-core, unreleased 0.4.0):
+
+- `placeLoops(input, options)` (LP1 to LP7, `dfm-loops-0.1.0`): for each place where one disturbance parts two core areas, proposes the shortest straight link between the two sides that stays clear of the weak stretch, re-runs `spineNetwork` with it, and keeps it only if more pairs come out robust or a separation is removed. A steward's own candidate lines (ridges read from elevation, a right-of-way) are tried first. Each proposal lists the parcels it crosses and their consent; `coveredOnly` keeps to land with covering consent. Proposals the others make unnecessary are dropped. What could not be fixed is reported with the reason.
+- `spineNetwork(input, {graph: true})` also returns the line graph with geometry and each weak point's tested disturbance centers. Nothing else in its result changes.
+- On the fictional watershed: three links, 1,158 m in all, take the network from 1 of 6 robust pairs and 3 weak points to 6 of 6 and none. Restricted to land with consent: two links, 837 m, 3 of 6 and one weak point left.
+- A generated link is a straight line: no terrain, land cover or ownership goes into its route. Least-cost routing (D2) is not built.
+- 8 new engine tests (193 in all).
+
+Open your own landscape:
+
+- "Propose loops" under the weak points, with "Only across land with consent recorded" where the file maps parcels. Proposals are drawn on the map and listed with length, effect and whose consent they need; "Add them to the plan" saves them in the package as `planned` connectors marked `proposed: true` and re-runs every check.
+- 48 site tests (1 new).
+
 ## Lines from elevation
 
 Engine (dfm-core, unreleased 0.4.0):

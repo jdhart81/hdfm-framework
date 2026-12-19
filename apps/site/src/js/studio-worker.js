@@ -3,7 +3,7 @@
 // system-engine.js; nothing here recomputes it. Nothing leaves the browser.
 import * as engine from '../vendor/dfm-engine.js';
 import {runDesign, runNetwork, runClimate, runFrontier, runCommitments, runShares, widthSweep} from './system-engine.js';
-import {readPackage, planOf, applyPlan, runOwn, receiptFor, draftsByDefault, parseAsciiGrid, fictionalHills, elevationLandscape, realTerrain} from './own-engine.js';
+import {readPackage, planOf, applyPlan, runOwn, receiptFor, draftsByDefault, parseAsciiGrid, fictionalHills, elevationLandscape, realTerrain, runLoops} from './own-engine.js';
 import {EXAMPLES} from '../vendor/dfm-examples.js';
 
 const {fixture} = engine;
@@ -75,6 +75,7 @@ self.onmessage = async ({data}) => {
         if (w === 'frontier') post({type: 'frontier', frontier: runFrontier(own.input, engine)});
         if (w === 'commitments') post({type: 'commitments', commitments: runCommitments(own.input, engine)});
         if (w === 'shares') post({type: 'shares', shares: runShares(own.input, engine)});
+        if (w === 'loops') post({type: 'loops', loops: runLoops(own.input, engine, {coveredOnly: data.coveredOnly === true})});
       }
       post({type: 'done'});
       return;
