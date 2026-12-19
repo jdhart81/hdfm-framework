@@ -316,13 +316,15 @@ const pointAlong = (line, at) => (at <= 0 ? line.geometry.coordinates[0] : turf.
  *   params: {minWidthM, minWidthSource, spineWidthByOrderM?, connectorWidthM?, roadWidthM?,
  *   junctionSnapM?, disturbanceWidthM?, gapCrossingM? + gapCrossingSource}}. retained holds habitat
  *   already mapped, such as stepping-stone patches; with no lines, set disturbanceWidthM.
- * @param {{cuts?: boolean, cutBudget?: number}} [options] - cuts: false skips the disturbance tests
+ * @param {{cuts?: boolean, cutBudget?: number, graph?: boolean}} [options] - graph: true also returns
+ *   the line graph with geometry (nodes, sections, core attachments) and, for each single point of
+ *   failure, the tested disturbance centers of its zone (used by placeLoops). cuts: false skips the disturbance tests
  *   (fast; robustness is then reported as null, never as true). cutBudget (default 20,000) caps the
  *   number of disturbance positions tested; a search that needs more reports robustness as null.
  * @returns {object} {engine, inputChecksum, status, reasons, warnings, summary, coreLinks,
  *   singlePointsOfFailure, severed, sections, limitations}
  */
-export function spineNetwork(input, {cuts = true, cutBudget = 20000} = {}) {
+export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = false} = {}) {
   let base;
   try { base = {engine: SPINE_VERSION, inputChecksum: canonicalHashSync(input ?? null)}; }
   catch (e) { return {engine: SPINE_VERSION, inputChecksum: null, status: 'incomplete', reasons: [`Invalid input: ${e.message}`], warnings: []}; }
@@ -555,7 +557,7 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000} = {}) {
             let extent = 0;
             for (const a of members) for (const b of members) extent = Math.max(extent, Math.hypot(a.x - b.x, a.y - b.y));
             lost.forEach(k => separated.add(k));
-            failures.push({kind: 'zone', location: location.map(v => Math.round(v * 1e7) / 1e7), separates: [...lost].sort().map(pairObj), verified, nearLines, nearPatches, extentM: Math.round(extent + fineSpacing)});
+            failures.push({centers: members.map(m => fromXY([m.x, m.y])), kind: 'zone', location: location.map(v => Math.round(v * 1e7) / 1e7), separates: [...lost].sort().map(pairObj), verified, nearLines, nearPatches, extentM: Math.round(extent + fineSpacing)});
           }
           failingCenters.push(...search.failures.map(f => [f.x, f.y]));
         }
@@ -613,7 +615,13 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000} = {}) {
         disturbanceWidthM, resolutionM: resolutionM == null ? null : Math.round(resolutionM * 100) / 100, testedWidths,
       },
       coreLinks: [...linked].sort().map(k => ({...pairObj(k), robust: tested ? !separated.has(k) : null})),
-      singlePointsOfFailure: tested ? failures : null,
+      singlePointsOfFailure: tested ? failures.map(({centers, ...f}) => f) : null,
+      ...(graph ? {graph: {
+        nodes: nodePoint, spacingM: fineSpacing, disturbanceWidthM,
+        sections: sections.map(s => ({id: s.id, sourceId: s.sourceId, u: s.u, v: s.v, widthM: s.widthM, severed: Boolean(s.severedBy), coordinates: s.geom.geometry.coordinates})),
+        attachments: attachKeys.map(k => { const [c, n] = k.split(':').map(Number); return {core: coreIds[c], node: n}; }),
+        zones: tested ? failures.map(f => f.centers) : null,
+      }} : {}),
       severed,
       sections: sections.map(s => ({id: s.id, sourceId: s.sourceId, origin: s.origin, ...(s.order ? {order: s.order} : {}), widthM: s.widthM, lengthM: Math.round(s.lengthM * 10) / 10, ...(s.severedBy ? {severedBy: s.severedBy} : {})})),
       limitations: [

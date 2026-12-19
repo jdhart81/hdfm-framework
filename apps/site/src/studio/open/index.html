@@ -94,6 +94,7 @@ scripts: /js/open.js
 <span class="key k-weak">Weak point</span>
 <span class="key k-sketch">Sketched here</span>
 <span class="key k-mapped" id="o-key-mapped" hidden>Stream mapped by the state</span>
+<span class="key k-loop">Proposed loop</span>
 <span class="caption-note" id="o-caption">The map is drawn by this page from the file.</span>
 </figcaption>
 </figure>
@@ -123,6 +124,17 @@ scripts: /js/open.js
 <p class="meter-label">Weak points</p>
 <p class="meter-value" id="o-network">–</p>
 <p class="meter-note" id="o-network-note"></p>
+</div>
+<div class="meter loop-box" id="o-loops-box" hidden>
+<p class="meter-label">Loops for the weak points</p>
+<p class="meter-note">A loop is a second route between core areas, so one disturbance of the tested width no longer parts them. The engine can propose where short ones would go, and re-tests the network with each before it shows it.</p>
+<p class="row" id="o-loops-covered-row" hidden><label><input type="checkbox" id="o-loops-covered"> Only across land with consent recorded</label></p>
+<p class="row"><button type="button" class="button" id="o-loops-go">Propose loops</button> <button type="button" class="button" id="o-loops-add" hidden>Add them to the plan</button> <button type="button" class="button" id="o-loops-clear" hidden>Remove added links</button></p>
+<div id="o-loops-out" hidden aria-live="polite">
+<p class="meter-note" id="o-loops-note"></p>
+<ul class="reasons" id="o-loops-list" hidden></ul>
+</div>
+<p class="meter-note" id="o-loops-added" role="status"></p>
 </div>
 <div class="meter" id="o-climate-box" hidden>
 <p class="meter-label">Cores with a linked route to cooler ground</p>
@@ -178,10 +190,11 @@ scripts: /js/open.js
 
 <section id="open-notes">
 <h2>What this page does and does not do</h2>
-<div class="cards five">
+<div class="cards six">
 <div class="card"><p class="chip live">Available</p><h3>Reads a Landscape Package</h3><p>Core areas, retained habitat, roads, water, crossings, treatment units, parcels and spine lines, in WGS84, up to about 50 km across. <a href="/data-format/">The data format</a> lists every layer and property.</p></div>
 <div class="card"><p class="chip live">Available</p><h3>Runs the engine on it</h3><p>The corridor check, a spine drafted from your stream lines, weak points, climate routes, the next holdings to invite, commitment terms and what the spine asks of each owner. Every answer carries a receipt, and the plan prints as an appendix a forester can attach.</p></div>
 <div class="card"><p class="chip live">Available</p><h3>Sketches a plan onto it</h3><p>Sketch a harvest unit, a light thinning or a patch of retained habitat on the map and see at once what the check says. Sketches are marked as sketches in the package.</p></div>
+<div class="card"><p class="chip live">Available, experimental</p><h3>Proposes loops</h3><p>Where one disturbance would part two core areas, the engine offers the shortest straight link around that stretch, re-tests the whole network with it, and keeps it only if it helps. It lists whose land each link crosses. A proposed link is a line on a map to walk and redraw, not a route.</p></div>
 <div class="card"><p class="chip live">Available, experimental</p><h3>Finds the lines from elevation</h3><p>Open an elevation grid for ground nobody has mapped and the engine reads the streams and their order, the ridge lines and the saddle links off the terrain. Sketch the core areas you want joined and the check runs. On real Vermont ground its streams match about three quarters of the mapped stream length; <a href="/method/#terrain">see the comparison</a>.</p></div>
 <div class="card planned"><p class="chip planned">Planned</p><h3>Roads, parcels and imagery</h3><p>Roads, water and ownership still come from a file: this page shows no aerial imagery and does not draw them. Map them in the <a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">mapping workspace</a> or any GIS and open the package here.</p></div>
 </div>

@@ -82,6 +82,14 @@ export function sketchFeature({kind, id, ring}) {
   return {type: 'Feature', geometry: {type: 'Polygon', coordinates: [[...ring, ring[0]]]}, properties: {dfm_id: id, ...k.properties, sketched: true}};
 }
 
+export const MAX_LOOPS = 8;
+/** A proposed link the visitor added, as a connector: a straight planned line, marked proposed. Null when it cannot be used. */
+export function loopFeature({id, line}) {
+  if (typeof id !== 'string' || !/^loop-\d{1,3}$/.test(id) || !Array.isArray(line) || line.length < 2 || line.length > 200) return null;
+  if (!line.every(c => Array.isArray(c) && c.length === 2 && Number.isFinite(c[0]) && Number.isFinite(c[1]) && Math.abs(c[0]) <= 180 && Math.abs(c[1]) <= 85)) return null;
+  return {type: 'Feature', geometry: {type: 'LineString', coordinates: line.map(c => [c[0], c[1]])}, properties: {dfm_id: id, kind: 'planned', proposed: true}};
+}
+
 /** Parcel choices: as the file records it, no consent, or one of the studio's example terms. */
 export const PARCEL_CHOICES = [{id: 'recorded', label: 'As the file records it'}, {id: 'out', label: 'No consent'}, ...TERMS.map(t => ({id: t.id, label: t.label}))];
 
@@ -89,7 +97,8 @@ export const PARCEL_CHOICES = [{id: 'recorded', label: 'As the file records it'}
  * The input with the page's choices applied.
  * @param {{skip?: string[], parcels?: Record<string, string>, draft?: boolean, added?: object[]}} plan `skip`: treatment IDs left out of
  *   the plan. `parcels`: a choice per parcel ID from PARCEL_CHOICES; a parcel not named stays as recorded.
- *   `added`: sketches as {kind, id, ring}; see SKETCH_KINDS. `draft` is read by runOwn, not here.
+ *   `added`: sketches as {kind, id, ring}; see SKETCH_KINDS. `loops`: links the engine proposed and the visitor
+ *   added, as {id, line}; see loopFeature. `draft` is read by runOwn, not here.
  */
 export function applyPlan(input, plan = {}) {
   const skip = new Set(plan.skip ?? []), choice = plan.parcels ?? {};
@@ -110,7 +119,14 @@ export function applyPlan(input, plan = {}) {
     if (!f || taken.has(idOf(f))) continue;
     taken.add(idOf(f)); added[SKETCH_KINDS[sk.kind].layer].push(f);
   }
-  return {...input, parcels, coreAreas: [...(input.coreAreas ?? []), ...added.coreAreas], retained: [...(input.retained ?? []), ...added.retained], treatments: [...(input.treatments ?? []), ...added.treatments].filter(f => !skip.has(idOf(f)))};
+  // Proposed links: at most MAX_LOOPS, each valid, none reusing a line's ID.
+  const lineIds = new Set([...(input.streams ?? []), ...(input.connectors ?? [])].map(idOf)), loops = [];
+  for (const l of (Array.isArray(plan.loops) ? plan.loops : []).slice(0, MAX_LOOPS)) {
+    const f = loopFeature(l ?? {});
+    if (!f || lineIds.has(idOf(f))) continue;
+    lineIds.add(idOf(f)); loops.push(f);
+  }
+  return {...input, parcels, ...(loops.length ? {connectors: [...(input.connectors ?? []), ...loops]} : {}), coreAreas: [...(input.coreAreas ?? []), ...added.coreAreas], retained: [...(input.retained ?? []), ...added.retained], treatments: [...(input.treatments ?? []), ...added.treatments].filter(f => !skip.has(idOf(f)))};
 }
 
 /** Whether a spine is drafted from the lines when the page has not said: only when nothing is retained yet. */
@@ -125,7 +141,15 @@ export const draftsByDefault = input => !(input.retained ?? []).length && lineCo
  * @returns {{drafted: boolean, draft?: object, input?: object, result?: object}} result is absent when a needed draft failed.
  */
 export function runOwn(input, engine, {draft = draftsByDefault(input), onDraft = () => {}} = {}) {
-  if (!draft || !lineCount(input)) return {drafted: false, draft: null, input, result: engine.checkConnectivitySync(input)};
+  if (!draft || !lineCount(input)) {
+    // Not drafting: the file's retained habitat stands as mapped. A proposed link still needs its corridor to count.
+    const proposed = (input.connectors ?? []).filter(f => f.properties?.proposed === true);
+    if (proposed.length) {
+      const d = engine.deriveSpine({connectors: proposed, params: input.params});
+      if (d.status === 'ok') input = {...input, retained: [...(input.retained ?? []), ...d.features]};
+    }
+    return {drafted: false, draft: null, input, result: engine.checkConnectivitySync(input)};
+  }
   const d = engine.deriveSpine(input);
   onDraft(d);
   if (d.status !== 'ok') return {drafted: true, draft: d};
@@ -259,4 +283,17 @@ function agreementWith(streams, compare, extent, engine) {
 export function realTerrain(T) {
   return {name: T.name, grid: {west: T.grid.west, south: T.grid.south, cellDeg: T.grid.cellDeg, cols: T.grid.cols, rows: T.grid.rows, values: T.grid.decimeters.map(v => v / 10)},
     compare: {mapped: T.mapped, attribution: T.sources.attribution, source: T.sources.mapped}, options: {streamAreaHa: 10}};
+}
+
+/**
+ * Loops for the weak points (dfm-core placeLoops): links proposed, re-tested and kept only when they help.
+ * Trimmed to what the page shows. A candidate link already in the plan is part of the input, not proposed again.
+ */
+export function runLoops(input, engine, {coveredOnly = false} = {}) {
+  const taken = (input.connectors ?? []).filter(f => /^loop-\d+$/.test(idOf(f))).length;
+  const r = engine.placeLoops({...input, treatments: []}, {coveredOnly, maxLinks: Math.max(1, Math.min(4, MAX_LOOPS - taken)), maxTrials: 14});
+  if (r.status !== 'ok') return {status: r.status, reasons: r.reasons};
+  return {status: 'ok', engine: r.engine, coveredOnly, before: r.before, after: r.after, trials: r.trials, dropped: r.dropped,
+    proposals: r.proposals.map(p => ({id: idOf(p.feature), line: p.feature.geometry.coordinates, lengthM: p.lengthM, robustPairsGained: p.robustPairsGained, separationsRemoved: p.separationsRemoved, crosses: p.crosses, needsConsent: p.needsConsent})),
+    unresolved: r.unresolved.map(u => ({location: u.location, pairs: u.separates.length, reason: u.reason})), limitations: r.limitations, disturbanceWidthM: r.parameters?.disturbanceWidthM ?? null};
 }

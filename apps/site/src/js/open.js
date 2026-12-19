@@ -3,7 +3,7 @@
 // (own-engine.js); this file draws. The file's contents never leave the page: nothing here makes
 // a network request, and the site's Content-Security-Policy would refuse one.
 import {extentOf, projector, pathOf, areaM2, labelPoint} from './map-fit.js';
-import {PARCEL_CHOICES, MAX_BYTES, SKETCH_KINDS, MAX_SKETCHES, MAX_CORNERS, ringProblem, ELEVATION_DEFAULTS} from './own-engine.js';
+import {PARCEL_CHOICES, MAX_BYTES, SKETCH_KINDS, MAX_SKETCHES, MAX_CORNERS, MAX_LOOPS, ringProblem, ELEVATION_DEFAULTS} from './own-engine.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const $ = id => document.getElementById(id);
@@ -14,13 +14,13 @@ const ha = m2 => (m2 >= 1e5 ? Math.round(m2 / 1e4).toLocaleString('en-US') : (Ma
 const r1 = n => Math.round(n * 10) / 10;
 const and = list => list.join(', ').replace(/, ([^,]*)$/, ' and $1');
 const pair = l => `${l.a} and ${l.b}`;
-const WANTS = ['network', 'climate', 'frontier', 'commitments', 'shares'];
-const BOXED = WANTS.filter(w => w !== 'shares'); // shares has a table of its own under the map
-const STAGE = {network: 'Testing every stretch for a single point of failure.', climate: 'Tracing each core\'s route to cooler ground.', frontier: 'Working out which holding to invite next.', commitments: 'Reading what each commitment holds, and for how long.', shares: 'Measuring what the spine asks of each owner.'};
+const WANTS = ['network', 'climate', 'frontier', 'commitments', 'shares', 'loops']; // loops runs only when asked for by its button
+const BOXED = WANTS.filter(w => w !== 'shares' && w !== 'loops'); // shares has a table of its own under the map
+const STAGE = {network: 'Testing every stretch for a single point of failure.', climate: 'Tracing each core\'s route to cooler ground.', frontier: 'Working out which holding to invite next.', loops: 'Trying links across each weak point and re-testing the network with each one. This can take a minute.', commitments: 'Reading what each commitment holds, and for how long.', shares: 'Measuring what the spine asks of each owner.'};
 
 const app = $('open-app');
 let worker = null, seq = 0, busy = false, file = null; // file: what the worker read
-let plan = {skip: [], parcels: {}, draft: false, added: []}, asked = new Set(), got = {key: null};
+let plan = {skip: [], parcels: {}, draft: false, added: [], loops: []}, asked = new Set(), got = {key: null};
 let elev = {...ELEVATION_DEFAULTS}, keepAdded = null; // elevation settings; sketches carried across a change of settings
 const STREAM_HA = [2, 5, 10, 15, 25, 50, 100, 200]; // the stream threshold's steps, in hectares
 let sketch = null, sketchCount = 0; // sketch: the shape being drawn, {kind, pts, cursor} in drawing units
@@ -55,7 +55,7 @@ function incomplete(note, reasons) { status('incomplete', 'Incomplete', note); l
 
 // ---- Opening ----
 function load(what) {
-  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false, added: []}; endSketch(); if (!keepAdded) sketchCount = 0;
+  source = what; file = null; got = {key: null}; asked = new Set(); plan = {skip: [], parcels: {}, draft: false, added: [], loops: []}; endSketch(); if (!keepAdded) sketchCount = 0;
   if (busy) { worker.terminate(); spawn(); busy = false; }
   app.classList.add('checking');
   status('working', 'Reading', 'Reading the file in your browser.');
@@ -97,15 +97,38 @@ function showExamples(examples) {
 function run() {
   if (!file) return;
   const key = JSON.stringify(plan);
-  if (key !== got.key) { got = {key}; for (const w of BOXED) $(`o-${w}-box`).hidden = true; $('o-owners').hidden = true; $('o-print-invite').hidden = true; for (const name of ['weak', 'routes']) layer[name]?.replaceChildren(); }
+  if (key !== got.key) { got = {key}; for (const w of BOXED) $(`o-${w}-box`).hidden = true; $('o-owners').hidden = true; $('o-print-invite').hidden = true; for (const name of ['weak', 'routes', 'loops']) layer[name]?.replaceChildren(); asked.delete('loops'); showLoopControls(); }
   const want = WANTS.filter(w => asked.has(w) && !got[w]);
   if (got.check && !want.length) return;
   if (busy) { worker.terminate(); spawn(); worker.postMessage({type: 'own-load', seq: ++seq, ...source, quiet: true}); }
   busy = true; app.classList.add('checking');
   if (!got.check) status('working', 'Checking', 'The engine is testing every link between core areas.');
   stage(got.check ? STAGE[want[0]] : plan.draft ? 'Drafting the spine along the lines.' : 'Checking every link between core areas.');
-  worker.postMessage({type: 'own-run', seq: ++seq, key, plan, want});
+  worker.postMessage({type: 'own-run', seq: ++seq, key, plan, want, coveredOnly: $('o-loops-covered').checked});
 }
+
+// ---- Loops ----
+/** The loop controls follow the weak points: offered when there are some, with what was added shown either way. */
+function showLoopControls() {
+  const weak = got.network?.status === 'ok' ? got.network.weakPoints?.length ?? 0 : 0, l = got.loops;
+  $('o-loops-box').hidden = !file || (!weak && !plan.loops.length && !l);
+  $('o-loops-go').hidden = !weak || plan.loops.length >= MAX_LOOPS;
+  $('o-loops-covered-row').hidden = !weak || !file?.layers.parcels.length;
+  $('o-loops-add').hidden = !(l?.status === 'ok' && l.proposals.length);
+  $('o-loops-clear').hidden = !plan.loops.length;
+  $('o-loops-added').textContent = plan.loops.length ? `${plan.loops.length} proposed link${plan.loops.length === 1 ? ' is' : 's are'} in the plan (${plan.loops.map(x => x.id).join(', ')}), drawn as retained habitat and saved in the package as planned connectors marked proposed.` : '';
+  if (!l) { $('o-loops-out').hidden = true; }
+}
+function askLoops() { if (!file) return; got.loops = null; asked.add('loops'); run(); }
+function addLoops() {
+  const l = got.loops;
+  if (l?.status !== 'ok' || !l.proposals.length) return;
+  // The engine names each proposal clear of every line already in the plan.
+  plan = {...plan, loops: [...plan.loops, ...l.proposals.slice(0, MAX_LOOPS - plan.loops.length).map(p => ({id: p.id, line: p.line}))]};
+  asked.add('network');
+  run();
+}
+function clearLoops() { plan = {...plan, loops: []}; run(); }
 
 // ---- Map ----
 function drawEmpty() {
@@ -121,7 +144,7 @@ function drawBase() {
   const svg = $('o-svg'), to = fit.toXY, L = file.layers;
   svg.setAttribute('viewBox', `0 0 ${fit.width} ${fit.height}`);
   svg.replaceChildren(el('title', {id: 'o-svg-title'}, `Map of ${file.name}: ${L.coreAreas.length} core areas, ${L.parcels.length} parcels and ${L.treatments.length} treatment units.`), el('rect', {class: 'ground', width: fit.width, height: fit.height}));
-  for (const name of ['relief', 'boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'mapped', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
+  for (const name of ['relief', 'boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'mapped', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'loops', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
   if (file.elevation) drawRelief(file.elevation);
   for (const f of file.elevation?.mapped ?? []) layer.mapped.append(el('path', {d: pathOf(f.geometry, to)}));
   $('o-key-mapped').hidden = !file.elevation?.mapped;
@@ -333,6 +356,23 @@ const show = {
     box('network', String(n.weakPoints.length), n.weakPoints.length
       ? `One disturbance up to ${n.disturbanceWidthM} m wide at any ring would separate core areas. ${n.robustPairs ?? 0} of ${n.totalPairs} pairs survive any single one. ${n.loops ? `The network has ${n.loops} loop${n.loops === 1 ? '' : 's'}.` : 'With no loops it is a pure tree.'}`
       : `No single disturbance up to ${n.disturbanceWidthM} m wide separates any pair of core areas.`);
+    showLoopControls();
+  },
+  loops() {
+    const l = got.loops, out = $('o-loops-out');
+    layer.loops.replaceChildren();
+    out.hidden = false;
+    if (l.status !== 'ok') { $('o-loops-note').textContent = l.reasons?.[0] ?? 'Loops could not be worked out.'; list($('o-loops-list'), []); showLoopControls(); return; }
+    for (const p of l.proposals) layer.loops.append(el('path', {d: pathOf({type: 'LineString', coordinates: p.line}, fit.toXY)}));
+    const m = l.proposals.reduce((t, p) => t + p.lengthM, 0);
+    $('o-loops-note').textContent = l.proposals.length
+      ? `${l.proposals.length} link${l.proposals.length === 1 ? '' : 's'} proposed, ${Math.round(m)} m in all. With ${l.proposals.length === 1 ? 'it' : 'them'}, ${l.after.robustPairs} of ${l.after.totalPairs} pairs of core areas survive any single disturbance (${l.before.robustPairs} now), and ${l.after.singlePointsOfFailure} weak point${l.after.singlePointsOfFailure === 1 ? '' : 's'} remain${l.after.singlePointsOfFailure === 1 ? 's' : ''} (${l.before.singlePointsOfFailure} now). The engine re-tested the network with each link and kept only those that helped. Each is a straight line on the map, not a route on the ground: walk it before it is anyone's plan.`
+      : `No link the engine tried removed a weak point${l.coveredOnly ? ' while staying on land with consent' : ''}. ${l.trials} re-test${l.trials === 1 ? '' : 's'} run.`;
+    list($('o-loops-list'), [
+      ...l.proposals.map(p => `${p.id}: ${p.lengthM} m. ${p.robustPairsGained ? `Makes ${p.robustPairsGained} more pair${p.robustPairsGained === 1 ? '' : 's'} robust.` : 'Removes one of the weak points parting a pair; another link finishes the job.'} ${p.crosses.length ? (p.needsConsent.length ? `Crosses ${and(p.needsConsent)} with no consent recorded: those owners would need to be asked.` : 'Stays on land with consent recorded.') : 'The file maps no parcels along it.'}`),
+      ...l.unresolved.map(u => `Weak point left, parting ${u.pairs} pair${u.pairs === 1 ? '' : 's'}: ${u.reason}`),
+    ], 12);
+    showLoopControls();
   },
   climate() {
     const c = got.climate;
@@ -488,6 +528,9 @@ $('o-elev-saddles').addEventListener('input', e => { $('o-elev-saddles-out').tex
 $('o-elev-saddles').addEventListener('change', e => { elev.saddles = +e.target.value; reElevate(); });
 $('o-elev-ridges').addEventListener('change', e => { elev.ridges = e.target.checked; reElevate(); });
 for (const kind of Object.keys(SKETCH_KINDS)) $(`o-sketch-${kind}`).addEventListener('click', () => startSketch(kind));
+$('o-loops-go').addEventListener('click', askLoops);
+$('o-loops-add').addEventListener('click', addLoops);
+$('o-loops-clear').addEventListener('click', clearLoops);
 $('o-sketch-finish').addEventListener('click', finishSketch);
 $('o-sketch-undo').addEventListener('click', () => { if (sketch) { sketch.pts.pop(); sketch.cursor = sketch.pts.at(-1) ?? sketch.cursor; drawSketch(); } });
 $('o-sketch-cancel').addEventListener('click', () => { endSketch(); $('o-sketch-note').textContent = 'Sketch cancelled.'; });
@@ -502,7 +545,7 @@ $('o-svg').addEventListener('keydown', e => {
   else if (e.key === 'Escape') { e.preventDefault(); endSketch(); $('o-sketch-note').textContent = 'Sketch cancelled.'; }
   else if (e.key === 'Backspace') { e.preventDefault(); sketch.pts.pop(); drawSketch(); }
 });
-for (const w of WANTS) $(`o-ask-${w}`).addEventListener('click', () => { asked.add(w); if (w === 'frontier') asked.add('shares'); run(); if (w === 'shares') $('o-owners').scrollIntoView({block: 'nearest'}); });
+for (const w of WANTS.filter(x => x !== 'loops')) $(`o-ask-${w}`).addEventListener('click', () => { asked.add(w); if (w === 'frontier') asked.add('shares'); run(); if (w === 'shares') $('o-owners').scrollIntoView({block: 'nearest'}); });
 for (const id of ['o-download', 'o-download-result']) $(id).addEventListener('click', e => { if ($(id).getAttribute('aria-disabled')) e.preventDefault(); });
 $('o-print').addEventListener('click', () => { if (!got.check) return; buildAppendix(); printSheet('o-appendix'); });
 $('o-print-invite').addEventListener('click', () => { if (!(got.frontier?.frontier?.[0] && got.shares?.status === 'ok' && got.check)) return; buildInvite(); printSheet('o-invite'); });
