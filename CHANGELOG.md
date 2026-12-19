@@ -1,5 +1,11 @@
 # Releases
 
+## dfm-core 0.4.0, ready to publish
+
+- One wording change before release: the network analysis's budget warning says "test disturbances", not "cuts". On a client's page "cut" reads as logging (VergeCommon's alignment doc, gap 10).
+- VergeCommon vendors this exact `npm pack` (sha256 `bbfda2404c016cd7887e4650f94a478f49755e2c5ed9a59f6fd149270ce1e226`) from its `engine/dfm-core-0.4.0` branch.
+- Not yet on npm. `dfm-mcp` still depends on the published 0.3.0, so the agent server does not offer commitment terms, owner shares, lines from elevation or loops until 0.4.0 is published.
+
 ## Loops by rule
 
 Engine (dfm-core, unreleased 0.4.0):

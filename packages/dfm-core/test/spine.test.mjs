@@ -403,7 +403,7 @@ test('SP6 review: a search that runs past its cut budget reports robustness as u
   for (const k of ['robustPairs', 'rho2', 'pFail1', 'exposedShare']) assert.equal(r.summary[k], null, k);
   assert.deepEqual(r.coreLinks.map(x => x.robust), [null]);
   assert.equal(r.singlePointsOfFailure, null);
-  assert.match(r.warnings.join(' '), /needs more than 10 cuts at this size, so robustness is not reported/);
+  assert.match(r.warnings.join(' '), /needs more than 10 test disturbances at this size, so robustness is not reported/);
 });
 
 test('SP6 review: at 60° N the same layout gives the same answers as at the equator', () => {
