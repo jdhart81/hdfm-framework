@@ -1110,3 +1110,22 @@ test('loops: the engine proposes links for the weak points, the page adds them a
   assert.doesNotMatch(JSON.stringify(loops), /committed|guarantee/i);
   assert.match(loops.limitations.join(' '), /straight line/);
 });
+
+test('a first-time visitor is told the idea in plain words before any term is used', () => {
+  const h = html['index.html'];
+  const hero = h.slice(h.indexOf('id="top"'), h.indexOf('id="new-here"'));
+  // The first paragraph names the problem and explains the project's own name.
+  assert.match(hero, /what is left stands in scattered patches/);
+  assert.match(hero, /branching the way a river does \(that is what "dendritic" means\)/);
+  assert.match(hero, /href="#new-here">New here\?/);
+  const primer = h.slice(h.indexOf('id="new-here"'), h.indexOf('id="scales"'));
+  assert.ok(h.indexOf('id="new-here"') < h.indexOf('id="scales"'), 'the primer comes before anything else');
+  for (const step of ['The problem', 'The idea', 'The deal for the owner', 'What the software does']) assert.match(primer, new RegExp(`<h3>${step}</h3>`));
+  // Every term the site leans on is defined once, in the same place.
+  for (const term of ['Old growth', 'Core area', 'Corridor', 'Spine', 'Link', 'Weak point', 'Loop', 'Consent']) assert.match(primer, new RegExp(`<dt>${term}</dt><dd>[^<]{20,}</dd>`));
+  // A next step for each kind of visitor, and the owner's leads to VergeCommon's no-account try.
+  for (const href of ['/system/', '/studio/', 'https://vergecommon.com/try', '#use', '/why/']) assert.ok(primer.includes(`href="${href}"`), href);
+  // Settled and open are told apart here too.
+  assert.match(primer, /has not been tested in the field/);
+  assert.doesNotMatch(primer, /guarantee|proven|certif/i);
+});
