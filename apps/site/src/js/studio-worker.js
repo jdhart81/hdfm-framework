@@ -3,16 +3,16 @@
 // system-engine.js; nothing here recomputes it. Nothing leaves the browser.
 import * as engine from '../vendor/dfm-engine.js';
 import {runDesign, runNetwork, runClimate, runFrontier, runCommitments, runShares, widthSweep} from './system-engine.js';
-import {readPackage, planOf, applyPlan, runOwn, receiptFor, draftsByDefault, parseAsciiGrid, fictionalHills, elevationLandscape} from './own-engine.js';
+import {readPackage, planOf, applyPlan, runOwn, receiptFor, draftsByDefault, parseAsciiGrid, fictionalHills, elevationLandscape, realTerrain} from './own-engine.js';
 import {EXAMPLES} from '../vendor/dfm-examples.js';
 
 const {fixture} = engine;
 const SOURCE = {title: 'Fictional watershed from the dfm-core test fixtures', notes: 'Not a real place. For learning the method only.'};
-const HILLS = 'elevation-hills';
+const HILLS = 'elevation-hills', REAL = 'elevation-real';
 let own = null; // a landscape opened on the Open page: {read, key, input, result}
 let held = null; // the last checked design, so a later analysis does not repeat the check
 
-self.onmessage = ({data}) => {
+self.onmessage = async ({data}) => {
   const {seq, type, design, key, want = []} = data;
   const post = m => self.postMessage({seq, key, ...m});
   try {
@@ -22,21 +22,30 @@ self.onmessage = ({data}) => {
         layers: {streams: base.streams, connectors: base.connectors, coreAreas: base.coreAreas, parcels: base.parcels, roads: base.roads}});
       return;
     }
-    if (type === 'own-examples') { post({type: 'own-examples', examples: [...EXAMPLES.map(e => ({id: e.id, name: e.package.name, about: e.about})), {id: HILLS, name: 'Fictional hills, from elevation alone', about: 'A fictional elevation grid with nothing mapped on it: the engine finds the streams, ridges and saddle links itself.'}]}); return; }
+    if (type === 'own-examples') { post({type: 'own-examples', examples: [...EXAMPLES.map(e => ({id: e.id, name: e.package.name, about: e.about})), {id: HILLS, name: 'Fictional hills, from elevation alone', about: 'A fictional elevation grid with nothing mapped on it: the engine finds the streams, ridges and saddle links itself.'},
+      {id: REAL, name: 'Real ground: Mad River valley, Vermont', about: 'Real public elevation for part of the Mad River valley, with the streams the state has mapped drawn for comparison.'}]}); return; }
     const loaded = (read, extra = {}) => post({type: 'own-loaded', status: 'ok', name: read.name, generator: read.generator, created: read.created, counts: read.counts, plan: planOf(read.input), drafts: draftsByDefault(read.input),
       layers: Object.fromEntries(Object.keys(read.counts).map(k => [k, read.input[k] ?? []])), params: read.input.params, elevation: read.elevation ?? null, ...extra});
     if (type === 'own-elevation') {
       // An elevation grid (the file's text, the fictional example, or the grid already read with new settings): the engine finds the lines.
-      let grid = own?.grid, coarsened = own?.coarsened ?? 1;
-      if (data.text != null || data.example) {
-        const parsed = data.example === HILLS ? {status: 'ok', grid: fictionalHills(), coarsened: 1} : parseAsciiGrid(data.text);
+      let e = own?.elev ?? null; // {grid, coarsened, name, compare}
+      let options = data.options;
+      if (data.example === REAL) {
+        // Loaded only when asked for: it is the one large example.
+        const real = realTerrain((await import('../vendor/real-terrain.js')).REAL_TERRAIN);
+        e = {grid: real.grid, coarsened: 1, name: real.name, compare: real.compare};
+        if (data.fresh) options = {...options, ...real.options};
+      } else if (data.example === HILLS) e = {grid: fictionalHills(), coarsened: 1, name: 'Fictional hills, from elevation alone', compare: null};
+      else if (data.text != null) {
+        const parsed = parseAsciiGrid(data.text);
         if (parsed.status !== 'ok') { own = null; post({type: 'own-loaded', status: parsed.status, reasons: parsed.reasons}); return; }
-        ({grid, coarsened} = parsed);
+        e = {grid: parsed.grid, coarsened: parsed.coarsened, name: 'Landscape from elevation', compare: null};
       }
-      if (!grid) { post({type: 'error', message: 'No elevation grid is open.'}); return; }
-      const read = elevationLandscape(grid, data.options, engine, data.example === HILLS || own?.hills ? 'Fictional hills, from elevation alone' : 'Landscape from elevation');
+      if (!e) { post({type: 'error', message: 'No elevation grid is open.'}); return; }
+      const read = elevationLandscape(e.grid, options, engine, e.name, e.compare);
       if (read.status !== 'ok') { own = null; post({type: 'own-loaded', status: read.status, reasons: read.reasons}); return; }
-      own = {read, grid, coarsened, hills: data.example === HILLS || (data.text == null && own?.hills)};
+      own = {read, elev: e};
+      const coarsened = e.coarsened;
       if (!data.quiet) loaded(read, {coarsened, keepPlan: data.text == null && !data.example});
       return;
     }
@@ -55,7 +64,7 @@ self.onmessage = ({data}) => {
         const started = performance.now();
         const input = applyPlan(own.read.input, data.plan);
         const r = runOwn(input, engine, {...(typeof data.plan?.draft === 'boolean' ? {draft: data.plan.draft} : {}), onDraft: d => post({type: 'own-draft', status: d.status, reasons: d.reasons, warnings: d.warnings, features: d.features})});
-        if (!r.result) { own = {read: own.read, grid: own.grid, coarsened: own.coarsened, hills: own.hills}; post({type: 'done'}); return; }
+        if (!r.result) { own = {read: own.read, elev: own.elev}; post({type: 'done'}); return; }
         const pkg = engine.toLandscapePackage(r.input, {name: own.read.name, generator: 'dendriticforest.com Open your own landscape', sources: own.read.sources});
         Object.assign(own, {key, input: r.input, result: r.result});
         post({type: 'own-check', result: r.result, drafted: r.drafted, receipt: receiptFor(r.input, r.result, engine, r.drafted ? {spineEngine: r.draft.engine} : {}), pkg: JSON.stringify(pkg, null, 1), ms: Math.round(performance.now() - started)});

@@ -808,7 +808,7 @@ test('Open your own landscape reads a package, applies the page\'s choices and r
   assert.match(h, /It does not establish that wildlife moves through them, that genes flow, that a stand is old growth, or that a plan meets any regulation/);
   for (const id of ['open-app', 'o-file', 'o-examples', 'o-facts', 'o-plan', 'o-draft', 'o-draft-row', 'o-draft-hint', 'o-units', 'o-units-box', 'o-parcels', 'o-parcels-box', 'o-drop', 'o-svg', 'o-caption',
     'o-status', 'o-status-word', 'o-status-note', 'o-stage', 'o-reasons', 'o-warnings', 'o-warnings-box', 'o-results', 'o-links', 'o-links-note', 'o-area', 'o-area-note', 'o-timeline', 'o-engine', 'o-checksum',
-    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-core', 'o-elev-box', 'o-elev-area', 'o-elev-area-out', 'o-elev-saddles', 'o-elev-saddles-out', 'o-elev-ridges', 'o-elev-note', 'o-elev-warnings', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
+    'o-download', 'o-download-result', 'o-print', 'o-receipt', 'o-receipt-list', 'o-sketch-box', 'o-sketch-harvest', 'o-sketch-light', 'o-sketch-retained', 'o-sketch-core', 'o-elev-box', 'o-elev-area', 'o-elev-area-out', 'o-elev-saddles', 'o-elev-saddles-out', 'o-elev-ridges', 'o-elev-note', 'o-elev-agree', 'o-key-mapped', 'o-elev-warnings', 'o-sketch-note', 'o-sketch-tools', 'o-sketch-finish', 'o-sketch-undo', 'o-sketch-cancel', 'o-sketches',
     'o-ask-shares', 'o-owners', 'o-owners-lede', 'o-owners-table', 'o-owners-body', 'o-owners-note', 'o-appendix', 'o-invite', 'o-print-invite',
     ...['network', 'climate', 'frontier', 'commitments'].flatMap(w => [`o-ask-${w}`, `o-${w}-box`, `o-${w}`, `o-${w}-note`])])
     assert.equal((h.match(new RegExp(`\\sid="${id}"`, 'g')) || []).length, 1, id);
@@ -1035,4 +1035,38 @@ test('lines from elevation on the open page: an Esri grid is read, the engine fi
   const h = html['studio/open/index.html'];
   assert.match(h, /open an elevation grid \(Esri ASCII, in WGS84 degrees\) and the engine finds the streams, ridges and saddles itself/);
   assert.match(h, /These settings are yours, and the package records them as chosen here/);
+});
+
+test('real ground: the bundled valley is read by the engine, compared with the state\'s mapped streams, and credited', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const O = await import(path.join(siteRoot, 'src', 'js', 'own-engine.js'));
+  const {REAL_TERRAIN: T} = await import(path.join(siteRoot, 'src', 'vendor', 'real-terrain.js'));
+  assert.equal(T.grid.decimeters.length, T.grid.cols * T.grid.rows);
+  assert.ok(T.grid.cols * T.grid.rows <= O.PAGE_MAX_CELLS);
+  assert.ok(T.mapped.length > 20 && T.mapped.every(f => f.geometry.type === 'LineString' && f.geometry.coordinates.length >= 2));
+  // Public layers only, each named with where and when it was fetched; nothing about ownership.
+  assert.match(T.sources.elevation, /Terrain Tiles \(terrarium\), zoom 12, fetched \d{4}-\d\d-\d\d/);
+  assert.match(T.sources.mapped, /Vermont Center for Geographic Information, VT Hydrography Dataset/);
+  assert.match(T.sources.attribution, /USGS 3DEP/);
+  assert.deepEqual(Object.keys(T).sort(), ['about', 'grid', 'mapped', 'name', 'sources']);
+  const real = O.realTerrain(T);
+  const elevations = real.grid.values;
+  assert.ok(Math.min(...elevations) > 100 && Math.max(...elevations) < 1400, 'Vermont elevations in meters');
+  const land = O.elevationLandscape(real.grid, real.options, engine, real.name, real.compare);
+  assert.equal(land.status, 'ok');
+  const a = land.elevation.agreement;
+  // The page states these shares; the method page's "about three quarters" is the wider measurement in docs/TERRAIN_VALIDATION.md.
+  assert.deepEqual([a.toleranceM, Math.round(a.mappedFound * 100), Math.round(a.derivedOnMapped * 100)], [40, 71, 61]);
+  assert.ok(a.mappedKm > 15 && a.mappedKm < 30);
+  assert.equal(land.elevation.mapped, T.mapped);
+  // Lowering the threshold finds more of the mapped streams and puts less of the reading on them.
+  const fine = O.elevationLandscape(real.grid, {streamAreaHa: 5}, engine, real.name, real.compare).elevation.agreement;
+  assert.ok(fine.mappedFound > a.mappedFound && fine.derivedOnMapped < a.derivedOnMapped);
+  // Without a mapped layer there is nothing to compare, and nothing is claimed.
+  assert.equal(O.elevationLandscape(O.fictionalHills(), {}, engine).elevation.agreement, undefined);
+  const m = html['method/index.html'];
+  assert.match(m, /75 percent of mapped length found in a mountain valley, 74 percent on a lowland plain/);
+  assert.match(m, /Neither layer is the ground truth, and two boxes in one state is a start, not a validation/);
+  const doc = await readFile(path.join(siteRoot, '..', '..', 'docs', 'TERRAIN_VALIDATION.md'), 'utf8').catch(() => null);
+  if (doc) { assert.match(doc, /\| \*\*12 ha\*\* \| \*\*736\*\* \| \*\*5\*\* \| \*\*75%\*\* \| \*\*73%\*\* \|/); assert.match(doc, /\| \*\*5 ha\*\* \| \*\*1,814\*\* \| \*\*5\*\* \| \*\*74%\*\* \| \*\*75%\*\* \|/); }
 });

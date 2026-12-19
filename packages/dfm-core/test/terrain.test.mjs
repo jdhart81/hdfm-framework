@@ -2,7 +2,7 @@
 // Terrains are small surfaces given by a formula, so the right answer is known by construction.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {linesFromElevation, deriveSpine, canonicalJSON, TERRAIN_VERSION, MAX_CELLS, SPINE_LINK_KINDS} from '../src/index.mjs';
+import {linesFromElevation, lineAgreement, deriveSpine, canonicalJSON, TERRAIN_VERSION, MAX_CELLS, SPINE_LINK_KINDS} from '../src/index.mjs';
 import {route} from '../src/terrain.mjs';
 
 const M = (2 * Math.PI * 6371008.8) / 360, CELL = 25;
@@ -185,4 +185,40 @@ test('EL9 the lines are valid input to deriveSpine, the same every time, and car
   const north = linesFromElevation({...oneValley, south: 44}, OPTIONS);
   assert.equal(north.status, 'ok');
   assert.ok(north.summary.cellWidthM < north.summary.cellHeightM, 'a degree of longitude is shorter at 44° north');
+});
+
+test('EL10 line agreement is the share of each set of lines that lies within the tolerance of the other', () => {
+  const line = (...pts) => ({type: 'Feature', geometry: {type: 'LineString', coordinates: pts.map(([x, y]) => [x / M, y / M])}, properties: {}});
+  const a = line([0, 0], [1000, 0]);
+  // The same line: full agreement both ways.
+  const same = lineAgreement([a], [a], {toleranceM: 30});
+  assert.deepEqual([same.status, same.lines.share, same.reference.share, same.lines.lengthM], ['ok', 1, 1, 1000]);
+  // A parallel line 20 m off agrees at 30 m and not at 10 m.
+  const beside = line([0, 20], [1000, 20]);
+  assert.equal(lineAgreement([a], [beside], {toleranceM: 30}).lines.share, 1);
+  assert.equal(lineAgreement([a], [beside], {toleranceM: 10}).lines.share, 0);
+  // A reference half as long: all of it lies along the line, and half the line lies along it.
+  const half = lineAgreement([a], [line([0, 0], [500, 0])], {toleranceM: 20});
+  assert.equal(half.reference.share, 1);
+  assert.ok(Math.abs(half.lines.share - 0.52) <= 0.02, String(half.lines.share));
+  assert.deepEqual([half.lines.lengthM, half.reference.lengthM], [1000, 500]);
+  // Far apart: nothing agrees. A MultiLineString counts all its parts.
+  assert.equal(lineAgreement([a], [line([0, 5000], [1000, 5000])], {toleranceM: 100}).lines.share, 0);
+  const multi = {type: 'Feature', geometry: {type: 'MultiLineString', coordinates: [a.geometry.coordinates, beside.geometry.coordinates]}, properties: {}};
+  assert.equal(lineAgreement([multi], [a], {toleranceM: 30}).lines.lengthM, 2000);
+  // Only length inside the box, less the edge margin, is counted.
+  const boxed = lineAgreement([a], [a], {toleranceM: 30, bbox: [0, -100 / M, 600 / M, 100 / M], edgeM: 50});
+  assert.ok(Math.abs(boxed.lines.lengthM - 500) <= 10, String(boxed.lines.lengthM));
+  // The streams read from the forked valley, against themselves and against a coarser reading of the same ground.
+  const coarse = linesFromElevation(yValley, {...OPTIONS, streamAreaM2: 300000}).streams;
+  const cmp = lineAgreement(fork.streams, coarse, {toleranceM: 30});
+  assert.equal(cmp.reference.share, 1, 'every coarse stream is also a fine one');
+  assert.ok(cmp.lines.share < 1, 'the fine reading has headwaters the coarse one lacks');
+  // Bad input is incomplete with reasons; the result is the same every time.
+  for (const [l, r, o] of [[null, [], {toleranceM: 30}], [[a], [a], {}], [[a], [a], {toleranceM: 30, bbox: [1, 1, 0, 0]}], [[], [], {toleranceM: 30}], [[a], [a], {toleranceM: 30, edgeM: -1}]]) {
+    const bad = lineAgreement(l, r, o);
+    assert.equal(bad.status, 'incomplete');
+    assert.ok(bad.reasons.length);
+  }
+  assert.equal(canonicalJSON(lineAgreement(fork.streams, coarse, {toleranceM: 30})), canonicalJSON(cmp));
 });

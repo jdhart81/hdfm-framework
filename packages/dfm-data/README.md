@@ -45,3 +45,13 @@ The engine then decides passage: `verified` only for an assessed bridge or a cul
 ## Tests
 
 `npm test` runs offline against a small fake service, including a service that cuts answers short and renumbers rows on every query (invariants DL1 to DL4, VT1 to VT6, LD1 to LD3).
+
+## Elevation
+
+`loadElevation({bbox, zoom})` turns public Terrain Tiles (Mapzen terrarium tiles on the AWS Open Data registry; in the United States mostly USGS 3DEP) into the grid dfm-core's `linesFromElevation` reads, with a source record. `calibrateStreamArea({grid, mapped, mappedSource})` runs the engine at several stream thresholds, compares each reading with a mapped stream layer, and recommends the one where the two agree best, with a source line that says exactly that.
+
+```sh
+node bin/dfm-terrain.mjs vermont --bbox -72.86,44.15,-72.69,44.276 --out /tmp/madriver
+```
+
+writes the elevation as an Esri ASCII grid, the lines read from it, the mapped streams and the comparison. `docs/TERRAIN_VALIDATION.md` records what it found. Attribution for the tiles: https://github.com/tilezen/joerd/blob/master/docs/attribution.md.

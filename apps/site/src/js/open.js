@@ -63,7 +63,7 @@ function load(what) {
   worker.postMessage({type: 'own-load', seq: ++seq, ...what});
 }
 /** The same elevation grid with new settings; what was sketched stays. */
-function reElevate() { if (!file?.elevation || !source) return; keepAdded = plan.added; load({...source, options: {...elev}}); }
+function reElevate() { if (!file?.elevation || !source) return; keepAdded = plan.added; load({...source, options: {...elev}, fresh: false}); }
 async function openFile(f) {
   if (!f) return;
   if (f.size > MAX_BYTES) { fail(`That file is ${Math.round(f.size / 1e5) / 10} MB. This page reads packages up to ${MAX_BYTES / 1e6} MB.`); return; }
@@ -90,7 +90,7 @@ function opened(data) {
 function showExamples(examples) {
   const box = $('o-examples');
   box.replaceChildren();
-  for (const e of examples) { const b = html('button', '', e.name); b.type = 'button'; b.title = e.about; b.addEventListener('click', () => { $('o-file').value = ''; if (e.id === 'elevation-hills') { elev = {...ELEVATION_DEFAULTS}; load({type: 'own-elevation', example: e.id, options: {...elev}}); } else load({example: e.id}); }); box.append(b); }
+  for (const e of examples) { const b = html('button', '', e.name); b.type = 'button'; b.title = e.about; b.addEventListener('click', () => { $('o-file').value = ''; if (e.id.startsWith('elevation-')) { elev = {...ELEVATION_DEFAULTS}; load({type: 'own-elevation', example: e.id, options: {...elev}, fresh: true}); } else load({example: e.id}); }); box.append(b); }
 }
 
 // ---- Running ----
@@ -121,8 +121,10 @@ function drawBase() {
   const svg = $('o-svg'), to = fit.toXY, L = file.layers;
   svg.setAttribute('viewBox', `0 0 ${fit.width} ${fit.height}`);
   svg.replaceChildren(el('title', {id: 'o-svg-title'}, `Map of ${file.name}: ${L.coreAreas.length} core areas, ${L.parcels.length} parcels and ${L.treatments.length} treatment units.`), el('rect', {class: 'ground', width: fit.width, height: fit.height}));
-  for (const name of ['relief', 'boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
+  for (const name of ['relief', 'boundary', 'parcels', 'habitat', 'water', 'cores', 'streams', 'mapped', 'roads', 'crossings', 'units', 'loss', 'routes', 'weak', 'labels', 'sketched', 'sketch']) svg.append(layer[name] = el('g', {class: `l-${name}`}));
   if (file.elevation) drawRelief(file.elevation);
+  for (const f of file.elevation?.mapped ?? []) layer.mapped.append(el('path', {d: pathOf(f.geometry, to)}));
+  $('o-key-mapped').hidden = !file.elevation?.mapped;
   for (const f of L.boundary) layer.boundary.append(el('path', {d: pathOf(f.geometry, to)}));
   for (const f of L.parcels) layer.parcels.append(el('path', {d: pathOf(f.geometry, to), 'data-parcel': f.properties?.dfm_id ?? ''}));
   for (const f of L.water) layer.water.append(el('path', {d: pathOf(f.geometry, to), class: /Line/.test(f.geometry.type) ? 'line' : 'area'}));
@@ -135,7 +137,7 @@ function drawBase() {
   }
   for (const f of L.crossings) if (f.geometry?.type === 'Point') { const [x, y] = to(f.geometry.coordinates); layer.crossings.append(el('circle', {cx: r1(x), cy: r1(y), r: 5, class: f.properties?.passage ?? ''})); }
   const km = n => (Math.round(n / 100) / 10).toLocaleString('en-US');
-  $('o-caption').textContent = `Drawn by this page from the file: about ${km(fit.mPerUnit * (fit.width - 28))} km across at its widest. Nothing is uploaded.`;
+  $('o-caption').textContent = `Drawn by this page from the file: about ${km(fit.mPerUnit * (fit.width - 28))} km across at its widest. Nothing is uploaded.${file.elevation?.attribution ? ` ${file.elevation.attribution}` : ''}`;
   drawUnits();
 }
 /** Shaded relief under an elevation landscape: one rectangle per coarse cell, lit from the northwest. */
@@ -162,6 +164,9 @@ function showElevation() {
   $('o-elev-ridges').checked = elev.ridges;
   const s = ev.summary;
   $('o-elev-note').textContent = `${s.streams} stream line${s.streams === 1 ? '' : 's'} up to order ${s.highestOrder}, ${s.ridges} ridge line${s.ridges === 1 ? '' : 's'} and ${s.saddles} saddle link${s.saddles === 1 ? '' : 's'}, read from ${s.cols} by ${s.rows} cells of about ${Math.round(s.cellHeightM)} m with ${Math.round(s.reliefM)} m of relief.${file.coarsened > 1 ? ` The grid was averaged down ${file.coarsened} times to fit.` : ''} ${Math.round(s.filledShare * 100)} percent of the ground is flat or was filled to drain.`;
+  const a = ev.agreement;
+  $('o-elev-agree').hidden = !a;
+  if (a) $('o-elev-agree').textContent = `Against the ${a.mappedKm} km of streams the state has mapped here: the engine's reading finds ${pct(a.mappedFound)} of that length within ${a.toleranceM} m, and ${pct(a.derivedOnMapped)} of its own stream length lies on a mapped stream. Move the threshold and watch both: lower finds more mapped streams and draws more that nobody mapped.`;
   list($('o-elev-warnings'), ev.warnings);
 }
 function drawUnits() {

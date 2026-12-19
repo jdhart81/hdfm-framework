@@ -229,15 +229,34 @@ const ELEVATION_NOTE = 'Chosen on dendriticforest.com for a first look; compare 
  * the page works on it. It has no core areas, parcels or retained habitat until they are sketched
  * or mapped.
  */
-export function elevationLandscape(grid, options, engine, name = 'Landscape from elevation') {
+export function elevationLandscape(grid, options, engine, name = 'Landscape from elevation', compare = null) {
   const o = {...ELEVATION_DEFAULTS, ...options};
   const lines = engine.linesFromElevation(grid, {streamAreaM2: o.streamAreaHa * 1e4, streamAreaSource: ELEVATION_NOTE, ridges: o.ridges, saddles: o.saddles});
   if (lines.status !== 'ok') return {status: 'unreadable', reasons: lines.reasons};
   const input = {boundary: [], parcels: [], coreAreas: [], retained: [], roads: [], water: [], crossings: [], treatments: [], streams: lines.streams, connectors: lines.connectors,
     params: {minWidthM: 100, minWidthSource: 'Chosen on dendriticforest.com for a first look; record the width your own species and source call for'}};
+  const extent = [grid.west, grid.south, grid.west + grid.cols * grid.cellDeg, grid.south + grid.rows * grid.cellDeg];
   const source = {title: `Lines read from an elevation grid by ${lines.engine}`, notes: `Streams where at least ${o.streamAreaHa} ha drain. ${ELEVATION_NOTE}. Input ${lines.inputChecksum}.`};
   return {status: 'ok', name, generator: lines.engine, created: null, input, sources: {streams: source, connectors: source},
     counts: Object.fromEntries(LAYERS.map(k => [k, input[k]?.length ?? 0])),
     elevation: {options: o, summary: lines.summary, warnings: lines.warnings, limitations: lines.limitations, checksum: lines.inputChecksum,
-      extent: [grid.west, grid.south, grid.west + grid.cols * grid.cellDeg, grid.south + grid.rows * grid.cellDeg], relief: reliefShade(grid)}};
+      extent, relief: reliefShade(grid), ...agreementWith(lines.streams, compare, extent, engine)}};
+}
+
+export const AGREEMENT_TOLERANCE_M = 40;
+/**
+ * Where streams someone has mapped come with the elevation: how the engine's reading compares with
+ * them (dfm-core's lineAgreement), and the mapped lines themselves for drawing. Empty when there is
+ * nothing to compare with.
+ */
+function agreementWith(streams, compare, extent, engine) {
+  if (!compare?.mapped?.length) return {};
+  const a = engine.lineAgreement(streams, compare.mapped, {toleranceM: AGREEMENT_TOLERANCE_M, bbox: extent, edgeM: 4 * AGREEMENT_TOLERANCE_M});
+  return {mapped: compare.mapped, attribution: compare.attribution ?? null, mappedSource: compare.source ?? null,
+    agreement: a.status === 'ok' ? {toleranceM: a.toleranceM, mappedKm: Math.round(a.reference.lengthM / 100) / 10, mappedFound: a.reference.share, derivedOnMapped: a.lines.share} : null};
+}
+/** The real-terrain example as a grid and what to compare it with. */
+export function realTerrain(T) {
+  return {name: T.name, grid: {west: T.grid.west, south: T.grid.south, cellDeg: T.grid.cellDeg, cols: T.grid.cols, rows: T.grid.rows, values: T.grid.decimeters.map(v => v / 10)},
+    compare: {mapped: T.mapped, attribution: T.sources.attribution, source: T.sources.mapped}, options: {streamAreaHa: 10}};
 }

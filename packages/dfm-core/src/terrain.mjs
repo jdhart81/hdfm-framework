@@ -39,6 +39,11 @@
 //   EL8 Flat and filled ground is reported, not hidden: summary.filledShare is the share of cells
 //       raised by filling, and a warning is given when it passes FLAT_WARN_SHARE, because lines
 //       there follow the fill and not the ground.
+//   EL10 lineAgreement compares two sets of lines by length: the share of each set that lies within
+//       toleranceM of the other. Identical sets agree fully both ways; sets farther apart than the
+//       tolerance agree nowhere. With a bbox, only length inside it (less edgeM from each edge)
+//       is counted, because a grid's streams are cut off at its edge. It measures position only:
+//       it says nothing of which line is right.
 //   EL9 Every line has a unique dfm_id, at least two distinct points and coordinates rounded to
 //       1e-7 degrees, and the output is valid input to deriveSpine. Deterministic (I8).
 
@@ -322,5 +327,63 @@ export function linesFromElevation(grid, options) {
     };
   } catch (e) {
     return {...base, status: 'incomplete', reasons: [`Terrain engine error: ${e.message}`], warnings: []};
+  }
+}
+
+const lineParts = f => (f?.geometry?.type === 'LineString' ? [f.geometry.coordinates] : f?.geometry?.type === 'MultiLineString' ? f.geometry.coordinates : []);
+/**
+ * How well two sets of lines agree in position (EL10): for instance streams read from elevation
+ * against streams a state has mapped, to choose and record a stream threshold.
+ * @param {object[]} lines GeoJSON LineString or MultiLineString features (WGS84)
+ * @param {object[]} reference the lines to compare them with
+ * @param {{toleranceM: number, bbox?: number[], edgeM?: number}} options bbox as [west, south, east, north]
+ * @returns {{engine, status, reasons, toleranceM?, lines?: {lengthM, nearM, share}, reference?: {lengthM, nearM, share}}}
+ */
+export function lineAgreement(lines, reference, options) {
+  const base = {engine: TERRAIN_VERSION}, errors = [], o = options ?? {};
+  if (!Array.isArray(lines) || !Array.isArray(reference)) errors.push('lines and reference must be lists of GeoJSON line features.');
+  if (!(Number.isFinite(o.toleranceM) && o.toleranceM >= 1 && o.toleranceM <= 1000)) errors.push('options.toleranceM must be between 1 and 1,000 m.');
+  if (o.bbox != null && !(Array.isArray(o.bbox) && o.bbox.length === 4 && o.bbox.every(Number.isFinite) && o.bbox[0] < o.bbox[2] && o.bbox[1] < o.bbox[3])) errors.push('options.bbox must be [west, south, east, north].');
+  if (o.edgeM != null && !(Number.isFinite(o.edgeM) && o.edgeM >= 0)) errors.push('options.edgeM must be 0 or more meters.');
+  if (errors.length) return {...base, status: 'incomplete', reasons: errors};
+  try {
+    const all = [...lines, ...reference].flatMap(lineParts).flat();
+    if (!all.length) return {...base, status: 'incomplete', reasons: ['Neither set holds a line.']};
+    const lat0 = all.reduce((t, p) => t + p[1], 0) / all.length, k = Math.cos(lat0 * Math.PI / 180), lon0 = all[0][0];
+    const toM = ([lon, lat]) => [(lon - lon0) * k * M_PER_DEG, (lat - lat0) * M_PER_DEG];
+    const tol = o.toleranceM, step = Math.min(10, tol / 3), edge = o.edgeM ?? 0;
+    const box = o.bbox ? [...toM([o.bbox[0], o.bbox[1]]), ...toM([o.bbox[2], o.bbox[3]])] : null;
+    const inBox = p => !box || (p[0] >= box[0] + edge && p[1] >= box[1] + edge && p[0] <= box[2] - edge && p[1] <= box[3] - edge);
+    // Each set as points a step apart, each standing for its share of the segment's length.
+    const sample = set => {
+      const pts = [];
+      for (const f of set) for (const part of lineParts(f)) {
+        const m = part.map(toM);
+        for (let i = 1; i < m.length; i++) {
+          const dx = m[i][0] - m[i - 1][0], dy = m[i][1] - m[i - 1][1], d = Math.hypot(dx, dy), n = Math.max(1, Math.ceil(d / step));
+          for (let s = 0; s < n; s++) { const p = [m[i - 1][0] + dx * (s + 0.5) / n, m[i - 1][1] + dy * (s + 0.5) / n, d / n]; if (inBox(p)) pts.push(p); }
+        }
+      }
+      return pts;
+    };
+    const near = (a, b) => {
+      const cells = new Map();
+      for (const p of b) { const key = `${Math.floor(p[0] / tol)},${Math.floor(p[1] / tol)}`; let c = cells.get(key); if (!c) cells.set(key, c = []); c.push(p); }
+      // A point within the tolerance less half a step of a sample is within the tolerance of the line itself.
+      const reach = tol + step / 2;
+      let length = 0, hit = 0;
+      for (const p of a) {
+        length += p[2];
+        const cx = Math.floor(p[0] / tol), cy = Math.floor(p[1] / tol);
+        let found = false;
+        for (let i = -2; i <= 2 && !found; i++) for (let j = -2; j <= 2 && !found; j++) for (const q of cells.get(`${cx + i},${cy + j}`) ?? []) if (Math.hypot(p[0] - q[0], p[1] - q[1]) <= reach) { found = true; break; }
+        if (found) hit += p[2];
+      }
+      return {lengthM: Math.round(length), nearM: Math.round(hit), share: length ? Math.round((hit / length) * 1e4) / 1e4 : 0};
+    };
+    const A = sample(lines), B = sample(reference);
+    return {...base, status: 'ok', reasons: [], toleranceM: tol, lines: near(A, B), reference: near(B, A)};
+  } catch (e) {
+    return {...base, status: 'incomplete', reasons: [`Terrain engine error: ${e.message}`]};
   }
 }
