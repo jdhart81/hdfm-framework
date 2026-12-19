@@ -10,6 +10,10 @@ const RUNNERS = {
   projectSpine: (input, opts) => core.projectSpine(input, opts),
   climateRoutes: (input) => core.climateRoutes(input),
   buildOutFrontier: (input) => core.buildOutFrontier(input),
+  commitmentTerms: (input, opts) => core.commitmentTerms(input, opts),
+  parcelShares: (input) => core.parcelShares(input),
+  placeLoops: (input, opts) => core.placeLoops(input, opts),
+  linesFromElevation: (grid, opts) => core.linesFromElevation(grid, opts),
 };
 
 const {fn, input, opts} = workerData;

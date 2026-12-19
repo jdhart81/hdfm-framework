@@ -1,6 +1,6 @@
 {
   "name": "@viridisconservation/dfm-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local MCP server for Dendritic Forest Management: corridor checks on harvest plans and old-growth spine planning, for AI agents.",
   "type": "module",
   "license": "MIT",
@@ -25,9 +25,17 @@
     "examples": "node scripts/build-examples.mjs"
   },
   "dependencies": {
-    "@viridisconservation/dfm-core": "^0.3.0"
+    "@viridisconservation/dfm-core": "^0.4.0"
   },
-  "keywords": ["mcp", "model-context-protocol", "forest", "conservation", "connectivity", "corridors", "old-growth"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "forest",
+    "conservation",
+    "connectivity",
+    "corridors",
+    "old-growth"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/jdhart81/hdfm-framework.git",

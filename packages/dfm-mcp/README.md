@@ -39,6 +39,10 @@ All tools are read-only.
 | `project_spine` | Core pairs linked through committed habitat, and through habitat at old-growth age, at each milestone year |
 | `climate_routes` | For each core, the coolest core or exit it can reach through links that hold after the plan |
 | `next_holdings` | Parcels without consent that would extend the committed spine, by the links each would complete |
+| `propose_loops` | For each weak point, the shortest straight link around it, re-tested and kept only if it helps, with the parcels it crosses. A line to walk, not a route |
+| `owner_shares` | The ground the spine keeps in each parcel and its share of the parcel, and the total |
+| `commitment_terms` | Which stretches have a recorded instrument and term, when each ends, and how much outlasts the years to old-growth age |
+| `lines_from_elevation` | Stream lines with their order, ridge lines and saddle links from an elevation grid, where nothing is mapped. The stream threshold must come with its source |
 
 Each analysis tool takes exactly one of `package` (a [Landscape Package v1](https://dendriticforest.com/data-format/) object), `path` (a local `.json` file) or `example`. Geometry is left out of answers unless you pass `include_geometry: true`. Analyses run in a worker thread and stop after 120 s (set `DFM_MCP_TIMEOUT_MS` to change it).
 

@@ -40,8 +40,8 @@ test('notifications get no response; unknown methods are -32601', async () => {
 
 test('tools/list names every tool, all read-only', async () => {
   const tools = (await rpc('tools/list')).result.tools;
-  assert.deepEqual(tools.map(t => t.name).sort(), ['check_plan', 'climate_routes', 'describe_method', 'draft_spine', 'get_example',
-    'list_examples', 'next_holdings', 'project_spine', 'spine_network']);
+  assert.deepEqual(tools.map(t => t.name).sort(), ['check_plan', 'climate_routes', 'commitment_terms', 'describe_method', 'draft_spine', 'get_example',
+    'lines_from_elevation', 'list_examples', 'next_holdings', 'owner_shares', 'project_spine', 'propose_loops', 'spine_network']);
   for (const t of tools) {
     assert.equal(t.annotations.readOnlyHint, true, t.name);
     assert.equal(t.annotations.openWorldHint, false, t.name);
@@ -232,4 +232,56 @@ test('registry entry matches the package', async () => {
   assert.equal(entry.packages[0].identifier, pkg.name);
   assert.ok(entry.description.length <= 100);
   assert.equal(pkg.bin['dfm-mcp'], 'src/cli.mjs');
+});
+
+// -- tools added with dfm-core 0.4.0 ---------------------------------------------
+test('owner_shares and commitment_terms relay the engine, unchanged', async () => {
+  const doc = await loadExample('watershed-spine');
+  const input = core.fromLandscapePackage(doc.package);
+  const shares = body(await call('owner_shares', {example: 'watershed-spine'}));
+  const direct = core.parcelShares(input);
+  assert.equal(shares.status, direct.status);
+  assert.equal(shares.result.inputChecksum, direct.inputChecksum);
+  assert.deepEqual(shares.result.parcels, direct.parcels);
+  assert.deepEqual(shares.result.total, direct.total);
+  assert.match(shares.summary, /% of the mapped parcels is kept standing/);
+  const terms = body(await call('commitment_terms', {example: 'watershed-spine'}));
+  const t = core.commitmentTerms(input);
+  assert.equal(terms.status, t.status);
+  assert.equal(terms.result.inputChecksum, t.inputChecksum);
+  if (t.status === 'incomplete') assert.match(terms.summary, /^No result/);
+  for (const a of [shares, terms]) { assert.ok(a.source.engine.loops && a.source.engine.terrain); assert.ok(a.limitations.length >= 4); }
+});
+
+test('propose_loops proposes only links the network analysis confirms, and never calls one committed', async () => {
+  const r = body(await call('propose_loops', {example: 'watershed-lines', max_links: 1, max_trials: 3}));
+  assert.equal(r.status, 'ok');
+  const direct = core.placeLoops({...core.fromLandscapePackage((await loadExample('watershed-lines')).package), treatments: []}, {coveredOnly: false, maxLinks: 1, maxTrials: 3});
+  assert.equal(r.result.inputChecksum, direct.inputChecksum);
+  assert.deepEqual(r.result.before, direct.before);
+  assert.deepEqual(r.result.after, direct.after);
+  assert.equal(r.result.proposals.length, direct.proposals.length);
+  assert.ok(r.result.proposals.length <= 1);
+  for (const p of r.result.proposals) { assert.equal(p.feature, undefined, 'geometry left out by default'); assert.match(p.id, /^loop-\d+$/); assert.ok(p.separationsRemoved > 0 || p.robustPairsGained > 0); }
+  assert.match(r.summary, /Straight lines to walk, not routes|No link tried|No single point of failure/);
+  assert.doesNotMatch(JSON.stringify(r), /"committed"|guarantee/i);
+  const bad = await call('propose_loops', {example: 'watershed-lines', max_links: 99});
+  assert.ok(bad.isError || body(bad).status === 'incomplete');
+});
+
+test('lines_from_elevation needs a sourced threshold and relays the engine', async () => {
+  const n = 40, values = [];
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) values.push(500 - r * 4 + Math.abs(c - n / 2) * 3);
+  const grid = {west: -72.8, south: 44.2, cellDeg: 0.0003, cols: n, rows: n, values};
+  const r = body(await call('lines_from_elevation', {grid, stream_area_ha: 1, stream_area_source: 'test: chosen for a small synthetic valley'}));
+  const direct = core.linesFromElevation(grid, {streamAreaM2: 1e4, streamAreaSource: 'test: chosen for a small synthetic valley', saddles: 0, ridges: true});
+  assert.equal(r.status, 'ok');
+  assert.equal(r.result.inputChecksum, direct.inputChecksum);
+  assert.deepEqual(r.result.summary, direct.summary);
+  assert.ok(r.result.streams.length >= 1 && r.result.streams.every(f => f.geometry === undefined && f.properties.stream_order >= 1));
+  const missing = await call('lines_from_elevation', {grid, stream_area_ha: 1});
+  assert.ok(missing.isError || body(missing).status === 'incomplete', 'a threshold without its source gives no lines');
+  if (!missing.isError) assert.match(body(missing).summary, /^No result/);
+  const both = await call('lines_from_elevation', {grid, grid_path: 'x.json', stream_area_ha: 1, stream_area_source: 's'});
+  assert.ok(both.isError);
 });
