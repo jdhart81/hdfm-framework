@@ -94,6 +94,10 @@ test('LS4 an owner changes only their own node', () => {
   refused({changes: [{parcel: 'A', branch: 'T'}, {parcel: 'A', branch: 'T'}]}, /listed twice/);
   refused({changes: [{parcel: 'A'}]}, /names a parcel and a branch/);
   assert.equal(landscapePlan({...input, parcels: [parcels[0], parcels[0]]}).status, 'incomplete');
+  // Touching is not crossing: a parcel whose edge runs along a corridor's edge carries none of it.
+  const beside = landscapePlan({...input, parcels: [box('beside', 540, 150, 700, 350)]});
+  assert.deepEqual(beside.parcels[0].branches, []);
+  assert.equal(landscapePlan({...input, parcels: [box('beside', 540, 150, 700, 350)]}, {changes: [{parcel: 'beside', branch: 'T'}]}).status, 'incomplete');
 });
 
 test('LS5 + LS6 + LS7 a branch switched off on one parcel: removed there, cut off upstream, joined below', () => {

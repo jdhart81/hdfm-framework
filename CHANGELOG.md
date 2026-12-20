@@ -6,8 +6,8 @@
 - An owner's change is a branch switched off on one parcel (`options.changes`). The corridor is removed on that parcel only; what reached the spine through it is reported as cut off, found by position (a piece stays joined if it holds the point where the branch meets the spine downstream), and stays in the plan. A change to a branch that does not cross the parcel is refused: an owner changes only their own node. Joined, cut-off and removed areas always add up to the plan.
 - Parcels are context: only an outline and an id are read, and nothing about an owner is returned.
 - Hand-checked fixture (`test/landscape.test.mjs`): a trunk, a tributary with its own tributary, a sibling, three parcels. A branch 80 m wide switched off across a 200 m parcel removes 1.6 ha, as computed by hand.
-- Measured: the 171 mapped streams of the Mad River valley at Moretown, Vermont, with corridors 115 to 220 m wide, are 20.2% of the rectangle around them (1,542 of 7,615 ha), worked out in about 2 s on a development machine.
-- No other answer changes; results of the other analyses still carry their 0.4.0 version strings. 205 engine tests (5 new). Not on npm (needs the owner's one-time code). The site bundle and `web/` use this exact pack (sha256 `01523f09cf31407a55da41560abc2cee1a68924fa0c336ad833a3735671fab16`).
+- Measured: the 171 mapped streams of the Mad River valley at Moretown, Vermont, with corridors 115 to 220 m wide, are 20.2% of the rectangle around them (1,542 of 7,615 ha), worked out in about 2 s on a development machine. With the 1,230 public parcel outlines on that map it takes about 11 s; the plan crosses 599 of them. One branch switched off on one 138 ha parcel removes 4.4 ha there and cuts off 31 ha in four branches upstream, taking the landscape from 20.2% to 19.8%.
+- No other answer changes; results of the other analyses still carry their 0.4.0 version strings. 205 engine tests (5 new). Not on npm (needs the owner's one-time code). The site bundle and `web/` use this exact pack (sha256 `3bc5b369ee7606fb9641b46e4148ff17f76cbb5e686872d7a3e860d58c3d51f8`).
 
 ## dfm-core 0.4.3: loop proposals inside the deadline with a valley's branches
 

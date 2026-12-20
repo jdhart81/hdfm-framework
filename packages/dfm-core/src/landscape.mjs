@@ -17,8 +17,9 @@
 //       downstream to its last, as hydrography datasets draw them; the outlet is the
 //       highest-order line whose last point meets no other line (or `options.outlet`). Which
 //       line was taken as the outlet, and why, is reported.
-//   LS4 A change names a parcel and a branch that crosses it. Anything else is refused: an owner
-//       changes only their own node.
+//   LS4 A change names a parcel and a branch that crosses it (its corridor covers at least 1 m2
+//       of the parcel; touching along a boundary is not crossing). Anything else is refused: an
+//       owner changes only their own node.
 //   LS5 A change removes the branch's corridor inside that parcel and nowhere else.
 //   LS6 What a change cuts off is found by position, not by guess: a piece of a branch stays
 //       joined if it holds the point where the branch meets the spine downstream; a branch
@@ -47,6 +48,9 @@ const ha = m2 => Math.round(m2 / 10) / 1000; // hectares to 3 places
 const share = (a, b) => (b > 0 ? Math.round((a / b) * 1e4) / 1e4 : 0);
 const boxesMeet = (A, B) => !(A[2] < B[0] || B[2] < A[0] || A[3] < B[1] || B[3] < A[1]);
 const within = (f, landscape) => (f ? intersect(f, near(landscape, f) ?? null) : null);
+/** A branch crosses a parcel when its corridor covers at least this much of it (m2); touching along a boundary is not crossing. */
+const CROSS_M2 = 1;
+const crosses = (corridor, box, parcel, parcelBox) => boxesMeet(box, parcelBox) && areaM2(intersect(near(corridor, parcel, parcelBox) ?? null, parcel)) >= CROSS_M2;
 
 /**
  * The ideal spine for a landscape, what it asks of each parcel, and what owners' changes cost.
@@ -172,7 +176,7 @@ export function landscapePlan(input, options = {}) {
     const changedOn = lines.map(() => []);
     for (const c of changes) {
       const b = ix.get(c.branch), p = parcelIx.get(c.parcel);
-      if (!boxesMeet(boxes[b], turf.bbox(p)) || !turf.booleanIntersects(corridors[b], p)) return {...base, status: 'incomplete', reasons: [`Branch "${c.branch}" does not cross parcel "${c.parcel}": an owner can change only what is on their own land.`], warnings};
+      if (!crosses(corridors[b], boxes[b], p, turf.bbox(p))) return {...base, status: 'incomplete', reasons: [`Branch "${c.branch}" does not cross parcel "${c.parcel}": an owner can change only what is on their own land.`], warnings};
       changedOn[b].push(c.parcel);
     }
     for (const list of changedOn) list.sort();
@@ -209,7 +213,7 @@ export function landscapePlan(input, options = {}) {
     const parcelRows = report.map(pid => {
       const p = parcelIx.get(pid), box = turf.bbox(p);
       const inLandscape = within(p, landscape), areaP = areaM2(inLandscape);
-      const crossing = lines.map((f, i) => i).filter(i => boxesMeet(boxes[i], box) && turf.booleanIntersects(corridors[i], p));
+      const crossing = lines.map((f, i) => i).filter(i => crosses(corridors[i], boxes[i], p, box));
       const on = whole => (whole && inLandscape ? areaM2(intersect(near(whole, inLandscape) ?? null, inLandscape)) : 0);
       const planP = crossing.length ? on(planAll) : 0, keptP = crossing.length ? on(keptAll) : 0;
       const mine = crossing.filter(i => changedOn[i].includes(pid));
