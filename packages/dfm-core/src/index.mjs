@@ -7,3 +7,4 @@ export {placeLoops, LOOPS_VERSION} from './loops.mjs';
 export {projectSpine, climateRoutes, buildOutFrontier, commitmentTerms, parcelShares, OUTLOOK_VERSION, COMMITMENT_INSTRUMENTS} from './outlook.mjs';
 export {clipSpineToWooded, crossingsFromInventory, GROUND_VERSION, STRUCTURE_KINDS, PASSAGE_RATINGS} from './ground.mjs';
 export {linesFromElevation, lineAgreement, TERRAIN_VERSION, MAX_CELLS} from './terrain.mjs';
+export {landscapePlan, LANDSCAPE_VERSION, LANDSCAPE_SHARE_BAND, LANDSCAPE_LIMITS} from './landscape.mjs';

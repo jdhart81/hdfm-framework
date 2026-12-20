@@ -1,5 +1,14 @@
 # Releases
 
+## dfm-core 0.4.4: the landscape plan
+
+- New: `landscapePlan(input, options)` (`dfm-landscape-0.1.0`, invariants LS1 to LS9 in `src/landscape.mjs`). The engine used to answer questions about a spine someone had drawn. This starts from the landscape: given every mapped line it drafts the ideal spine (a corridor on every line, as `deriveSpine` draws them), reports its share of the landscape against the 20 to 30% the method aims for, builds the tree of branches from the outlet, and says what the plan asks of each parcel (area, corridor, share of the parcel, share of the plan, branches crossing it).
+- An owner's change is a branch switched off on one parcel (`options.changes`). The corridor is removed on that parcel only; what reached the spine through it is reported as cut off, found by position (a piece stays joined if it holds the point where the branch meets the spine downstream), and stays in the plan. A change to a branch that does not cross the parcel is refused: an owner changes only their own node. Joined, cut-off and removed areas always add up to the plan.
+- Parcels are context: only an outline and an id are read, and nothing about an owner is returned.
+- Hand-checked fixture (`test/landscape.test.mjs`): a trunk, a tributary with its own tributary, a sibling, three parcels. A branch 80 m wide switched off across a 200 m parcel removes 1.6 ha, as computed by hand.
+- Measured: the 171 mapped streams of the Mad River valley at Moretown, Vermont, with corridors 115 to 220 m wide, are 20.2% of the rectangle around them (1,542 of 7,615 ha), worked out in about 2 s on a development machine.
+- No other answer changes; results of the other analyses still carry their 0.4.0 version strings. 205 engine tests (5 new). Not on npm (needs the owner's one-time code). The site bundle and `web/` use this exact pack (sha256 `01523f09cf31407a55da41560abc2cee1a68924fa0c336ad833a3735671fab16`).
+
 ## dfm-core 0.4.3: loop proposals inside the deadline with a valley's branches
 
 - Measured on VergeCommon's production server with 0.4.2: every job finished on a valley's trunk, but with two levels of branches (61 stream lines) a loop proposal took 27.0 s against a 25 s deadline. More of the same kind of change, none of which changes an answer:
