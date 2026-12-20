@@ -96,9 +96,11 @@ function merge(ranges) {
 function subtract(runs, cut) {
   if (!cut.length) return runs;
   const out = [];
-  for (const [a, b, label] of runs) {
-    let s = a;
-    for (const [c, d] of cut) {
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i], b = run[1], label = run[2];
+    let s = run[0];
+    for (let t = 0; t < cut.length; t++) {
+      const c = cut[t][0], d = cut[t][1];
       if (d < s || c > b) continue;
       if (c > s) out.push([s, c - 1, label]);
       s = Math.max(s, d + 1);
@@ -157,6 +159,13 @@ export function disturbanceModel({habitat, cores, minWidthM, resolutionM, toXY, 
     contact.push(scan(ringsXY(buffer(remaining, r + 0.5)), grid));
   }
   for (let j = 0; j < grid.ny; j++) deep[j] = merge(deep[j]);
+  // The rows in which each core has contact cells, so a disturbance elsewhere skips the core.
+  const contactRows = contact.map(rows => {
+    if (!rows) return null;
+    let first = -1, last = -1;
+    rows.forEach((row, j) => { if (row && row.length) { if (first < 0) first = j; last = j; } });
+    return first < 0 ? null : [first, last];
+  });
 
   // Corridors only: columns where an edge of E crosses the band between row centers k and k + 1.
   // Cells in rows k and k + 1 join only through a column outside these (header, soundness).
@@ -298,7 +307,8 @@ export function disturbanceModel({habitat, cores, minWidthM, resolutionM, toXY, 
     const offset = new Int32Array(last - first + 2);
     const rowOf = j => (j === above || j === below ? runs[j] : rowsRuns[j]);
     for (let j = first; j <= last; j++) offset[j - first + 1] = offset[j - first] + rowOf(j).length;
-    const parent = new Int32Array(offset[last - first + 1]).map((_, i) => i);
+    const parent = new Int32Array(offset[last - first + 1]);
+    for (let i = 0; i < parent.length; i++) parent[i] = i;
     const find = i => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
     const pregroup = (j, labels) => {
       const at = new Map(), base = offset[j - first];
@@ -323,10 +333,11 @@ export function disturbanceModel({habitat, cores, minWidthM, resolutionM, toXY, 
     if (topAt) for (const [group, list] of top.coresOf[above]) { const root = find(topAt.get(group)); for (const ci of list) roots[ci].add(root); }
     if (bottomAt) for (const [group, list] of bottom.coresOf[below]) { const root = find(bottomAt.get(group)); for (const ci of list) roots[ci].add(root); }
     for (let ci = 0; ci < cores.length; ci++) {
-      if (!eligible[ci]) continue;
-      for (let j = lo; j <= hi; j++) {
+      const rows = contactRows[ci];
+      if (!eligible[ci] || !rows || rows[0] > hi || rows[1] < lo) continue;
+      for (let j = Math.max(lo, rows[0]); j <= Math.min(hi, rows[1]); j++) {
         const cr = contact[ci][j];
-        if (!cr) continue;
+        if (!cr || !cr.length) continue;
         const R = rowsRuns[j];
         let a = 0;
         for (const [c, d] of cr) {
@@ -463,24 +474,38 @@ export function disturbanceModel({habitat, cores, minWidthM, resolutionM, toXY, 
   const baseGrown = gapMode ? Array.from({length: grid.ny}, (_, j) => grow(runs, j)) : null;
   const baseline = gapMode ? linkGrown(runs, baseGrown) : link(runs);
 
+  // Rows changed by the disturbance being tested; emptied again after each one.
+  const scratch = new Array(grid.ny);
   /** Linked pairs after removing a disk of radius R (in eroded space) centered at (cx, cy). */
   const cut = (cx, cy, R, {reference = false} = {}) => {
     const j0 = Math.max(0, Math.ceil((cy - R - grid.y0) / g - 0.5)), j1 = Math.min(grid.ny - 1, Math.floor((cy + R - grid.y0) / g - 0.5));
     if (j0 > j1) return baseline;
-    let removed = false;
-    const rowsRuns = runs.slice();
+    let removed = false, lo = -1, hi = -1;
+    // The local link reads only the rows that changed, so only those are filled in for it.
+    const local = !gapMode && !reference, rowsRuns = local ? scratch : runs.slice();
     for (let j = j0; j <= j1; j++) {
       const dy = cellY(j) - cy, h2 = R * R - dy * dy;
       if (h2 < 0 || !runs[j].length) continue;
       const h = Math.sqrt(h2);
       const a = Math.ceil((cx - h - grid.x0) / g - 0.5), b = Math.floor((cx + h - grid.x0) / g - 0.5);
       if (a > b) continue;
+      // A row none of whose runs reaches the disk is unchanged: nothing to work out.
+      const row = runs[j];
+      let touched = false;
+      for (let t = 0; t < row.length; t++) if (row[t][0] <= b && row[t][1] >= a) { touched = true; break; }
+      if (!touched) continue;
       const removal = subtract([[a, b, 0]], deep[j]).map(([p, q]) => [p, q]);
-      const next = subtract(runs[j], removal);
-      if (next.length !== runs[j].length || next.some((x, t) => x[0] !== runs[j][t][0] || x[1] !== runs[j][t][1])) { rowsRuns[j] = next; removed = true; }
+      const next = subtract(row, removal);
+      if (next.length !== row.length || next.some((x, t) => x[0] !== row[t][0] || x[1] !== row[t][1])) { rowsRuns[j] = next; removed = true; if (lo < 0) lo = j; hi = j; }
     }
     if (!removed) return baseline;
-    if (!gapMode) return reference ? link(rowsRuns) : linkWindow(rowsRuns, j0, j1);
+    if (local) {
+      for (let j = lo; j <= hi; j++) rowsRuns[j] ??= runs[j];
+      const out = linkWindow(rowsRuns, lo, hi);
+      for (let j = lo; j <= hi; j++) scratch[j] = undefined;
+      return out;
+    }
+    if (!gapMode) return link(rowsRuns);
     const wlo = Math.floor((cx - R - grid.x0) / g - 0.5) - K - 2, whi = Math.ceil((cx + R - grid.x0) / g - 0.5) + K + 2;
     const grown = baseGrown.slice();
     for (let j = Math.max(0, j0 - K); j <= Math.min(grid.ny - 1, j1 + K); j++) grown[j] = growWindow(rowsRuns, j, wlo, whi);
@@ -632,6 +657,8 @@ export function prepareLocalCuts({habitat, eroded, cores, minWidthM, centers, rh
     if (!reach) return;
     for (const o of outer) if (boxesMeet(o.box, reachBox[ci]) && meets(o.piece, reach, reachBox[ci])) o.cores.push(ci);
   });
+  // Each try meets the outer pieces only inside J: keep that part of each, cut once.
+  for (const o of outer) { const part = insideBox(o.piece, J); o.nearJ = part === undefined ? o.piece : part; }
   return {inside, outer, J: box(J), r, cores, prepared, reachBox, rhoM};
 }
 const boxesMeet = (A, B) => !(A[2] < B[0] || B[2] < A[0] || A[3] < B[1] || B[3] < A[1]);
@@ -647,7 +674,7 @@ export function exactCutLocal(local, center) {
   const touch = cores.map(() => new Set());
   const nearBox = near.map(piece => turf.bbox(piece));
   near.forEach((piece, k) => {
-    for (let o = 0; o < outer.length; o++) if (boxesMeet(nearBox[k], outer[o].box) && meets(outer[o].piece, piece, nearBox[k])) up[find(outer.length + k)] = find(o);
+    for (let o = 0; o < outer.length; o++) if (outer[o].nearJ && boxesMeet(nearBox[k], outer[o].box) && turf.booleanIntersects(outer[o].nearJ, piece)) up[find(outer.length + k)] = find(o);
   });
   outer.forEach((o, i) => { for (const ci of o.cores) touch[ci].add(find(i)); });
   near.forEach((piece, k) => {

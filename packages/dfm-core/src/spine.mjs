@@ -567,7 +567,12 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
             const reach = patches.length ? buffer(at, rho) : null;
             const nearPatches = patches.filter(f => id(f) && turf.booleanIntersects(reach, f)).map(id);
             let extent = 0;
-            for (const a of members) for (const b of members) extent = Math.max(extent, Math.hypot(a.x - b.x, a.y - b.y));
+            // The two centers farthest apart are each the first or last of their grid row, so only
+            // those are compared (a zone on a long branch can hold thousands of centers).
+            const ends = new Map();
+            for (const m of members) { const e = ends.get(m.fj); if (!e) ends.set(m.fj, [m, m]); else { if (m.fi < e[0].fi) e[0] = m; if (m.fi > e[1].fi) e[1] = m; } }
+            const edge = [...ends.values()].flat();
+            for (const a of edge) for (const b of edge) extent = Math.max(extent, Math.hypot(a.x - b.x, a.y - b.y));
             lost.forEach(k => separated.add(k));
             failures.push({centers: members.map(m => fromXY([m.x, m.y])), kind: 'zone', location: location.map(v => Math.round(v * 1e7) / 1e7), separates: [...lost].sort().map(pairObj), verified, nearLines, nearPatches, extentM: Math.round(extent + fineSpacing)});
           }

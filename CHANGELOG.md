@@ -1,5 +1,16 @@
 # Releases
 
+## dfm-core 0.4.3: loop proposals inside the deadline with a valley's branches
+
+- Measured on VergeCommon's production server with 0.4.2: every job finished on a valley's trunk, but with two levels of branches (61 stream lines) a loop proposal took 27.0 s against a 25 s deadline. More of the same kind of change, none of which changes an answer:
+  - A weak zone's extent compared every center with every other (thousands on a long branch); only the first and last center of each grid row can be farthest apart, so only those are compared.
+  - The box cut no longer makes an object for every vertex of the spine: vertices beyond one side of the box are passed over, and chains are sliced from the ring.
+  - A test disturbance fills in and links only the rows it changed, skips rows it does not reach and cores with no contact there, and reuses one row table.
+  - The outer habitat is cut to a weak zone's box once per zone, not once per try.
+- Development machine, CPU seconds, 61 lines with ages and twelve placed woodlots (`bench/jobs.mjs`): network 4.9 s to 3.2 s, loop proposal 11.6 s to 5.8 s, check 3.0 s to 2.3 s. The result hash of every job is the same as 0.4.2 gave, on both valley inputs.
+- 200 engine tests (1 new: the 31-line valley's whole network result must hash to what 0.4.0 produced).
+- Results still carry `dfm-connectivity-0.4.0`, `dfm-spine-0.4.0` and `dfm-outlook-0.4.0`. Not on npm (needs the owner's one-time code). The site bundle and `web/` use this exact pack (sha256 `f3abddd830d8cc89a11aab603b3c833a1061064d0484bfe9df0550c8ac757292`).
+
 ## dfm-core 0.4.2: the network analysis finishes on a real valley
 
 - Measured on VergeCommon's production server with 0.4.1: the trunk of the Mad River valley at Moretown (31 stream lines) still took 38.6 s against a 25 s deadline, and trunk plus two levels of branches (61 lines) took 66.2 s. Three more changes, none of which changes an answer:

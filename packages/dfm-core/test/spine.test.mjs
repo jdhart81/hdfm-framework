@@ -577,3 +577,13 @@ test('SP-speed: an exact re-test done locally answers exactly as one done on the
     assert.ok(compared >= 64 && cutting > 0, `${name}: ${compared} compared, ${cutting} separating`);
   }
 });
+
+test('SP-speed: the real valley still gets the answer engine 0.4.0 gave it', async () => {
+  // The whole result of the network analysis on the 31-line Moretown input, hashed. Recorded with
+  // 0.4.0 before any of the speed changes; every later engine must reproduce it byte for byte.
+  const input = JSON.parse(await readFile(new URL('../bench/mad-river-moretown-31-lines.json', import.meta.url), 'utf8'));
+  const {createHash} = await import('node:crypto');
+  const result = spineNetwork(input, {cuts: true, cutBudget: 20000});
+  assert.equal(result.status, 'ok');
+  assert.equal(createHash('sha256').update(JSON.stringify(result)).digest('hex').slice(0, 16), 'b597030df9fabd85');
+});

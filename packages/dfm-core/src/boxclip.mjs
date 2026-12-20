@@ -56,23 +56,24 @@ function cutByBox(f, box, keepInside) {
   for (const ring of rings) {
     const n = ring.length - 1; // closed: ring[n] equals ring[0]
     if (n < 3) return undefined;
-    const inside = new Array(n);
+    // Where each vertex lies: 0 inside, else which sides of the box it is beyond.
+    const code = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
-      const [x, y] = ring[i];
+      const x = ring[i][0], y = ring[i][1];
       if (x === x0 || x === x1 || y === y0 || y === y1) return undefined; // BX3
-      inside[i] = x > x0 && x < x1 && y > y0 && y < y1;
+      code[i] = (x < x0 ? 1 : x > x1 ? 2 : 0) | (y < y0 ? 4 : y > y1 ? 8 : 0);
     }
-    // The ring as a cycle of points with its crossings of the box's edge put in.
-    const cycle = [];
-    let crossed = false;
+    // The crossings of the box's edge, in order along the ring.
+    const events = [];
     for (let i = 0; i < n; i++) {
-      const a = ring[i], b = ring[(i + 1) % n];
-      cycle.push({p: a, in: inside[i]});
-      if (inside[i] && inside[(i + 1) % n]) continue;
+      const i2 = i + 1 === n ? 0 : i + 1, ca = code[i], cb = code[i2];
+      if ((ca | cb) === 0 || (ca & cb) !== 0) continue; // both inside, or both beyond one side
+      const a = ring[i], b = ring[i2];
       // Liang-Barsky: the stretch of a..b inside the box, as t0..t1, and the sides it enters and leaves by.
       const dx = b[0] - a[0], dy = b[1] - a[1];
       let t0 = 0, t1 = 1, sideIn = -1, sideOut = -1, miss = false;
-      for (const [p, q, side] of [[-dx, a[0] - x0, 3], [dx, x1 - a[0], 1], [-dy, a[1] - y0, 0], [dy, y1 - a[1], 2]]) {
+      for (let c = 0; c < 4; c++) {
+        const p = c === 0 ? -dx : c === 1 ? dx : c === 2 ? -dy : dy, q = c === 0 ? a[0] - x0 : c === 1 ? x1 - a[0] : c === 2 ? a[1] - y0 : y1 - a[1], side = c === 0 ? 3 : c === 1 ? 1 : c === 2 ? 0 : 2;
         if (p === 0) { if (q < 0) miss = true; continue; }
         const t = q / p;
         if (p < 0) { if (t > t0) { t0 = t; sideIn = side; } else if (t === t0 && sideIn >= 0) return undefined; }
@@ -86,33 +87,36 @@ function cutByBox(f, box, keepInside) {
         if (p[0] < x0 || p[0] > x1 || p[1] < y0 || p[1] > y1) return null;
         return p;
       };
-      if (!inside[i]) { // enters
+      if (ca !== 0) { // enters
         if (sideIn < 0) return undefined;
         const p = at(t0, sideIn); if (!p) return undefined;
-        cycle.push({p, cross: true, entering: true, t: along(p, sideIn)}); crossed = true;
+        events.push({p, entering: true, t: along(p, sideIn), edge: i});
       }
-      if (!inside[(i + 1) % n]) { // leaves
+      if (cb !== 0) { // leaves
         if (sideOut < 0) return undefined;
         const p = at(t1, sideOut); if (!p) return undefined;
-        cycle.push({p, cross: true, entering: false, t: along(p, sideOut)}); crossed = true;
+        events.push({p, entering: false, t: along(p, sideOut), edge: i});
       }
     }
-    if (!crossed) {
-      if (inside[0] === keepInside) closedRings.push(ring);
+    if (!events.length) {
+      if ((code[0] === 0) === keepInside) closedRings.push(ring);
       continue;
     }
-    // Chains: from one crossing to the next, on the side that is kept.
-    const m = cycle.length, start = cycle.findIndex(c => c.cross && c.entering === keepInside);
-    if (start < 0) return undefined;
-    let chain = null;
-    for (let s = 0; s <= m; s++) {
-      const c = cycle[(start + s) % m];
-      if (c.cross && c.entering === keepInside) { if (chain) return undefined; if (s === m) break; chain = {points: [c.p], from: c}; continue; }
-      if (!chain) { if (c.cross) return undefined; continue; }
-      chain.points.push(c.p);
-      if (c.cross) { chain.to = c; chains.push(chain); crossings.push(chain.from, chain.to); chain.from.chain = chain; chain.to.chain = chain; chain = null; }
+    // Chains: from one crossing to the next, on the side that is kept, with the ring's own
+    // vertices between them.
+    const m = events.length, start = events.findIndex(e => e.entering === keepInside);
+    if (start < 0 || m % 2) return undefined;
+    for (let s = 0; s < m; s += 2) {
+      const from = events[(start + s) % m], to = events[(start + s + 1) % m];
+      if (from.entering !== keepInside || to.entering === keepInside) return undefined;
+      const wraps = start + s + 1 >= m && (start + s) % m > (start + s + 1) % m;
+      const count = wraps ? to.edge + n - from.edge : to.edge - from.edge;
+      const points = [from.p];
+      for (let c = 1; c <= count; c++) points.push(ring[(from.edge + c) % n]);
+      points.push(to.p);
+      const chain = {points, from, to};
+      chains.push(chain); crossings.push(from, to); from.chain = chain; to.chain = chain;
     }
-    if (chain) return undefined;
   }
   if (!crossings.length) {
     // The box's edge is wholly inside or wholly outside the polygon.
