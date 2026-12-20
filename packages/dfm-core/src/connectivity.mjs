@@ -56,6 +56,7 @@
 import * as turf from './turf.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {fc, isPoly, isLine, id, union, intersect, difference, buffer, close, areaM2, meanWidthM, parts} from './geo.mjs';
+import {near, meets} from './boxclip.mjs';
 
 export const ENGINE_VERSION = 'dfm-connectivity-0.4.0';
 export const CORE_CLASSES = ['old-growth-candidate', 'old-growth-verified', 'riparian-core', 'reserve'];
@@ -338,13 +339,16 @@ const piecesTouching = (area, seed) => union(parts(union(parts(area))).filter(pi
  * out once and passes it as `coreReach`, since intersecting every core with the whole habitat is
  * the costliest step of a link test.
  */
-export function coreReaches(cores, coreHabitat, widthM) {
+export function coreReaches(cores, coreHabitat, widthM, remains = coreRemains(cores, coreHabitat)) {
   const r = widthM / 2;
+  return remains.map(remaining => (remaining ? buffer(remaining, r + 0.5) : null));
+}
+/** What remains of each core as habitat, or null when less than half of it does (the 50% rule). */
+export function coreRemains(cores, coreHabitat) {
   return cores.map(c => {
     // A core counts only while at least half of it remains as habitat.
-    const remaining = intersect(c.feature, coreHabitat);
-    if (!remaining || areaM2(remaining) < 0.5 * areaM2(c.feature)) return null;
-    return buffer(remaining, r + 0.5);
+    const remaining = intersect(c.feature, near(coreHabitat, c.feature));
+    return !remaining || areaM2(remaining) < 0.5 * areaM2(c.feature) ? null : remaining;
   });
 }
 export function linkedPairs(habitat, cores, widthM, {coreHabitat = habitat, gapM = 0, barrier = null, coreReach = null} = {}) {
@@ -377,7 +381,8 @@ export function linkedPairs(habitat, cores, widthM, {coreHabitat = habitat, gapM
   const reaches = coreReach ?? coreReaches(cores, coreHabitat, widthM);
   const touch = reaches.map(reach => {
     if (!reach) return new Set();
-    return new Set(components.map((comp, i) => (turf.booleanIntersects(comp, reach) ? group[i] : -1)).filter(i => i >= 0));
+    const box = turf.bbox(reach);
+    return new Set(components.map((comp, i) => (meets(comp, reach, box) ? group[i] : -1)).filter(i => i >= 0));
   });
   const pairs = [];
   for (let a = 0; a < cores.length; a++) for (let b = a + 1; b < cores.length; b++)
