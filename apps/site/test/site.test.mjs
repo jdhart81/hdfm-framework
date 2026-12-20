@@ -271,8 +271,8 @@ test('the repository llms.txt is in the llms.txt layout, links to files that exi
   assert.match(await readFile(path.join(repoRoot, 'README.md'), 'utf8'), /\n## Try it from your agent\n/);
 });
 
-test('every page links the related open projects and one labelled Viridis service link, with no price', async () => {
-  // The method is free here; paid work lives on viridisconservation.com, never on this site.
+test('every page links the related open projects and one labelled Viridis service link; one price line on the home page and no purchase language', async () => {
+  // The method is free here; paid work is done and paid for on viridisconservation.com, never on this site.
   const {vergecommon} = JSON.parse(await readFile(path.join(dist, '..', 'site.config.json'), 'utf8'));
   for (const [name, h] of Object.entries(html)) {
     const foot = h.slice(h.indexOf('<footer class="site-foot">'));
@@ -280,7 +280,12 @@ test('every page links the related open projects and one labelled Viridis servic
       assert.ok(foot.includes(`href="${url}"`), `${name} footer links ${url}`);
     }
     assert.equal(foot.match(/Ask Viridis to run and review a check/g)?.length, 1, `${name}: one service link`);
-    assert.doesNotMatch(h, /[$€£]\s?\d|per month|subscribe|buy now|checkout/i, `${name}: no price or purchase language`);
+    // Owner decision, 19 December 2026: the reviewed design's price is stated once, in the home
+    // page's offer. No other page carries a price, and no page carries purchase language.
+    const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op; larger landscapes are quoted. The first fit check is free.';
+    const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : h;
+    if (name === 'index.html') assert.equal(h.split(PRICE_LINE).length, 2, 'the price line appears exactly once');
+    assert.doesNotMatch(rest, /[$€£]\s?\d|per month|subscribe|buy now|checkout/i, `${name}: no other price or purchase language`);
     assert.doesNotMatch(foot, /[?&]utm_|[?&]ref=/, `${name}: footer links carry no tracking`);
   }
 });
@@ -623,9 +628,10 @@ test('the zoom through the scales and the tour readouts say only what the exampl
   }
   assert.match(h, /The region, continent and Earth are illustrations of the aim, not maps/);
   assert.match(h, /<canvas id="zoom-globe"[^>]+role="img"[^>]+aria-label="[^"]{60,}"/);
-  // The offer near the top sends paid work to Viridis, with no price here.
+  // The offer near the top sends paid work to Viridis and states the reviewed design's price.
   const offer = h.slice(h.indexOf('<section class="offer"'), h.indexOf('</section>', h.indexOf('<section class="offer"')));
   assert.ok(offer.includes('href="https://viridisconservation.com/organizations"'));
+  assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op; larger landscapes are quoted. The first fit check is free.'));
   assert.ok(h.indexOf('<section class="offer"') < h.indexOf('<section id="spine">'), 'the offer comes before the detail');
 
   // The tour's readouts, against the fixture and the engine.
