@@ -57,8 +57,8 @@
 import * as turf from './turf.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {fc, isPoly, isLine, id, buffer, intersect, areaM2, lineParts} from './geo.mjs';
-import {CROSSING_STATUS, LIMITS, effectiveHabitat, linkedPairs, pairObj, gapOf, validateGap} from './connectivity.mjs';
-import {disturbanceModel, searchDisturbances, zones, exactCut, prepareExactCuts, CHORD_SHORTFALL} from './robust.mjs';
+import {CROSSING_STATUS, LIMITS, effectiveHabitat, linkedPairs, coreRemains, coreReaches, pairObj, gapOf, validateGap} from './connectivity.mjs';
+import {disturbanceModel, searchDisturbances, zones, exactCut, prepareExactCuts, prepareLocalCuts, exactCutLocal, CHORD_SHORTFALL} from './robust.mjs';
 
 export const SPINE_VERSION = 'dfm-spine-0.4.0';
 /**
@@ -348,7 +348,11 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
     warnings.push(...derived.warnings);
     const checkCores = cores.map(c => ({id: id(c), feature: c}));
     const {habitat, barrier} = effectiveHabitat({...input, retained: [...patches, ...derived.features], coreAreas: cores, treatments: []}, [], warnings);
-    const linked = new Set(linkedPairs(habitat, checkCores, mw, {gapM: gap, barrier}).pairs);
+    // What remains of each core, and where it can be reached from: worked out once for the link
+    // test, the disturbance raster and every exact re-test.
+    const remains = coreRemains(checkCores, habitat), coreReach = coreReaches(checkCores, habitat, mw, remains);
+    const linkedNow = linkedPairs(habitat, checkCores, mw, {gapM: gap, barrier, coreReach});
+    const linked = new Set(linkedNow.pairs);
 
     // The line graph: parts, junctions, sections.
     const partsList = [];
@@ -520,7 +524,7 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
         // and shrinks them equatorward (stepping-stone joins shrink by kMin), over the habitat's extent.
         const [, south, , north] = turf.bbox(habitat);
         const {scale, kMin} = frameDistortion(lat0, Math.min(south, lat0), Math.max(north, lat0));
-        const model = disturbanceModel({habitat, cores: checkCores, minWidthM: mw, resolutionM, toXY, gapM: gap, barrier, distanceFactor: kMin * (1 - CHORD_SHORTFALL)});
+        const model = disturbanceModel({habitat, cores: checkCores, minWidthM: mw, resolutionM, toXY, gapM: gap, barrier, distanceFactor: kMin * (1 - CHORD_SHORTFALL), remains});
         for (const k of linked) if (!model?.baseline.has(k)) { untested.add(k); separated.add(k); }
         if (untested.size) warnings.push(`${[...untested].join(', ')} ${untested.size === 1 ? 'is' : 'are'} linked by the check, but the ${resolutionM.toFixed(1)} m disturbance raster cannot confirm ${untested.size === 1 ? 'that link' : 'those links'} (a corridor near the minimum width${gap ? ', or a gap near the crossing distance or a road' : ''}), so ${untested.size === 1 ? 'it is' : 'they are'} not reported as robust.`);
         const search = model ? searchDisturbances(model, {rhoM: rho, minWidthM: mw, pairs: linked, scale, budget: cutBudget}) : null;
@@ -544,10 +548,15 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
             const h = fineSpacing / 2;
             for (const m of order.slice(0, 2)) for (const [dx, dy] of [[h, 0], [-h, 0], [0, h], [0, -h]]) tries.push({x: m.x + dx, y: m.y + dy, lost: m.lost});
             let rep = order[0], verified = false;
-            for (const cand of tries) {
+            // A zone's tries lie close together, so they share one local preparation (corridors
+            // only; with stepping stones each is tested on the whole habitat).
+            let local;
+            for (const [t, cand] of tries.entries()) {
               cutsTested++;
-              prepared ??= prepareExactCuts({habitat, cores: checkCores, minWidthM: mw});
-              const exactAfter = exactCut({habitat, cores: checkCores, minWidthM: mw, center: fromXY([cand.x, cand.y]), rhoM: rho, gapM: gap, barrier, prepared});
+              prepared ??= prepareExactCuts({habitat, cores: checkCores, minWidthM: mw, coreReach});
+              if (t === 0 && !gap) local = prepareLocalCuts({habitat, eroded: linkedNow.eroded, cores: checkCores, minWidthM: mw, centers: tries.map(c => fromXY([c.x, c.y])), rhoM: rho, prepared});
+              const center = fromXY([cand.x, cand.y]);
+              const exactAfter = local ? exactCutLocal(local, center) : exactCut({habitat, cores: checkCores, minWidthM: mw, center, rhoM: rho, gapM: gap, barrier, prepared});
               if (cand.lost.some(k => !exactAfter.has(k))) { rep = cand; verified = true; break; }
             }
             const location = fromXY([rep.x, rep.y]);

@@ -1,5 +1,15 @@
 # Releases
 
+## dfm-core 0.4.2: the network analysis finishes on a real valley
+
+- Measured on VergeCommon's production server with 0.4.1: the trunk of the Mad River valley at Moretown (31 stream lines) still took 38.6 s against a 25 s deadline, and trunk plus two levels of branches (61 lines) took 66.2 s. Three more changes, none of which changes an answer:
+  - **Test disturbances link their own rows only.** Each one used to re-link the whole raster. The rows above and below are now summed up once, top down and bottom up (which runs already hang together, which cores each group has met, which pairs are joined by groups that ended), and a disturbance links its rows against those.
+  - **A polygon is cut by a box by walking its rings** (`src/boxclip.mjs`, BX1 to BX3), without the general clipper, which sweeps every edge of the whole spine for each question. What remains of a core, whether a piece reaches a core, and the habitat around a disturbance are now asked of the small piece nearby. When a box edge meets a vertex exactly the general clipper is used, never a guess.
+  - **Exact re-tests of one weak zone are local** (`prepareLocalCuts`, `exactCutLocal`): the narrowed habitat outside a box around the zone is cut out once, each try is applied to the habitat inside, and the two are joined where they overlap. Corridors only; with stepping stones each try still uses the whole habitat.
+- Development machine, same inputs (`bench/network.mjs`): 31 lines 32.1 s (0.4.0), 8.4 s (0.4.1), 3.0 s (0.4.2); 61 lines 56 s, 15.7 s, 3.9 s. The result hash is the same in every column.
+- 199 engine tests (5 new): the box cut against the general clipper on 360 boxes; the local link against the whole-raster link on up to 800 disturbances per case; local exact re-tests against whole ones on 320, on the watershed and on the real valley.
+- Results still carry `dfm-connectivity-0.4.0`, `dfm-spine-0.4.0` and `dfm-outlook-0.4.0`. Not on npm (needs the owner's one-time code). The site bundle and `web/` use this exact pack (sha256 `2977daa2be59cc3d00f20c4e0b7a1cc534b57c82fa6fd300d6049f2fdeea1c32`).
+
 ## dfm-core 0.4.1: the weak-point search is about four times faster on real ground
 
 - Found on the first real valley. With the Survey's streams for 7 km of the Mad River valley at Moretown, Vermont (31 stream lines, 6 placed test cores), the network analysis took 32 s on a development machine, past VergeCommon's 25 s deadline before the slower server is counted. Most of that time went to one step repeated for every exact re-test of a weak point: intersecting every core with the whole habitat to find what remains of it.

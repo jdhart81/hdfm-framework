@@ -6,7 +6,8 @@ import {readFile} from 'node:fs/promises';
 import Ajv2020 from 'ajv/dist/2020.js';
 import {deriveSpine, spineNetwork, checkConnectivitySync, canonicalJSON, toLandscapePackage, fromLandscapePackage} from '../src/index.mjs';
 import {effectiveHabitat, linkedPairs} from '../src/connectivity.mjs';
-import {diskPolygon, exactCut, prepareExactCuts} from '../src/robust.mjs';
+import {diskPolygon, exactCut, prepareExactCuts, prepareLocalCuts, exactCutLocal, disturbanceModel} from '../src/robust.mjs';
+import {buffer} from '../src/geo.mjs';
 import {union, difference} from '../src/geo.mjs';
 import {pt, rect} from '../fixtures/woodlot.mjs';
 import {watershed, withAges} from '../fixtures/watershed.mjs';
@@ -516,4 +517,63 @@ test('SP-speed: an exact re-test with the shared preparation answers exactly as 
   }
   assert.equal(differing, 0);
   assert.ok(cutting > 0, 'some of the tested disturbances separate a pair, so the comparison is not vacuous');
+});
+
+// The two real-valley inputs (bench/) and the watershed, for the speed changes below.
+const speedCases = async () => {
+  const real = n => readFile(new URL(`../bench/mad-river-moretown-${n}-lines.json`, import.meta.url), 'utf8').then(JSON.parse);
+  return [['watershed', watershed({treatments: []})], ['Moretown 31', await real(31)]];
+};
+const prepare = input => {
+  const cores = input.coreAreas.map(f => ({id: f.properties.dfm_id, feature: f}));
+  const {habitat, barrier} = effectiveHabitat({...input, retained: deriveSpine(input).features, treatments: []}, [], []);
+  return {cores, habitat, barrier, minWidthM: input.params.minWidthM};
+};
+
+test('SP-speed: a test disturbance linked over its own rows alone answers exactly as one linked over the whole raster', async () => {
+  for (const [name, input] of await speedCases()) {
+    const {cores, habitat, minWidthM} = prepare(input);
+    const [w, s0, e, n] = [...habitat.geometry.coordinates.flat(Infinity)].reduce(([a, b, c, d], v, i) => (i % 2 ? [a, Math.min(b, v), c, Math.max(d, v)] : [Math.min(a, v), b, Math.max(c, v), d]), [Infinity, Infinity, -Infinity, -Infinity]);
+    const lon0 = (w + e) / 2, lat0 = (s0 + n) / 2, k = Math.cos(lat0 * Math.PI / 180), M = 6371008.8 * Math.PI / 180;
+    const toXY = c => [(c[0] - lon0) * M * k, (c[1] - lat0) * M];
+    const model = disturbanceModel({habitat, cores, minWidthM, resolutionM: 2.5, toXY});
+    assert.ok(model && model.baseline.size > 0, name);
+    // Centers on and beside the network: points of the stream lines, each also shifted sideways.
+    const centers = [];
+    for (const f of input.streams) { const cs = f.geometry.coordinates; for (let i = 0; i < cs.length; i += Math.max(1, Math.floor(cs.length / 4))) { const [x, y] = toXY(cs[i]); centers.push([x, y], [x + 37, y - 21], [x - 64, y + 48]); } }
+    let cutting = 0;
+    for (const [x, y] of centers.slice(0, 400)) for (const R of [60, 140]) {
+      const fast = [...model.cut(x, y, R)].sort().join(), slow = [...model.cut(x, y, R, {reference: true})].sort().join();
+      assert.equal(fast, slow, `${name} at ${x.toFixed(1)}, ${y.toFixed(1)} radius ${R}`);
+      if (fast !== [...model.baseline].sort().join()) cutting++;
+    }
+    assert.ok(cutting > 0, `${name}: some disturbances separate a pair`);
+  }
+});
+
+test('SP-speed: an exact re-test done locally answers exactly as one done on the whole habitat', async () => {
+  for (const [name, input] of await speedCases()) {
+    const {cores, habitat, barrier, minWidthM} = prepare(input);
+    const prepared = prepareExactCuts({habitat, cores, minWidthM}), eroded = buffer(habitat, -minWidthM / 2);
+    const base = [...exactCut({habitat, cores, minWidthM, center: [0, 80], rhoM: 1, barrier, prepared})].sort().join();
+    let cutting = 0, compared = 0;
+    const lines = input.streams.slice(0, name === 'watershed' ? 14 : 8);
+    for (const f of lines) {
+      const cs = f.geometry.coordinates;
+      for (const at of [cs[Math.floor(cs.length / 2)], cs[0]]) {
+      // A zone's tries: a few centers a few meters apart, as the analysis makes them.
+      const d = 0.00008, centers = [at, [at[0] + d, at[1]], [at[0] - d, at[1] + d], [at[0], at[1] - 2 * d]];
+      for (const rhoM of [minWidthM * 0.6, 130]) {
+        const local = prepareLocalCuts({habitat, eroded, cores, minWidthM, centers, rhoM, prepared});
+        assert.ok(local, `${name}: the local preparation is built`);
+        for (const center of centers) {
+          const whole = [...exactCut({habitat, cores, minWidthM, center, rhoM, barrier, prepared})].sort().join();
+          assert.equal([...exactCutLocal(local, center)].sort().join(), whole, `${name} ${f.properties.dfm_id} ${rhoM}`);
+          compared++; if (whole !== base) cutting++;
+        }
+      }
+      }
+    }
+    assert.ok(compared >= 64 && cutting > 0, `${name}: ${compared} compared, ${cutting} separating`);
+  }
 });
