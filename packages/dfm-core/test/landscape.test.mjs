@@ -1,0 +1,168 @@
+// The landscape plan (src/landscape.mjs, LS1 to LS9), on a fixture small enough to check by hand.
+//
+// Meters east (x) and north (y) of an origin on the equator; the outlet is at the east end.
+//
+//        U (order 1, 80 m)          y = 500   U runs west to east along y = 500, x = 100..500
+//        ----------+
+//                  | T (order 2, 80 m)        T runs south from (500, 500) to the trunk at (500, 0)
+//          [parcel A: x 400..600, y 150..350]
+//   V |            |
+//     | (order 1)  |                          V runs south from (250, 300) to the trunk at (250, 0)
+//  ---+------------+------------- trunk (order 3, 100 m), y = 0, x = 0..1000, drawn west to east
+//
+// Landscape: x -200..1200, y -200..700 (1,400 m by 900 m = 126 ha).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {landscapePlan, deriveSpine, LANDSCAPE_VERSION, LANDSCAPE_SHARE_BAND} from '../src/index.mjs';
+import {union, areaM2, difference, intersect} from '../src/geo.mjs';
+
+const M = 6371008.8 * Math.PI / 180; // meters per degree on the engine's sphere
+const at = (x, y) => [x / M, y / M];
+const line = (dfm_id, stream_order, ...pts) => ({type: 'Feature', properties: {dfm_id, stream_order}, geometry: {type: 'LineString', coordinates: pts.map(p => at(...p))}});
+const box = (dfm_id, x0, y0, x1, y1, extra = {}) => ({type: 'Feature', properties: {dfm_id, ...extra}, geometry: {type: 'Polygon', coordinates: [[at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1), at(x0, y0)]]}});
+const params = {minWidthM: 80, minWidthSource: 'Fixture', spineWidthByOrderM: {1: 80, 2: 80, 3: 100}, spineWidthSource: 'Fixture widths'};
+const streams = [
+  line('trunk-w', 3, [0, 0], [250, 0]), line('trunk-m', 3, [250, 0], [500, 0]), line('trunk-e', 3, [500, 0], [1000, 0]),
+  line('T', 2, [500, 500], [500, 0]), line('U', 1, [100, 500], [500, 500]), line('V', 1, [250, 300], [250, 0]),
+];
+const landscape = box('landscape', -200, -200, 1200, 700);
+const parcels = [box('A', 400, 150, 600, 350, {owner: 'Someone Private', note: 'never echoed'}), box('B', 150, 100, 350, 400), box('far', 900, 400, 1100, 600)];
+const input = {streams, params, landscape, parcels};
+const close = (actual, expected, tolerance, label) => assert.ok(Math.abs(actual - expected) <= tolerance, `${label}: ${actual} against ${expected}`);
+
+test('LS1 + LS2 the plan is deriveSpine\'s corridors, and its share is of the landscape', () => {
+  const plan = landscapePlan(input);
+  assert.equal(plan.status, 'ok', plan.reasons.join(' '));
+  assert.equal(plan.engine, LANDSCAPE_VERSION);
+  const drafted = deriveSpine({streams, params});
+  assert.equal(plan.features.length, drafted.features.length);
+  for (const f of plan.features) {
+    const d = drafted.features.find(x => x.properties.dfm_id === f.properties.dfm_id);
+    assert.deepEqual(f.geometry, d.geometry);
+    assert.equal(f.properties.state, 'joined');
+  }
+  assert.equal(plan.summary.landscapeHa, Math.round(areaM2(landscape) / 10) / 1000);
+  close(plan.summary.landscapeHa, 126, 0.05, 'landscape');
+  // By hand, overlaps counted once. Trunk: 1,000 m by 100 m and a half disc of radius 50 at each end.
+  // T: from the trunk's edge (y = 50) to y = 500 at 80 m wide, and a half disc of radius 40 at the top.
+  // U: from T's edge (x = 460) west to x = 100, 80 m wide, and a half disc at its west end.
+  // V: from y = 50 to y = 300, 80 m wide, and a half disc on top.
+  const trunk = 1000 * 100 + Math.PI * 50 ** 2, T = 450 * 80 + (Math.PI * 40 ** 2) / 2, U = 360 * 80 + (Math.PI * 40 ** 2) / 2, V = 250 * 80 + (Math.PI * 40 ** 2) / 2;
+  close(plan.summary.planHa, (trunk + T + U + V) / 1e4, 0.15, 'plan area'); // within 0.15 ha: arcs are drawn as chords, corners differ slightly
+  assert.equal(plan.summary.planShare, Math.round((plan.summary.planHa / plan.summary.landscapeHa) * 1e4) / 1e4);
+  assert.deepEqual(plan.summary.band, [...LANDSCAPE_SHARE_BAND]);
+  assert.equal(plan.summary.inBand, 'below'); // about 16%
+  assert.equal(plan.summary.joinedHa, plan.summary.planHa);
+  assert.equal(plan.summary.cutOffHa, 0);
+  assert.equal(plan.summary.removedHa, 0);
+  // With no landscape given the rectangle around the lines is used, and that is said.
+  const bare = landscapePlan({streams, params});
+  assert.equal(bare.status, 'ok');
+  assert.match(bare.warnings.join(' '), /measured inside the rectangle around the lines/);
+  close(bare.summary.landscapeHa, 50, 0.05, 'rectangle 1,000 m by 500 m');
+});
+
+test('LS3 branches form a tree from the outlet, read from how the lines are drawn', () => {
+  const plan = landscapePlan(input), by = Object.fromEntries(plan.branches.map(b => [b.id, b]));
+  assert.deepEqual(plan.summary.outlets, [{line: 'trunk-e', why: 'highest stream order, and its last point meets no other line'}]);
+  assert.deepEqual(Object.fromEntries(plan.branches.map(b => [b.id, b.parent])), {'T': 'trunk-e', 'U': 'T', 'V': 'trunk-m', 'trunk-e': null, 'trunk-m': 'trunk-e', 'trunk-w': 'trunk-m'});
+  assert.deepEqual(by['trunk-e'].children, ['T', 'trunk-m']);
+  assert.equal(by.T.lengthM, 500);
+  assert.equal(by.T.widthM, 80);
+  assert.equal(by['trunk-e'].order, 3);
+  // A named outlet overrides the reading.
+  const named = landscapePlan(input, {outlet: 'trunk-w'});
+  assert.equal(named.summary.outlets[0].why, 'named as the outlet');
+  assert.equal(named.branches.find(b => b.id === 'trunk-e').parent, 'trunk-m');
+  assert.equal(landscapePlan(input, {outlet: 'nope'}).status, 'incomplete');
+  // A tributary that ends on the trunk between its vertices still joins it.
+  const mid = landscapePlan({...input, streams: [line('trunk', 3, [0, 0], [1000, 0]), line('side', 1, [600, 300], [600, 0])]});
+  assert.equal(mid.branches.find(b => b.id === 'side').parent, 'trunk');
+  assert.equal(mid.summary.outlets.length, 1);
+  // Lines that never meet are separate groups, and that is said.
+  const apart = landscapePlan({...input, streams: [...streams, line('lost', 1, [900, 600], [1100, 600])]});
+  assert.equal(apart.summary.outlets.length, 2);
+  assert.match(apart.warnings.join(' '), /2 separate groups/);
+});
+
+test('LS4 an owner changes only their own node', () => {
+  const refused = (options, pattern) => { const r = landscapePlan(input, options); assert.equal(r.status, 'incomplete'); assert.match(r.reasons.join(' '), pattern); };
+  refused({changes: [{parcel: 'A', branch: 'V'}]}, /does not cross parcel "A": an owner can change only what is on their own land/);
+  refused({changes: [{parcel: 'far', branch: 'T'}]}, /does not cross parcel "far"/);
+  refused({changes: [{parcel: 'nobody', branch: 'T'}]}, /not among the parcels/);
+  refused({changes: [{parcel: 'A', branch: 'nothing'}]}, /not a line of this landscape/);
+  refused({changes: [{parcel: 'A', branch: 'T'}, {parcel: 'A', branch: 'T'}]}, /listed twice/);
+  refused({changes: [{parcel: 'A'}]}, /names a parcel and a branch/);
+  assert.equal(landscapePlan({...input, parcels: [parcels[0], parcels[0]]}).status, 'incomplete');
+  // Touching is not crossing: a parcel whose edge runs along a corridor's edge carries none of it.
+  const beside = landscapePlan({...input, parcels: [box('beside', 540, 150, 700, 350)]});
+  assert.deepEqual(beside.parcels[0].branches, []);
+  assert.equal(landscapePlan({...input, parcels: [box('beside', 540, 150, 700, 350)]}, {changes: [{parcel: 'beside', branch: 'T'}]}).status, 'incomplete');
+});
+
+test('LS5 + LS6 + LS7 a branch switched off on one parcel: removed there, cut off upstream, joined below', () => {
+  const before = landscapePlan(input), after = landscapePlan(input, {changes: [{parcel: 'A', branch: 'T'}]});
+  assert.equal(after.status, 'ok', after.reasons.join(' '));
+  const s = after.summary, by = Object.fromEntries(after.branches.map(b => [b.id, b]));
+  // LS5 by hand: T is an 80 m band through parcel A's 200 m of height: 80 x 200 = 1.6 ha removed.
+  close(s.removedHa, 1.6, 0.01, 'removed');
+  // LS6 by hand: cut off is T north of the parcel (y 350..500, less the 40 m U covers twice:
+  // counted once) and U with its cap. T: 150 x 80 and a half disc of 40; U: 360 x 80 and a half disc.
+  close(s.cutOffHa, (150 * 80 + (Math.PI * 40 ** 2) / 2 + 360 * 80 + (Math.PI * 40 ** 2) / 2) / 1e4, 0.08, 'cut off');
+  // LS7
+  close(s.joinedHa + s.cutOffHa + s.removedHa, s.planHa, 0.002, 'the three parts make the plan');
+  assert.equal(s.planHa, before.summary.planHa);
+  assert.equal(by.T.state, 'part');           // joined below the parcel, cut off above it
+  assert.deepEqual(by.T.changedOn, ['A']);
+  assert.equal(by.U.state, 'cut-off');        // reached the spine only through T
+  assert.equal(by.V.state, 'joined');         // a different branch: untouched
+  for (const id of ['trunk-w', 'trunk-m', 'trunk-e']) assert.equal(by[id].state, 'joined');
+  // The pieces: T's joined piece runs from the trunk to the parcel's south edge; nothing is left inside A.
+  const pieces = after.features.filter(f => f.properties.source_id === 'T');
+  assert.deepEqual(pieces.map(f => f.properties.state).sort(), ['cut-off', 'joined']);
+  const A = parcels[0];
+  close(areaM2(intersect(union(after.features), A)), 0, 1, 'no corridor left on the parcel'); // m2
+  // LS5: outside the parcel nothing changed.
+  const outsideBefore = areaM2(difference(union(before.features), A)), outsideAfter = areaM2(difference(union(after.features), A));
+  close(outsideAfter, outsideBefore, 1, 'corridor off the parcel is as it was');
+  // The parcel's own account.
+  const rowBefore = before.parcels.find(p => p.id === 'A'), row = after.parcels.find(p => p.id === 'A');
+  close(rowBefore.areaHa, 4, 0.01, 'parcel A is 200 m by 200 m');
+  close(rowBefore.planHa, 1.6, 0.01, 'the plan asks 1.6 ha of A');
+  assert.equal(rowBefore.shareOfParcel, 0.4);
+  assert.deepEqual(rowBefore.branches, ['T']);
+  assert.equal(row.corridorHa, 0);
+  assert.equal(row.shareOfParcel, 0);
+  assert.deepEqual(row.changes, ['T']);
+  assert.equal(row.cuts.branches, 2);          // T's upper part and U
+  assert.equal(row.cuts.ha, s.cutOffHa);
+  // Parcel B carries V and part of the trunk, and none of this touched it.
+  assert.deepEqual(after.parcels.find(p => p.id === 'B'), before.parcels.find(p => p.id === 'B'));
+  assert.deepEqual(before.parcels.find(p => p.id === 'far').branches, []);
+  // A change on the branch at the junction itself cuts everything above, and leaves no joined piece.
+  const atJunction = landscapePlan({...input, parcels: [box('J', 440, -60, 560, 100)]}, {changes: [{parcel: 'J', branch: 'T'}]});
+  assert.equal(atJunction.branches.find(b => b.id === 'T').state, 'cut-off');
+  assert.equal(atJunction.branches.find(b => b.id === 'U').state, 'cut-off');
+  assert.equal(atJunction.branches.find(b => b.id === 'trunk-e').state, 'joined'); // only T was switched off there
+});
+
+test('LS8 + LS9 parcels are context and the answer is repeatable', () => {
+  const a = landscapePlan(input, {changes: [{parcel: 'A', branch: 'T'}]});
+  const text = JSON.stringify(a);
+  assert.ok(!text.includes('Someone Private') && !text.includes('never echoed'), 'nothing about an owner comes back');
+  assert.deepEqual(Object.keys(a.parcels[0]).sort(), ['areaHa', 'branches', 'changes', 'corridorHa', 'cuts', 'id', 'planHa', 'shareOfParcel', 'shareOfPlan']);
+  const b = landscapePlan(structuredClone(input), {changes: [{parcel: 'A', branch: 'T'}]});
+  assert.deepEqual(b, a);
+  // The order lines and parcels arrive in does not change any number.
+  const shuffled = landscapePlan({...input, streams: streams.slice().reverse(), parcels: parcels.slice().reverse()}, {changes: [{parcel: 'A', branch: 'T'}]});
+  assert.deepEqual(shuffled.summary, a.summary);
+  assert.deepEqual(shuffled.parcels, a.parcels);
+  assert.deepEqual(shuffled.branches, a.branches);
+  // Only the parcels asked for are reported.
+  assert.deepEqual(landscapePlan(input, {parcelIds: ['B']}).parcels.map(p => p.id), ['B']);
+  assert.equal(landscapePlan(input, {parcelIds: ['zzz']}).status, 'incomplete');
+  // Bad input is refused, not guessed at.
+  assert.equal(landscapePlan(null).status, 'incomplete');
+  assert.equal(landscapePlan({streams, params: {}}).status, 'incomplete');
+  assert.equal(landscapePlan({...input, landscape: streams[0]}).status, 'incomplete');
+});
