@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import Ajv2020 from 'ajv/dist/2020.js';
 import {deriveSpine, spineNetwork, checkConnectivitySync, canonicalJSON, toLandscapePackage, fromLandscapePackage} from '../src/index.mjs';
 import {effectiveHabitat, linkedPairs} from '../src/connectivity.mjs';
-import {diskPolygon} from '../src/robust.mjs';
+import {diskPolygon, exactCut, prepareExactCuts} from '../src/robust.mjs';
 import {union, difference} from '../src/geo.mjs';
 import {pt, rect} from '../fixtures/woodlot.mjs';
 import {watershed, withAges} from '../fixtures/watershed.mjs';
@@ -489,4 +489,31 @@ test('Landscape Package: spine layers round-trip, and a package without them rea
   const plain = toLandscapePackage({...input, streams: [], connectors: []}, {created: '2026-10-04T00:00:00Z'});
   assert.ok(!('streams' in plain.layers) && !('connectors' in plain.layers), 'empty spine layers are not written');
   assert.ok(!('streams' in fromLandscapePackage(plain)), 'and not read back as empty keys, so checksums are unchanged');
+});
+
+test('SP-speed: an exact re-test with the shared preparation answers exactly as one without it', () => {
+  // Every disturbance is applied outside the cores, so where a core can be reached from is the
+  // same after any cut. prepareExactCuts works that out once; the answer must not change.
+  const input = watershed({treatments: []});
+  const cores = input.coreAreas.map(f => ({id: f.properties.dfm_id, feature: f}));
+  const {habitat, barrier} = effectiveHabitat({...input, retained: deriveSpine(input).features, treatments: []}, [], []);
+  const minWidthM = input.params.minWidthM;
+  const prepared = prepareExactCuts({habitat, cores, minWidthM});
+  assert.equal(prepared.coreReach.length, cores.length);
+  const net = spineNetwork(input, {cuts: true});
+  assert.equal(net.status, 'ok', net.reasons.join(' '));
+  // Centers on the network: each core's first corner, and points along every stream line.
+  const centers = [];
+  for (const f of input.streams) { const cs = f.geometry.coordinates; centers.push(cs[0], cs[Math.floor(cs.length / 2)], cs.at(-1)); }
+  for (const f of input.coreAreas) centers.push(f.geometry.coordinates[0][0]);
+  let differing = 0, cutting = 0;
+  const base = [...exactCut({habitat, cores, minWidthM, center: [0, 80], rhoM: 1, barrier})].sort().join();
+  for (const center of centers) for (const rhoM of [40, 120]) {
+    const plain = [...exactCut({habitat, cores, minWidthM, center, rhoM, barrier})].sort().join();
+    const fast = [...exactCut({habitat, cores, minWidthM, center, rhoM, barrier, prepared})].sort().join();
+    if (plain !== fast) differing++;
+    if (plain !== base) cutting++;
+  }
+  assert.equal(differing, 0);
+  assert.ok(cutting > 0, 'some of the tested disturbances separate a pair, so the comparison is not vacuous');
 });

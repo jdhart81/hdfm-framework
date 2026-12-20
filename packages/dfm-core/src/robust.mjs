@@ -43,7 +43,7 @@
 
 import * as turf from './turf.mjs';
 import {buffer, intersect, difference, areaM2, parts, union} from './geo.mjs';
-import {linkedPairs, pairKey} from './connectivity.mjs';
+import {linkedPairs, coreReaches, pairKey} from './connectivity.mjs';
 
 const SUBDIVISIONS = 4;
 /** Share of a join distance the exact rule can lose to arcs drawn as chords (16 per quarter circle), with margin. */
@@ -463,8 +463,16 @@ export function diskPolygon(center, rhoM, {circumscribed = false} = {}) {
  * stepping stones when gapM > 0, never across `barrier`) on the habitat less the disk. Cores are not
  * damaged: the disk is applied outside them.
  */
-export function exactCut({habitat, cores, minWidthM, center, rhoM, gapM = 0, barrier = null}) {
-  const cutArea = difference(diskPolygon(center, rhoM), union(cores.map(c => c.feature)));
+export function exactCut({habitat, cores, minWidthM, center, rhoM, gapM = 0, barrier = null, prepared = null}) {
+  const cutArea = difference(diskPolygon(center, rhoM), prepared?.coresUnion ?? union(cores.map(c => c.feature)));
   const h = cutArea ? difference(habitat, cutArea) : habitat;
-  return new Set(h ? linkedPairs(h, cores, minWidthM, {gapM, barrier}).pairs : []);
+  return new Set(h ? linkedPairs(h, cores, minWidthM, {gapM, barrier, coreReach: prepared?.coreReach ?? null}).pairs : []);
+}
+/**
+ * What every exactCut of one habitat shares, worked out once: the cores as one area, and where
+ * each core can be reached from. A disturbance is applied outside the cores, so what remains of a
+ * core as habitat, and so its reach, is the same after any cut as before it.
+ */
+export function prepareExactCuts({habitat, cores, minWidthM}) {
+  return {coresUnion: union(cores.map(c => c.feature)), coreReach: coreReaches(cores, habitat, minWidthM)};
 }

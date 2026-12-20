@@ -2,7 +2,7 @@
 
 Pure analysis functions for Dendritic Forest Management (DFM). No storage, no network, no UI. Used by the DFM workspace and by VergeCommon's woodland projects, so both run the same calculation.
 
-**Status: 0.4.0 in this repository, not yet on npm; experimental.** `npm install @viridisconservation/dfm-core` (Node 22+) installs 0.3.0, which still permits single-tree selection inside corridors (see [Crown trees](#crown-trees-are-never-cut)). Structural connectivity only; it does not establish species movement, genetic viability, regulatory compliance or old-growth condition.
+**Status: 0.4.1 in this repository; 0.4.0 on npm; experimental.** `npm install @viridisconservation/dfm-core` (Node 22+) installs 0.4.0, which gives the same answers as 0.4.1 and is about four times slower at the weak-point search on real ground (see the changelog). Structural connectivity only; it does not establish species movement, genetic viability, regulatory compliance or old-growth condition.
 
 - [Corridor connectivity check](#corridor-connectivity-check): does a treatment plan break a link between core areas?
 - [The old-growth spine](#the-old-growth-spine): draft the spine from streams, ridges and other natural lines, test it as a network, project it forward in time, find climate routes and the next holdings to join.

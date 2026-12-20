@@ -331,7 +331,23 @@ const piecesTouching = (area, seed) => union(parts(union(parts(area))).filter(pi
  * about widthM / 4 beyond the limit. Elsewhere buffers draw arcs as chords (16 per quarter
  * circle), so a join can be missed within 0.12% of the limit, never made beyond it.
  */
-export function linkedPairs(habitat, cores, widthM, {coreHabitat = habitat, gapM = 0, barrier = null} = {}) {
+/**
+ * Where each core can be reached from: what remains of it as habitat, grown by widthM / 2 + 0.5 m,
+ * or null when less than half of the core remains. linkedPairs works this out itself; a caller
+ * that tests many variants of one habitat which all leave the cores untouched (exactCut) works it
+ * out once and passes it as `coreReach`, since intersecting every core with the whole habitat is
+ * the costliest step of a link test.
+ */
+export function coreReaches(cores, coreHabitat, widthM) {
+  const r = widthM / 2;
+  return cores.map(c => {
+    // A core counts only while at least half of it remains as habitat.
+    const remaining = intersect(c.feature, coreHabitat);
+    if (!remaining || areaM2(remaining) < 0.5 * areaM2(c.feature)) return null;
+    return buffer(remaining, r + 0.5);
+  });
+}
+export function linkedPairs(habitat, cores, widthM, {coreHabitat = habitat, gapM = 0, barrier = null, coreReach = null} = {}) {
   const r = widthM / 2;
   const eroded = buffer(habitat, -r);
   const components = parts(eroded);
@@ -358,11 +374,9 @@ export function linkedPairs(habitat, cores, widthM, {coreHabitat = habitat, gapM
     }
     group = components.map((_, i) => find(i));
   }
-  const touch = cores.map(c => {
-    // A core counts only while at least half of it remains as habitat.
-    const remaining = intersect(c.feature, coreHabitat);
-    if (!remaining || areaM2(remaining) < 0.5 * areaM2(c.feature)) return new Set();
-    const reach = buffer(remaining, r + 0.5);
+  const reaches = coreReach ?? coreReaches(cores, coreHabitat, widthM);
+  const touch = reaches.map(reach => {
+    if (!reach) return new Set();
     return new Set(components.map((comp, i) => (turf.booleanIntersects(comp, reach) ? group[i] : -1)).filter(i => i >= 0));
   });
   const pairs = [];
