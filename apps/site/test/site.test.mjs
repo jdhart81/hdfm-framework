@@ -472,7 +472,13 @@ test('the bundled engine is the repository engine', async t => {
   const core = path.join(siteRoot, '..', '..', 'packages', 'dfm-core');
   const bundle = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
   assert.match(bundle.BUNDLED_FROM, /^@viridisconservation\/dfm-core@\d+\.\d+\.\d+$/);
-  assert.ok(bundle.ENGINE_VERSION.endsWith(bundle.BUNDLED_FROM.split('@').at(-1)));
+  // Results name the engine version whose answers they are. A patch release changes no answer
+  // (0.4.1 only made the weak-point search faster), so the result version may trail the package
+  // by patch number, never by minor.
+  const [pMajor, pMinor, pPatch] = bundle.BUNDLED_FROM.split('@').at(-1).split('.').map(Number);
+  const [eMajor, eMinor, ePatch] = bundle.ENGINE_VERSION.split('-').at(-1).split('.').map(Number);
+  assert.deepEqual([eMajor, eMinor], [pMajor, pMinor]);
+  assert.ok(ePatch <= pPatch);
   // The container build copies apps/site alone; a full checkout also checks the bundle is current.
   if (!existsSync(path.join(core, 'package.json'))) return t.skip('packages/dfm-core is outside this build context');
   const pkg = JSON.parse(await readFile(path.join(core, 'package.json'), 'utf8'));

@@ -58,7 +58,7 @@ import * as turf from './turf.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {fc, isPoly, isLine, id, buffer, intersect, areaM2, lineParts} from './geo.mjs';
 import {CROSSING_STATUS, LIMITS, effectiveHabitat, linkedPairs, pairObj, gapOf, validateGap} from './connectivity.mjs';
-import {disturbanceModel, searchDisturbances, zones, exactCut, CHORD_SHORTFALL} from './robust.mjs';
+import {disturbanceModel, searchDisturbances, zones, exactCut, prepareExactCuts, CHORD_SHORTFALL} from './robust.mjs';
 
 export const SPINE_VERSION = 'dfm-spine-0.4.0';
 /**
@@ -532,6 +532,8 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
           if (!robustnessTested) warnings.push('No disturbance position could be tested, so robustness is not reported.');
           cutsTested = search.tested; fineSpacing = search.fineSpacing;
           testedWidths = {coarseM: Math.round(2 * search.testedRadius.coarse), fineM: Math.round(2 * search.testedRadius.fine)};
+          // Shared by every exact re-test below: worked out at the first one.
+          let prepared = null;
           for (const members of zones(search.failures)) {
             const lost = new Set(members.flatMap(m => m.lost));
             // Confirm exactly at nominal width: the cuts nearest the zone's middle first, then a few
@@ -544,7 +546,8 @@ export function spineNetwork(input, {cuts = true, cutBudget = 20000, graph = fal
             let rep = order[0], verified = false;
             for (const cand of tries) {
               cutsTested++;
-              const exactAfter = exactCut({habitat, cores: checkCores, minWidthM: mw, center: fromXY([cand.x, cand.y]), rhoM: rho, gapM: gap, barrier});
+              prepared ??= prepareExactCuts({habitat, cores: checkCores, minWidthM: mw});
+              const exactAfter = exactCut({habitat, cores: checkCores, minWidthM: mw, center: fromXY([cand.x, cand.y]), rhoM: rho, gapM: gap, barrier, prepared});
               if (cand.lost.some(k => !exactAfter.has(k))) { rep = cand; verified = true; break; }
             }
             const location = fromXY([rep.x, rep.y]);

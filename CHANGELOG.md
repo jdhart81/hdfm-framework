@@ -1,5 +1,14 @@
 # Releases
 
+## dfm-core 0.4.1: the weak-point search is about four times faster on real ground
+
+- Found on the first real valley. With the Survey's streams for 7 km of the Mad River valley at Moretown, Vermont (31 stream lines, 6 placed test cores), the network analysis took 32 s on a development machine, past VergeCommon's 25 s deadline before the slower server is counted. Most of that time went to one step repeated for every exact re-test of a weak point: intersecting every core with the whole habitat to find what remains of it.
+- A disturbance is applied outside the cores, so what remains of a core is the same after any cut. `prepareExactCuts` now works that out once per analysis (and the cores as one area), and `exactCut` and `linkedPairs` take it (`prepared`, `coreReach`). Measured on the same inputs: 32.1 s to 8.4 s (31 lines), and 56 s to 19 s (61 lines). The result is byte-for-byte the same.
+- No answer changes, so results still carry `dfm-connectivity-0.4.0`, `dfm-spine-0.4.0` and `dfm-outlook-0.4.0`. Only the package version moves, to 0.4.1.
+- 194 engine tests (1 new: the prepared re-test answers exactly as the plain one on the watershed, and some of the tested disturbances do separate a pair).
+- Not on npm: publishing needs the owner's one-time code. The site bundle and `web/` use this exact pack (sha256 `45ed4e2fe63f276b9fb221b979b693026e57df1c12ee650eb5ce310d8995b209`). `dfm-mcp` from npm still runs 0.4.0 or 0.3.0, slower with the same answers.
+- Still slow at valley scale: every test disturbance re-links the whole raster, and every exact re-test cuts and erodes the whole habitat. A valley with all its branches needs those made local.
+
 ## Plain words on the design pages
 
 - The Design Studio opens with "What am I looking at?": what each shape on the map is, the one question the page answers, and where to start.
