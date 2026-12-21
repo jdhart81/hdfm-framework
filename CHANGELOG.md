@@ -1,5 +1,14 @@
 # Releases
 
+## dfm-core 0.4.9: barriers, so a link across a road is not counted as a join
+
+- New: `input.barriers` for `loopDesign` and `nodeTieIn` (rules BR1 to BR5 in `src/barriers.mjs`). A barrier is a line: `barrier: 'crossing'` (the default) is counted and named on every link that crosses it; `barrier: 'blocks'` is never crossed. Among the links that could be chosen, one that crosses fewer barriers is always chosen first. No cost per crossing is invented.
+- New: `barrierCrossings(input)` lists where the lines of the backbone are themselves crossed: the bridges and culverts to look at first.
+- With no barriers given, every result is exactly what it was (the 0.4.8 tests pass unchanged).
+- Hand-checked (`test/barriers.test.mjs`): the one tip-to-tip link across a lane names it; the same lane as a block leaves no link; a node 120 m from one tributary across a road and 180 m from the next the other way is tied the 180 m way.
+- On the Mad River at Moretown with Vermont's public road centre lines (427 segments; data not in this repository): the backbone's 246 stream lines are crossed by roads at 126 places. Without roads in view 51 of the loop design's 165 links crossed a road; with them 11 of 184 do, for the same 25% of the landscape and the same 9 single points of failure. Vermont's 81 public protected-land polygons there as nodes: the backbone already reaches 62 (1,099 ha); the other 19 (967 ha) can all be tied with 7.2 km of links.
+- Said in every result: crossings are of centre lines on a map; whether anything can pass under or over a given road is not known here.
+
 ## dfm-core 0.4.8: the tie-in, how a node of kept ground off the backbone joins the network
 
 - New: `nodeTieIn(input, options)` (`dfm-tiein-0.1.0`; invariants NT1 to NT7 in `src/tiein.mjs`). `input.nodes` are polygons of ground someone keeps. A node the backbone already reaches is `joined`. Every other node gets a tie: the shortest straight link from its outline to a line of the backbone, or to a node already tied when that is nearer, so nodes can be stepping stones for one another. A node that touches a tied node adjoins it and needs no link. A node beyond `maxLinkM` (default 1,500 m) of everything tied is `out of reach`, with the distance, and the result says a node kept between would be the stepping stone.

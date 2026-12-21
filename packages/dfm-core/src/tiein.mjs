@@ -34,6 +34,7 @@ import {id, lineParts, areaM2} from './geo.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {landscapePlan} from './landscape.mjs';
 import {projector, nearestOnSegment, segmentsMeet, dist} from './branching.mjs';
+import {barrierIndex, barrierProblem} from './barriers.mjs';
 
 export const TIEIN_VERSION = 'dfm-tiein-0.1.0';
 export const TIEIN_LIMITS = Object.freeze({nodes: 500, secondWayDegrees: 60});
@@ -86,7 +87,9 @@ export function nodeTieIn(input, options = {}) {
       if (seen.has(String(name))) return fail(`Two nodes share the id ${name}.`);
       seen.add(String(name));
     }
-    const {nodes: _n, ...plain} = input;
+    const {nodes: _n, barriers, ...plain} = input;
+    const barrierTrouble = barrierProblem(barriers);
+    if (barrierTrouble) return fail(barrierTrouble);
     // NT1
     const base = landscapePlan({...plain, parcels: []});
     if (base.status !== 'ok') return {...fail(base.reasons, base.warnings), engine: TIEIN_VERSION};
@@ -114,6 +117,14 @@ export function nodeTieIn(input, options = {}) {
     const toLine = (n, i) => { let best = null; for (const [a, b] of edges(n)) for (const part of parts[i]) for (let k = 1; k < part.length; k++) { const x = segmentPair(a, b, part[k - 1], part[k]); if (!best || x.d < best.d) best = x; } return best; };
     const toNode = (n, m) => { let best = null; for (const [a, b] of edges(n)) for (const [c, d] of edges(m)) { const x = segmentPair(a, b, c, d); if (!best || x.d < best.d) best = x; } return best; };
     const lineLinks = nodes.map(n => rows.map((b, i) => toLine(n, i)));
+    // Barriers (BR1 to BR3 in barriers.mjs): a link within reach knows what it crosses.
+    const roads = barrierIndex(barriers, map);
+    const NONE = {ids: [], blocked: false};
+    const crossing = x => { if (!x.cross) x.cross = roads.size && x.d <= maxLinkM && x.d >= 1 ? roads.crossed(x.p ?? x.a, x.q ?? x.b) : NONE; return x.cross; };
+    /** Fewest barriers crossed first, then shortest. A link across a barrier that blocks is no link. */
+    const better = (x, y) => { const cx = crossing(x), cy = crossing(y); return cx.ids.length - cy.ids.length || x.d - y.d; };
+    const nodeLinks = new Map(); // "k>m" -> the shortest link between two nodes
+    const linkToNode = (k, m) => { const g = `${k}>${m}`; if (!nodeLinks.has(g)) nodeLinks.set(g, toNode(nodes[k], nodes[m])); return nodeLinks.get(g); };
 
     // NT2
     const state = nodes.map((n, k) => (rows.some((b, i) => lineLinks[k][i].d <= b.widthM / 2 || parts[i].some(part => part.some(c => inRing(c, n.ring)))) ? 'joined' : 'apart'));
@@ -127,12 +138,13 @@ export function nodeTieIn(input, options = {}) {
       let best = null;
       nodes.forEach((n, k) => {
         if (state[k] !== 'apart') return;
-        const line = lineLinks[k][nearestLine[k]];
-        let mine = {node: k, kind: 'line', to: nearestLine[k], a: line.p, b: line.q, d: line.d};
-        for (const m of anchored) { const x = toNode(n, nodes[m]); if (x.d < mine.d) mine = {node: k, kind: 'node', to: m, a: x.p, b: x.q, d: x.d}; }
-        if (!best || mine.d < best.d) best = mine;
+        let mine = null;
+        const offer = (x, kind, to) => { if (x.d > maxLinkM || crossing(x).blocked) return; if (!mine || better(x, mine.x) < 0) mine = {node: k, kind, to, a: x.p, b: x.q, d: x.d, x}; };
+        rows.forEach((b, i) => offer(lineLinks[k][i], 'line', i));
+        for (const m of anchored) offer(linkToNode(k, m), 'node', m);
+        if (mine && (!best || better(mine.x, best.x) < 0)) best = mine;
       });
-      if (!best || best.d > maxLinkM) break;
+      if (!best) break;
       state[best.node] = 'tied'; anchored.add(best.node); tieOf.set(best.node, best);
       // A node that touches one already tied adjoins it: joined through it, with no link to draw.
       if (best.d >= 1) proposed.push({...best, purpose: 'tie'});
@@ -155,11 +167,11 @@ export function nodeTieIn(input, options = {}) {
       for (const first of [...tieOf.values()]) {
         const k = first.node, n = nodes[k], heading = [first.b[0] - first.a[0], first.b[1] - first.a[1]];
         const options2 = [];
-        rows.forEach((b, i) => { if (first.kind === 'line' && first.to === i) return; const x = lineLinks[k][i]; options2.push({kind: 'line', to: i, a: x.p, b: x.q, d: x.d}); });
-        for (const m of anchored) { if (m === k || (first.kind === 'node' && first.to === m)) continue; const x = toNode(n, nodes[m]); options2.push({kind: 'node', to: m, a: x.p, b: x.q, d: x.d}); }
-        options2.sort((x, y) => x.d - y.d || (x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : x.to - y.to));
+        rows.forEach((b, i) => { if (first.kind === 'line' && first.to === i) return; const x = lineLinks[k][i]; if (x.d <= maxLinkM) options2.push({kind: 'line', to: i, a: x.p, b: x.q, d: x.d, x}); });
+        for (const m of anchored) { if (m === k || (first.kind === 'node' && first.to === m)) continue; const x = linkToNode(k, m); if (x.d <= maxLinkM) options2.push({kind: 'node', to: m, a: x.p, b: x.q, d: x.d, x}); }
+        options2.sort((x, y) => better(x.x, y.x) || (x.kind < y.kind ? -1 : x.kind > y.kind ? 1 : x.to - y.to));
         for (const o of options2) {
-          if (o.d > maxLinkM) break;
+          if (crossing(o.x).blocked) continue;
           if (o.d < 1 || turn(heading, [o.b[0] - o.a[0], o.b[1] - o.a[1]]) < TIEIN_LIMITS.secondWayDegrees) continue;
           const [p, q] = shrink(o.a, o.b);
           if (segments.some(([, c, d]) => segmentsMeet(p, q, c, d))) continue;
@@ -173,16 +185,16 @@ export function nodeTieIn(input, options = {}) {
 
     // NT5
     const point = c => map.from(c).map(v => Math.round(v * 1e6) / 1e6);
-    const named = proposed.map((l, n) => ({...l, id: `${LINK_PREFIX}${n + 1}`, toId: l.kind === 'line' ? rows[l.to].id : nodes[l.to].id}));
+    const named = proposed.map(({x, ...l}) => ({...l, cross: x ? crossing(x).ids : []})).map((l, n) => ({...l, id: `${LINK_PREFIX}${n + 1}`, toId: l.kind === 'line' ? rows[l.to].id : nodes[l.to].id}));
     const links = named.map(l => ({
       type: 'Feature',
       properties: {dfm_id: l.id, kind: 'ridge', width_m: linkWidthM, width_source: linkWidthSource, proposed_by: TIEIN_VERSION, node: nodes[l.node].id, to: l.toId, purpose: l.purpose},
       geometry: {type: 'LineString', coordinates: [point(l.a), point(l.b)]},
     }));
-    const row = l => (l ? {id: l.id, to: l.toId, toKind: l.kind, lengthM: Math.round(l.d), widthM: linkWidthM, ...(l.purpose === 'second way' ? {bridgesClosed: l.closed.length} : {})} : null);
+    const row = l => (l ? {id: l.id, to: l.toId, toKind: l.kind, lengthM: Math.round(l.d), widthM: linkWidthM, ...(l.purpose === 'second way' ? {bridgesClosed: l.closed.length} : {}), ...(roads.size ? {crossings: l.cross} : {})} : null);
     const nodeRows = nodes.map((n, k) => ({
       id: n.id, areaHa: n.areaHa, state: state[k],
-      nearestM: Math.round(Math.min(lineLinks[k][nearestLine[k]].d, ...[...anchored].filter(m => m !== k).map(m => toNode(n, nodes[m]).d))),
+      nearestM: Math.round(Math.min(lineLinks[k][nearestLine[k]].d, ...[...anchored].filter(m => m !== k).map(m => linkToNode(k, m).d))),
       tie: row(named.find(l => l.node === k && l.purpose === 'tie')) ?? (tieOf.has(k) ? {id: null, to: nodes[tieOf.get(k).to].id, toKind: 'node', lengthM: 0, adjoins: true} : null),
       secondWay: row(named.find(l => l.node === k && l.purpose === 'second way')),
     }));
@@ -196,7 +208,7 @@ export function nodeTieIn(input, options = {}) {
     }
     const sum = which => round(nodeRows.filter(r => which.includes(r.state)).reduce((t, r) => t + r.areaHa, 0), 3);
     const out = nodeRows.filter(r => r.state === 'out of reach');
-    if (out.length) warnings.push(`${out.length} ${out.length === 1 ? 'node is' : 'nodes are'} farther than ${Math.round(maxLinkM)} m from the backbone and from every node that is tied (${out.slice(0, 6).map(r => `${r.id}: ${r.nearestM} m`).join(', ')}${out.length > 6 ? ', ...' : ''}). A node kept between would be the stepping stone.`);
+    if (out.length) warnings.push(`${out.length} ${out.length === 1 ? 'node is' : 'nodes are'} ${roads.size ? 'cut off by a barrier that blocks, or ' : ''}farther than ${Math.round(maxLinkM)} m from the backbone and from every node that is tied (${out.slice(0, 6).map(r => `${r.id}: ${r.nearestM} m`).join(', ')}${out.length > 6 ? ', ...' : ''}). A node kept between would be the stepping stone.`);
     const single = nodeRows.filter(r => r.state === 'tied' && !r.secondWay);
     if (single.length && options.secondWay !== false) warnings.push(`${single.length} tied ${single.length === 1 ? 'node hangs' : 'nodes hang'} on a single link: no second way out within ${Math.round(maxLinkM)} m in another direction (${single.slice(0, 6).map(r => r.id).join(', ')}${single.length > 6 ? ', ...' : ''}).`);
     return {
@@ -212,6 +224,7 @@ export function nodeTieIn(input, options = {}) {
         withSecondWay: nodeRows.filter(r => r.secondWay).length,
         linkKm: round(named.reduce((t, l) => t + l.d, 0) / 1000, 1),
         bridgesClosed: new Set(named.flatMap(l => l.closed ?? [])).size,
+        ...(roads.size ? {barriers: roads.size, linksCrossing: named.filter(l => l.cross.length).length, crossings: named.reduce((t, l) => t + l.cross.length, 0)} : {}),
         planShareBefore: base.summary.planShare, planHaBefore: base.summary.planHa,
         planShareWithLinks: withLinks ? withLinks.planShare : base.summary.planShare, planHaWithLinks: withLinks ? withLinks.planHa : base.summary.planHa,
       },
