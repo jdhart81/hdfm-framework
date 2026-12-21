@@ -29,10 +29,17 @@
 //   LS8 Parcels are context. Only a parcel's dfm_id and outline are read; nothing about an owner
 //       is needed, read or returned.
 //   LS9 Deterministic: the same input and options give the same result and checksum.
+//   LS10 Speed changes no answer: a rectangular landscape is cut by walking rings, a shape wholly
+//       inside it is not cut at all, the plan near a parcel is taken from a tile of the plan,
+//       and a corridor's part of a parcel is given plainly only when no edge of one comes near
+//       an edge of the other. Every other case goes to the general clipper, as before.
+//   LS11 `options.areaOnly` names parcels for which only areas are wanted (public parcels by
+//       the thousand). Their rows have the same areaHa, planHa, corridorHa and shares as a full
+//       row; `branches` is null (not worked out), and no change may name them.
 import * as turf from './turf.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {id, isLine, isPoly, union, intersect, difference, areaM2, parts, lineParts} from './geo.mjs';
-import {near} from './boxclip.mjs';
+import {near, insideBox} from './boxclip.mjs';
 import {deriveSpine} from './spine.mjs';
 
 export const LANDSCAPE_VERSION = 'dfm-landscape-0.1.0';
@@ -48,6 +55,55 @@ const ha = m2 => Math.round(m2 / 10) / 1000; // hectares to 3 places
 const share = (a, b) => (b > 0 ? Math.round((a / b) * 1e4) / 1e4 : 0);
 const boxesMeet = (A, B) => !(A[2] < B[0] || B[2] < A[0] || A[3] < B[1] || B[3] < A[1]);
 const within = (f, landscape) => (f ? intersect(f, near(landscape, f) ?? null) : null);
+// ---- a corridor's part of a parcel, without the general clipper when the answer is plain
+// LS10: most questions of this kind have a plain answer: the two shapes are clear of each other,
+// or the parcel lies wholly inside the corridor. Both can be told from the edges alone. Only
+// when no edge of one comes near an edge of the other is the plain answer given; anything
+// closer than CLEAR (in degrees squared of the cross products below) goes to the general
+// clipper, so a touching or grazing case is never guessed (the same rule as BX3).
+const ringsOf = f => (f.geometry.type === 'Polygon' ? f.geometry.coordinates : f.geometry.coordinates.flat());
+const CLEAR = 1e-13;
+/** 1 when segments ab and cd clearly cross, 0 when they are clearly apart, -1 when too close to say. */
+function segmentsCross(a, b, c, d) {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
+  if (Math.abs(o1) < CLEAR || Math.abs(o2) < CLEAR || Math.abs(o3) < CLEAR || Math.abs(o4) < CLEAR) {
+    // Near a line through the other segment: apart only if the boxes are clearly apart.
+    const pad = 1e-7;
+    if (Math.max(a[0], b[0]) < Math.min(c[0], d[0]) - pad || Math.max(c[0], d[0]) < Math.min(a[0], b[0]) - pad || Math.max(a[1], b[1]) < Math.min(c[1], d[1]) - pad || Math.max(c[1], d[1]) < Math.min(a[1], b[1]) - pad) return 0;
+    return -1;
+  }
+  return (o1 > 0) !== (o2 > 0) && (o3 > 0) !== (o4 > 0) ? 1 : 0;
+}
+const pointIn = ([x, y], rings) => {
+  let inside = false;
+  for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+};
+/**
+ * corridor ∩ parcel when it is plain: `null` (clear of each other), the parcel itself (wholly
+ * inside the corridor), or `undefined` when the general clipper must answer.
+ */
+function plainPart(corridor, parcel) {
+  if (parcel.geometry.type !== 'Polygon' || parcel.geometry.coordinates.length !== 1) return undefined;
+  const A = ringsOf(corridor), ring = parcel.geometry.coordinates[0];
+  for (const r of A) for (let i = 1; i < r.length; i++) for (let j = 1; j < ring.length; j++) if (segmentsCross(r[i - 1], r[i], ring[j - 1], ring[j]) !== 0) return undefined;
+  // No edge meets an edge: one lies inside the other, or they are apart.
+  if (pointIn(ring[0], A)) return parcel;
+  for (const r of A) if (pointIn(r[0], [ring])) return undefined; // the corridor's piece, or a hole of it, lies inside the parcel
+  return null;
+}
+
+/** The landscape's box when it is a rectangle with sides along the axes (the default one is), else null. */
+function rectangleOf(landscape) {
+  const g = landscape.geometry;
+  if (g.type !== 'Polygon' || g.coordinates.length !== 1 || g.coordinates[0].length !== 5) return null;
+  const box = turf.bbox(landscape), ring = g.coordinates[0];
+  return ring.every(([x, y]) => (x === box[0] || x === box[2]) && (y === box[1] || y === box[3])) && areaM2(landscape) > 0 && new Set(ring.slice(0, 4).map(c => `${c[0]},${c[1]}`)).size === 4 ? box : null;
+}
 /** A branch crosses a parcel when its corridor covers at least this much of it (m2); touching along a boundary is not crossing. */
 const CROSS_M2 = 1;
 const crosses = (corridor, box, parcel, parcelBox) => boxesMeet(box, parcelBox) && areaM2(intersect(near(corridor, parcel, parcelBox) ?? null, parcel)) >= CROSS_M2;
@@ -58,7 +114,8 @@ const crosses = (corridor, box, parcel, parcelBox) => boxesMeet(box, parcelBox) 
  *   landscape?: a Polygon or MultiPolygon feature areas are measured inside (default: the
  *   rectangle around the lines, with a warning), parcels?: polygon features with dfm_id.
  * @param {object} [options] - {changes?: [{parcel, branch}] (a branch switched off on a parcel;
- *   branch is the line's dfm_id), outlet?: a line's dfm_id, parcelIds?: report only these parcels}
+ *   branch is the line's dfm_id), outlet?: a line's dfm_id, parcelIds?: report only these parcels,
+ *   areaOnly?: parcel ids whose rows need areas only (LS11)}
  * @returns {object} {engine, inputChecksum, status, reasons, warnings, summary, branches,
  *   parcels, features, limitations}. summary: {landscapeHa, branches, planHa, planShare,
  *   joinedHa, joinedShare, cutOffHa, removedHa, band, inBand, outlets}. branches:
@@ -103,6 +160,9 @@ export function landscapePlan(input, options = {}) {
       if (seen.has(`${c.parcel}\u0000${c.branch}`)) return fail(`The change to branch "${c.branch}" on parcel "${c.parcel}" is listed twice.`);
       seen.add(`${c.parcel}\u0000${c.branch}`);
     }
+    if (options.areaOnly != null && (!Array.isArray(options.areaOnly) || options.areaOnly.some(p => !parcelIx.has(p)))) return fail('areaOnly must name parcels of this input.');
+    const areaOnly = new Set(options.areaOnly ?? []);
+    for (const c of changes) if (areaOnly.has(c.parcel)) return fail(`Parcel "${c.parcel}" is asked for areas only, so no change may name it.`);
     if (options.parcelIds != null && (!Array.isArray(options.parcelIds) || options.parcelIds.some(p => !parcelIx.has(p)))) return fail('parcelIds must name parcels of this input.');
 
     // ---- the landscape (LS2)
@@ -118,6 +178,17 @@ export function landscapePlan(input, options = {}) {
       warnings.push('No landscape outline was given, so areas are measured inside the rectangle around the lines. Give the landscape (a watershed, a town, a co-op\'s area) for a share that means something on the ground.');
     }
     const landscapeM2 = areaM2(landscape);
+    // LS10 (speed, same answers): a rectangular landscape is cut by walking rings (boxclip),
+    // and a shape wholly inside it needs no cutting at all. Anything boxclip will not answer
+    // (BX3) goes to the general clipper as before.
+    const rectangle = rectangleOf(landscape);
+    const insideRectangle = b => rectangle && b[0] > rectangle[0] && b[1] > rectangle[1] && b[2] < rectangle[2] && b[3] < rectangle[3];
+    const inLandscapeOf = (f, b = turf.bbox(f)) => {
+      if (!f) return null;
+      if (insideRectangle(b)) return f;
+      if (rectangle) { const cut = insideBox(f, rectangle); if (cut !== undefined) return cut; }
+      return within(f, landscape);
+    };
     if (!(landscapeM2 > 0)) return fail('The landscape has no area.');
 
     // ---- the tree (LS3)
@@ -197,9 +268,10 @@ export function landscapePlan(input, options = {}) {
     }
 
     // ---- areas (LS2, LS7)
-    const planAll = within(union(corridors), landscape);
-    const joinedAll = within(union(joined.flat()), landscape);
-    const keptAll = changes.length ? within(union([...joined.flat(), ...cut.flat()]), landscape) : planAll;
+    const planAll = inLandscapeOf(union(corridors));
+    // With no change everything in the plan is joined: the same shape, not worked out twice.
+    const joinedAll = changes.length ? inLandscapeOf(union(joined.flat())) : planAll;
+    const keptAll = changes.length ? inLandscapeOf(union([...joined.flat(), ...cut.flat()])) : planAll;
     const planM2 = areaM2(planAll), joinedM2 = changes.length ? areaM2(joinedAll) : planM2, keptM2 = changes.length ? areaM2(keptAll) : planM2;
     const [low, high] = LANDSCAPE_SHARE_BAND;
     const joinedShare = share(joinedM2, landscapeM2);
@@ -210,12 +282,50 @@ export function landscapePlan(input, options = {}) {
     const blamed = lines.map(() => null);
     const order2 = []; for (const r of parent.map((p, i) => (p === -1 ? i : -1)).filter(i => i >= 0)) { const q = [r]; while (q.length) { const i = q.shift(); order2.push(i); q.push(...children[i]); } }
     for (const i of order2) blamed[i] = changedOn[i].length ? changedOn[i] : parent[i] >= 0 && state[i] === 'cut-off' ? blamed[parent[i]] : null;
+    // LS10: the plan near a parcel, from a tile of the plan when the parcel's box lies in one.
+    const GRID = 8, TILE_PAD = 1e-5;
+    let tiles = null;
+    const tileIndex = whole => {
+      const b = turf.bbox(whole), w = (b[2] - b[0]) / GRID, h = (b[3] - b[1]) / GRID;
+      return {b, w, h, pieces: new Map()};
+    };
+    const nearPlan = (small, box) => {
+      if (!planAll) return null;
+      tiles ??= tileIndex(planAll);
+      const {b, w, h, pieces} = tiles;
+      if (!(w > 0 && h > 0)) return near(planAll, small, box);
+      const cx = Math.floor((box[0] - b[0]) / w), cy = Math.floor((box[1] - b[1]) / h);
+      const x0 = b[0] + cx * w, y0 = b[1] + cy * h;
+      if (cx < 0 || cy < 0 || cx >= GRID || cy >= GRID || !(box[0] > x0 && box[1] > y0 && box[2] < x0 + w && box[3] < y0 + h)) return near(planAll, small, box);
+      const k = cx * GRID + cy;
+      if (!pieces.has(k)) pieces.set(k, insideBox(planAll, [x0 - TILE_PAD, y0 - TILE_PAD, x0 + w + TILE_PAD, y0 + h + TILE_PAD]));
+      const tile = pieces.get(k);
+      return tile === undefined ? near(planAll, small, box) : tile === null ? null : near(tile, small, box);
+    };
+    const partOf = (local, p) => { if (!local) return null; const plain = plainPart(local, p); return plain === undefined ? intersect(local, p) : plain; };
     const parcelRows = report.map(pid => {
       const p = parcelIx.get(pid), box = turf.bbox(p);
-      const inLandscape = within(p, landscape), areaP = areaM2(inLandscape);
-      const crossing = lines.map((f, i) => i).filter(i => crosses(corridors[i], boxes[i], p, box));
-      const on = whole => (whole && inLandscape ? areaM2(intersect(near(whole, inLandscape) ?? null, inLandscape)) : 0);
-      const planP = crossing.length ? on(planAll) : 0, keptP = crossing.length ? on(keptAll) : 0;
+      const inLandscape = inLandscapeOf(p, box), areaP = areaM2(inLandscape);
+      if (areaOnly.has(pid)) {
+        // LS11: one question of the plan, none of each branch.
+        const planP = inLandscape ? areaM2(partOf(nearPlan(inLandscape, inLandscape === p ? box : turf.bbox(inLandscape)), inLandscape)) : 0;
+        const asked = planP >= CROSS_M2 ? planP : 0;
+        const keptP = !asked ? 0 : changes.length ? areaM2(intersect(near(keptAll, inLandscape) ?? null, inLandscape)) : asked;
+        return {id: pid, areaHa: ha(areaP), planHa: ha(asked), corridorHa: ha(keptP), shareOfParcel: share(keptP, areaP), shareOfPlan: share(asked, planM2), branches: null, changes: [], cuts: {branches: 0, ha: 0}};
+      }
+      // Each corridor's part of this parcel is worked out once, for the crossing test, and kept.
+      const crossing = [], pieces = [];
+      lines.forEach((f, i) => {
+        if (!boxesMeet(boxes[i], box)) return;
+        const piece = partOf(near(corridors[i], p, box) ?? null, p), m2 = areaM2(piece);
+        if (m2 > 0) pieces.push(piece);
+        if (m2 >= CROSS_M2) crossing.push(i);
+      });
+      const on = whole => (whole && inLandscape ? areaM2(intersect((whole === planAll ? nearPlan(inLandscape, turf.bbox(inLandscape)) : near(whole, inLandscape)) ?? null, inLandscape)) : 0);
+      // The plan on a parcel wholly inside the landscape is the union of those parts: the whole
+      // plan need not be searched for it. A parcel the landscape's edge cuts goes the long way.
+      const planP = !crossing.length ? 0 : inLandscape === p ? areaM2(union(pieces)) : on(planAll);
+      const keptP = !crossing.length ? 0 : changes.length ? on(keptAll) : planP;
       const mine = crossing.filter(i => changedOn[i].includes(pid));
       const hung = lines.map((f, i) => i).filter(i => blamed[i]?.includes(pid) && cut[i].length);
       return {
@@ -228,7 +338,7 @@ export function landscapePlan(input, options = {}) {
         branches: crossing.map(i => id(lines[i])),
         changes: mine.map(i => id(lines[i])),
         // Counted as the landscape counts it: corridor that is no longer joined once these are added.
-        cuts: {branches: hung.length, ha: hung.length ? ha(Math.max(0, areaM2(within(union([...joined.flat(), ...hung.flatMap(i => cut[i])]), landscape)) - joinedM2)) : 0},
+        cuts: {branches: hung.length, ha: hung.length ? ha(Math.max(0, areaM2(inLandscapeOf(union([...joined.flat(), ...hung.flatMap(i => cut[i])]))) - joinedM2)) : 0},
       };
     });
 
