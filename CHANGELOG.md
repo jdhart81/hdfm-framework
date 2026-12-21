@@ -1,5 +1,12 @@
 # Releases
 
+## dfm-core 0.4.5: the landscape plan about four times faster, and areas only for parcels by the thousand
+
+- `landscapePlan` gives the same answers faster (`dfm-landscape-0.1.0` unchanged; LS10 in `src/landscape.mjs`). With no change in play the joined corridor is the plan and is no longer worked out twice. A rectangular landscape is cut by walking rings, and a shape wholly inside it is not cut at all. A corridor's part of a parcel is worked out once and kept, and is given plainly when the two shapes are clear of each other or the parcel lies wholly inside the corridor; this is told from the edges alone, and any case where an edge of one comes near an edge of the other still goes to the general clipper. The plan near a parcel is taken from a tile of the plan.
+- New: `options.areaOnly` (LS11) names parcels whose rows need areas only, for public parcels by the thousand. Those rows carry the same `areaHa`, `planHa`, `corridorHa` and shares as a full row; `branches` is `null`; no change may name them.
+- Hand-checked (`test/landscape.test.mjs`): a 60 m by 40 m parcel wholly inside the 100 m trunk corridor is 0.24 ha of corridor; a parcel the landscape's edge cuts in half counts 2 ha. The fast paths and the general clipper are compared on the same fixture by giving the landscape as a rectangle and as the same rectangle with one extra corner.
+- Measured on 246 Survey stream lines (all stream orders) around the Mad River at Moretown, Vermont, with 1,313 public parcel outlines, on a development machine: 15.9 s before, about 7 s after with full rows and 3.5 s with `areaOnly`; without parcels 4.5 s before, about 2 s after. The results are identical to 0.4.4's (same checksum of everything but the corridor outlines, and of the outlines), and the `areaOnly` rows equal the full rows on all 1,313 parcels. On those lines the plan is 18.6% of the rectangle around them (2,199 of 11,841 ha).
+
 ## dfm-core 0.4.4: the landscape plan
 
 - New: `landscapePlan(input, options)` (`dfm-landscape-0.1.0`, invariants LS1 to LS9 in `src/landscape.mjs`). The engine used to answer questions about a spine someone had drawn. This starts from the landscape: given every mapped line it drafts the ideal spine (a corridor on every line, as `deriveSpine` draws them), reports its share of the landscape against the 20 to 30% the method aims for, builds the tree of branches from the outlet, and says what the plan asks of each parcel (area, corridor, share of the parcel, share of the plan, branches crossing it).
