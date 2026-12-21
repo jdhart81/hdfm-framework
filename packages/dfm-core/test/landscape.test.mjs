@@ -1,4 +1,4 @@
-// The landscape plan (src/landscape.mjs, LS1 to LS9), on a fixture small enough to check by hand.
+// The landscape plan (src/landscape.mjs, LS1 to LS11), on a fixture small enough to check by hand.
 //
 // Meters east (x) and north (y) of an origin on the equator; the outlet is at the east end.
 //
@@ -165,4 +165,63 @@ test('LS8 + LS9 parcels are context and the answer is repeatable', () => {
   assert.equal(landscapePlan(null).status, 'incomplete');
   assert.equal(landscapePlan({streams, params: {}}).status, 'incomplete');
   assert.equal(landscapePlan({...input, landscape: streams[0]}).status, 'incomplete');
+});
+
+test('LS10 speed changes no answer: a rectangular landscape, a shape inside it, a tile of the plan, a plain part', () => {
+  // The same rectangle given with one extra corner on its south side is no longer a plain
+  // rectangle, so it is cut by the general clipper; the answers must agree.
+  const [sw, se, ne, nw] = landscape.geometry.coordinates[0];
+  const general = {type: 'Feature', properties: {dfm_id: 'landscape'}, geometry: {type: 'Polygon', coordinates: [[sw, at(500, -200), se, ne, nw, sw]]}};
+  // Parcels that try each path: wholly inside a corridor (the trunk is 100 m wide: y -50..50),
+  // clear of every corridor, crossed by two branches, and cut by the landscape's edge.
+  const more = [...parcels, box('inside-trunk', 700, -20, 760, 20), box('clear', 700, 300, 800, 400), box('two', 420, 430, 560, 560), box('edge', 1100, -100, 1300, 100)];
+  const fast = landscapePlan({...input, parcels: more});
+  const slow = landscapePlan({...input, landscape: general, parcels: more});
+  assert.equal(fast.status, 'ok', fast.reasons.join(' '));
+  assert.equal(slow.status, 'ok', slow.reasons.join(' '));
+  assert.deepEqual(fast.summary, slow.summary);
+  assert.deepEqual(fast.parcels, slow.parcels);
+  const row = id => fast.parcels.find(p => p.id === id);
+  // By hand: a 60 m by 40 m parcel wholly inside the trunk's corridor is all corridor.
+  close(row('inside-trunk').planHa, 0.24, 0.001, 'parcel inside the trunk');
+  assert.equal(row('inside-trunk').planHa, row('inside-trunk').areaHa);
+  assert.deepEqual(row('inside-trunk').branches, ['trunk-e']);
+  assert.equal(row('clear').planHa, 0);
+  assert.deepEqual(row('clear').branches, []);
+  assert.deepEqual(row('two').branches, ['T', 'U']);
+  // The parcel the edge cuts: only its half inside the landscape counts (x 1100..1200, 2 ha),
+  // and of that the trunk's corridor reaches x = 1050, so none of it is corridor.
+  close(row('edge').areaHa, 2, 0.001, 'parcel cut by the landscape edge');
+  assert.equal(row('edge').planHa, 0);
+  // With a change, the fast and the general paths still agree.
+  const options = {changes: [{parcel: 'A', branch: 'T'}]};
+  const a = landscapePlan({...input, parcels: more}, options), b = landscapePlan({...input, landscape: general, parcels: more}, options);
+  assert.deepEqual(a.summary, b.summary);
+  assert.deepEqual(a.parcels, b.parcels);
+});
+
+test('LS11 areaOnly: the same areas as a full row, no branches worked out, and no change may name it', () => {
+  const more = [...parcels, box('inside-trunk', 700, -20, 760, 20), box('clear', 700, 300, 800, 400), box('two', 420, 430, 560, 560), box('edge', 1100, -100, 1300, 100)];
+  const full = landscapePlan({...input, parcels: more});
+  const ids = ['B', 'far', 'inside-trunk', 'clear', 'two', 'edge'];
+  const light = landscapePlan({...input, parcels: more}, {areaOnly: ids});
+  assert.equal(light.status, 'ok', light.reasons.join(' '));
+  assert.deepEqual(light.summary, full.summary);
+  for (const p of light.parcels) {
+    const f = full.parcels.find(x => x.id === p.id);
+    if (!ids.includes(p.id)) { assert.deepEqual(p, f); continue; }
+    for (const k of ['areaHa', 'planHa', 'corridorHa', 'shareOfParcel', 'shareOfPlan']) assert.equal(p[k], f[k], `${p.id} ${k}`);
+    assert.equal(p.branches, null);
+    assert.deepEqual(p.changes, []);
+    assert.deepEqual(p.cuts, {branches: 0, ha: 0});
+  }
+  // With another parcel's change, an areaOnly row still reports what is kept on it.
+  const options = {changes: [{parcel: 'A', branch: 'T'}]};
+  const changedFull = landscapePlan({...input, parcels: more}, options), changedLight = landscapePlan({...input, parcels: more}, {...options, areaOnly: ids});
+  assert.deepEqual(changedLight.summary, changedFull.summary);
+  for (const id of ids) for (const k of ['areaHa', 'planHa', 'corridorHa', 'shareOfParcel', 'shareOfPlan']) assert.equal(changedLight.parcels.find(p => p.id === id)[k], changedFull.parcels.find(p => p.id === id)[k], `${id} ${k}`);
+  // Refusals.
+  assert.match(landscapePlan({...input, parcels: more}, {areaOnly: ['A'], changes: [{parcel: 'A', branch: 'T'}]}).reasons[0], /asked for areas only, so no change may name it/);
+  assert.match(landscapePlan(input, {areaOnly: ['nowhere']}).reasons[0], /areaOnly must name parcels of this input/);
+  assert.match(landscapePlan(input, {areaOnly: 'A'}).reasons[0], /areaOnly must name parcels of this input/);
 });
