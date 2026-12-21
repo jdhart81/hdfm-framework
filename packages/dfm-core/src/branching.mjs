@@ -55,20 +55,20 @@ const LINK_PREFIX = 'loop-link-';
 const fail = (reasons, warnings = []) => ({status: 'incomplete', engine: BRANCHING_VERSION, reasons: [].concat(reasons), warnings});
 
 /** A local flat map in metres around a point: good to a part in a thousand over a landscape. */
-function projector(lon0, lat0) {
+export function projector(lon0, lat0) {
   const kx = Math.cos((lat0 * Math.PI) / 180) * 111320, ky = 110540;
   return {to: ([x, y]) => [(x - lon0) * kx, (y - lat0) * ky], from: ([x, y]) => [x / kx + lon0, y / ky + lat0]};
 }
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+export const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 /** The nearest point of segment ab to p, and its distance. */
-function nearestOnSegment(p, a, b) {
+export function nearestOnSegment(p, a, b) {
   const dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
   const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
   const q = [a[0] + t * dx, a[1] + t * dy];
   return {point: q, d: dist(p, q)};
 }
 /** Whether segments ab and cd cross or touch. */
-function segmentsMeet(a, b, c, d) {
+export function segmentsMeet(a, b, c, d) {
   const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
   const o1 = o(a, b, c), o2 = o(a, b, d), o3 = o(c, d, a), o4 = o(c, d, b);
   if ((o1 > 0) !== (o2 > 0) && (o3 > 0) !== (o4 > 0) && o1 !== 0 && o2 !== 0 && o3 !== 0 && o4 !== 0) return true;

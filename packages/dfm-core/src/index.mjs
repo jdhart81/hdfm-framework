@@ -9,3 +9,4 @@ export {clipSpineToWooded, crossingsFromInventory, GROUND_VERSION, STRUCTURE_KIN
 export {linesFromElevation, lineAgreement, TERRAIN_VERSION, MAX_CELLS} from './terrain.mjs';
 export {landscapePlan, LANDSCAPE_VERSION, LANDSCAPE_SHARE_BAND, LANDSCAPE_LIMITS} from './landscape.mjs';
 export {loopDesign, BRANCHING_VERSION, BRANCHING_LIMITS} from './branching.mjs';
+export {nodeTieIn, TIEIN_VERSION, TIEIN_LIMITS} from './tiein.mjs';
