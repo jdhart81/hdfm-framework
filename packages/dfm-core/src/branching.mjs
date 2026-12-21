@@ -297,6 +297,8 @@ export function loopDesign(input, options = {}) {
       chosen: chosen.map((p, n) => ({id: `${LINK_PREFIX}${n + 1}`, from: rows[p.c.from].id, to: rows[p.c.to].id, purpose: p.purpose, joinsNetworks: !!p.joins, lands: p.c.tipToTip ? 'tip' : 'line', lengthM: Math.round(p.c.d), widthM: linkWidthM, bridgesClosed: p.closed, exposureRemovedHa: Math.round(p.removedHa * 10) / 10})),
       before,
       after,
+      // The lines that are still single points of failure, largest exposure first.
+      stillBridges: rows.map((r, i) => ({id: r.id, i})).filter(r => bridge[r.i]).sort((a, b) => lengthM[b.i] * upstreamHa[b.i] - lengthM[a.i] * upstreamHa[a.i] || (a.id < b.id ? -1 : 1)).map(r => r.id),
       band: [low, high],
       target,
       counted: {tips: tips.length, candidates: usable.length, loopLinks: chosen.filter(p => p.purpose === 'loop').length, coverLinks: chosen.filter(p => p.purpose === 'cover').length, linkKm: Math.round(linkLengthM / 100) / 10},

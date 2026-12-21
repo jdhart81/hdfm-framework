@@ -56,6 +56,8 @@ test('LD1 to LD4, by hand: one link between the two tributary tips closes the lo
   // trunk-m stop being bridges; trunk-w and trunk-e remain: (1,600 + 8,640) / (2,400 + 400) m = 3.66 ha.
   assert.equal(r.after.bridges, 2);
   assert.equal(r.after.exposureHa, 3.7);
+  // Named, largest exposure first: trunk-e carries 400 m x 21.6 ha, trunk-w 400 m x 4 ha.
+  assert.deepEqual(r.stillBridges, ['trunk-e', 'trunk-w']);
 });
 
 test('LD5 the share is exact: landscapePlan with the links as connectors, in the same landscape, gives the same', () => {
