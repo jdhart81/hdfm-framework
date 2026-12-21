@@ -1,5 +1,14 @@
 # Releases
 
+## dfm-core 0.4.8: the tie-in, how a node of kept ground off the backbone joins the network
+
+- New: `nodeTieIn(input, options)` (`dfm-tiein-0.1.0`; invariants NT1 to NT7 in `src/tiein.mjs`). `input.nodes` are polygons of ground someone keeps. A node the backbone already reaches is `joined`. Every other node gets a tie: the shortest straight link from its outline to a line of the backbone, or to a node already tied when that is nearer, so nodes can be stepping stones for one another. A node that touches a tied node adjoins it and needs no link. A node beyond `maxLinkM` (default 1,500 m) of everything tied is `out of reach`, with the distance, and the result says a node kept between would be the stepping stone.
+- A tied node also gets a second way out where one exists: the shortest link to a different line or node that leaves in a direction at least 60 degrees from its tie and crosses nothing. When the two land on lines of one stream network, the lines between them gain a second way round (`bridgesClosed`; the lines landed on are left out).
+- Links are connector features with their own width and its source; the share with the links is `landscapePlan`'s for them. Node areas are reported apart (joined, tied, out of reach) and are not added to the landscape share.
+- Hand-checked (`test/tiein.test.mjs`): a 1 ha node 120 m from one tributary and 180 m from the next is tied to the first and given a second way to the other, closing one line; a node 854 m from the outlet is out of reach at 500 m until a node 316 m from the outlet is kept, then it ties to that one at 412 m.
+- On 246 Survey stream lines around the Mad River at Moretown with 23 parcel-sized nodes off the plan (data not in this repository): every node tied and given a second way, 11.4 km of links, 46 lines gaining a second way round, about 3 s.
+- Said in every result: a link is a straight map line to walk; the aim is that species and forest genetics can move, and what is measured is whether ground is joined.
+
 ## dfm-core 0.4.7: the loop design, links that turn a stream backbone into a network with loops
 
 - New: `loopDesign(input, options)` (`dfm-branching-0.1.0`; invariants LD1 to LD8 in `src/branching.mjs`). A stream backbone is a tree: every line is a bridge, so one break cuts off everything upstream. The loop design proposes straight links from the branch tips (the headwater ends) to a neighbouring tip or to the nearest point on a neighbouring line, chosen in order of the exposure each removes per hectare of link, until the landscape share reaches the target (default 25%, the middle of the 20 to 30 percent band) and never above 30%.
