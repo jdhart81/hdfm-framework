@@ -1,5 +1,15 @@
 # Releases
 
+## dfm-core 0.4.7: the loop design, links that turn a stream backbone into a network with loops
+
+- New: `loopDesign(input, options)` (`dfm-branching-0.1.0`; invariants LD1 to LD8 in `src/branching.mjs`). A stream backbone is a tree: every line is a bridge, so one break cuts off everything upstream. The loop design proposes straight links from the branch tips (the headwater ends) to a neighbouring tip or to the nearest point on a neighbouring line, chosen in order of the exposure each removes per hectare of link, until the landscape share reaches the target (default 25%, the middle of the 20 to 30 percent band) and never above 30%.
+- Exposure is the corridor that sits upstream of a line with only that line to reach the outlet, averaged over the length of the network. A link that closes a loop takes every line on the loop off the list. When no link is left that removes exposure and the share is still short, links are added for cover: farthest from any line or link first, and only where the link's corridor is mostly new ground. Those are marked `purpose: 'cover'`; no exposure is claimed for them, and they may join the networks of two separate outlets.
+- `stillBridges` names the lines that remain single points of failure, largest exposure first.
+- The share is exact, not an estimate: handing `links` to `landscapePlan` as connectors in the same landscape gives the same share. Each link carries its own width and where the width comes from.
+- Hand-checked (`test/branching.test.mjs`): a trunk with two tributaries 400 m apart has exposure 21,120 / 2,400 = 8.8 ha; the one 400 m link between the tips closes the loop through three lines, leaving two bridges and 3.7 ha.
+- On 246 Survey stream lines around the Mad River at Moretown (not in this repository): 18.6% to 25.1% of the rectangle, bridges 246 to 9, exposure 145.3 ha to 7.9 ha, with 107 loop links and 58 cover links, 92.7 km in all.
+- Limits, said in every result: a link is a straight line on the map; the design reads no elevation, roads, open water or ownership; it is a proposal for a person to walk; nothing is claimed for species movement.
+
 ## dfm-core 0.4.6: the landscape plan with owners' changes about three times faster
 
 - With a change in play `landscapePlan` no longer joins every corridor together twice more to measure what is kept and what is joined. A change takes corridor out only on its parcel and cuts off only what hangs upstream of it, so both are worked out where they are and subtracted (LS10; LS7 holds by construction: joined = plan less removed less cut off). A parcel's kept corridor is its plan area less what was removed on it.

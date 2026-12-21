@@ -8,3 +8,4 @@ export {projectSpine, climateRoutes, buildOutFrontier, commitmentTerms, parcelSh
 export {clipSpineToWooded, crossingsFromInventory, GROUND_VERSION, STRUCTURE_KINDS, PASSAGE_RATINGS} from './ground.mjs';
 export {linesFromElevation, lineAgreement, TERRAIN_VERSION, MAX_CELLS} from './terrain.mjs';
 export {landscapePlan, LANDSCAPE_VERSION, LANDSCAPE_SHARE_BAND, LANDSCAPE_LIMITS} from './landscape.mjs';
+export {loopDesign, BRANCHING_VERSION, BRANCHING_LIMITS} from './branching.mjs';
