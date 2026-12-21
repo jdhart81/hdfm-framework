@@ -1,5 +1,10 @@
 # Releases
 
+## dfm-core 0.4.6: the landscape plan with owners' changes about three times faster
+
+- With a change in play `landscapePlan` no longer joins every corridor together twice more to measure what is kept and what is joined. A change takes corridor out only on its parcel and cuts off only what hangs upstream of it, so both are worked out where they are and subtracted (LS10; LS7 holds by construction: joined = plan less removed less cut off). A parcel's kept corridor is its plan area less what was removed on it.
+- The answers are the same: on 246 Survey stream lines around the Mad River at Moretown with 1,317 parcels and one, two and six changes, the summary, every parcel row and the corridor pieces are identical to 0.4.5's. Time on a development machine: 12.9 s before, 4.3 to 5.4 s after. The hand-checked fixture (a branch 80 m wide switched off across a 200 m parcel removes 1.6 ha) is unchanged.
+
 ## dfm-core 0.4.5: the landscape plan about four times faster, and areas only for parcels by the thousand
 
 - `landscapePlan` gives the same answers faster (`dfm-landscape-0.1.0` unchanged; LS10 in `src/landscape.mjs`). With no change in play the joined corridor is the plan and is no longer worked out twice. A rectangular landscape is cut by walking rings, and a shape wholly inside it is not cut at all. A corridor's part of a parcel is worked out once and kept, and is given plainly when the two shapes are clear of each other or the parcel lies wholly inside the corridor; this is told from the edges alone, and any case where an edge of one comes near an edge of the other still goes to the general clipper. The plan near a parcel is taken from a tile of the plan.

@@ -269,10 +269,39 @@ export function landscapePlan(input, options = {}) {
 
     // ---- areas (LS2, LS7)
     const planAll = inLandscapeOf(union(corridors));
-    // With no change everything in the plan is joined: the same shape, not worked out twice.
-    const joinedAll = changes.length ? inLandscapeOf(union(joined.flat())) : planAll;
-    const keptAll = changes.length ? inLandscapeOf(union([...joined.flat(), ...cut.flat()])) : planAll;
-    const planM2 = areaM2(planAll), joinedM2 = changes.length ? areaM2(joinedAll) : planM2, keptM2 = changes.length ? areaM2(keptAll) : planM2;
+    const planM2 = areaM2(planAll);
+    // LS10: a change takes corridor out of the plan only on its parcel, and cuts off only what
+    // hangs upstream of it. Both are small shapes beside the whole plan, so they are worked out
+    // where they are and subtracted, in place of joining every corridor together again twice.
+    //   removed = on each changed parcel, the switched-off branches' corridor there, less what
+    //             the other lines still keep there;
+    //   cut off = the cut-off pieces, less what joined corridor covers.
+    // LS7 holds by construction: joined = plan - removed - cut off.
+    const notCovered = (shape, pieces) => {
+      if (!shape) return null;
+      const b = turf.bbox(shape);
+      const cover = union(pieces.filter(piece => boxesMeet(turf.bbox(piece), b)));
+      return cover ? difference(shape, cover) : shape;
+    };
+    let removedRegion = null, keptM2 = planM2, joinedM2 = planM2;
+    if (changes.length) {
+      const offOn = new Map();
+      changedOn.forEach((list, b) => { for (const pid of list) { if (!offOn.has(pid)) offOn.set(pid, []); offOn.get(pid).push(b); } });
+      const regions = [];
+      for (const [pid, off] of offOn) {
+        const p = parcelIx.get(pid), box = turf.bbox(p);
+        const taken = union(off.map(b => intersect(near(corridors[b], p, box) ?? null, p)).filter(Boolean));
+        const kept = lines.flatMap((f, i) => (off.includes(i) || !boxesMeet(boxes[i], box) ? [] : [...joined[i], ...cut[i]])).map(piece => near(piece, p, box)).filter(Boolean);
+        const region = notCovered(taken, kept);
+        if (region) regions.push(region);
+      }
+      removedRegion = inLandscapeOf(union(regions));
+      keptM2 = planM2 - areaM2(removedRegion);
+      joinedM2 = keptM2 - areaM2(inLandscapeOf(notCovered(union(cut.flat()), joined.flat())));
+    }
+    const removedBox = removedRegion ? turf.bbox(removedRegion) : null;
+    /** What is kept of `planP` (the plan's area on a shape), once what was removed there is taken off. */
+    const keptOn = (shape, box, planP) => (removedBox && shape && boxesMeet(removedBox, box) ? Math.max(0, planP - areaM2(intersect(near(removedRegion, shape, box) ?? null, shape))) : planP);
     const [low, high] = LANDSCAPE_SHARE_BAND;
     const joinedShare = share(joinedM2, landscapeM2);
 
@@ -310,7 +339,7 @@ export function landscapePlan(input, options = {}) {
         // LS11: one question of the plan, none of each branch.
         const planP = inLandscape ? areaM2(partOf(nearPlan(inLandscape, inLandscape === p ? box : turf.bbox(inLandscape)), inLandscape)) : 0;
         const asked = planP >= CROSS_M2 ? planP : 0;
-        const keptP = !asked ? 0 : changes.length ? areaM2(intersect(near(keptAll, inLandscape) ?? null, inLandscape)) : asked;
+        const keptP = !asked ? 0 : keptOn(inLandscape, inLandscape === p ? box : turf.bbox(inLandscape), asked);
         return {id: pid, areaHa: ha(areaP), planHa: ha(asked), corridorHa: ha(keptP), shareOfParcel: share(keptP, areaP), shareOfPlan: share(asked, planM2), branches: null, changes: [], cuts: {branches: 0, ha: 0}};
       }
       // Each corridor's part of this parcel is worked out once, for the crossing test, and kept.
@@ -325,7 +354,7 @@ export function landscapePlan(input, options = {}) {
       // The plan on a parcel wholly inside the landscape is the union of those parts: the whole
       // plan need not be searched for it. A parcel the landscape's edge cuts goes the long way.
       const planP = !crossing.length ? 0 : inLandscape === p ? areaM2(union(pieces)) : on(planAll);
-      const keptP = !crossing.length ? 0 : changes.length ? on(keptAll) : planP;
+      const keptP = !crossing.length ? 0 : keptOn(inLandscape, inLandscape === p ? box : turf.bbox(inLandscape), planP);
       const mine = crossing.filter(i => changedOn[i].includes(pid));
       const hung = lines.map((f, i) => i).filter(i => blamed[i]?.includes(pid) && cut[i].length);
       return {
@@ -338,7 +367,7 @@ export function landscapePlan(input, options = {}) {
         branches: crossing.map(i => id(lines[i])),
         changes: mine.map(i => id(lines[i])),
         // Counted as the landscape counts it: corridor that is no longer joined once these are added.
-        cuts: {branches: hung.length, ha: hung.length ? ha(Math.max(0, areaM2(inLandscapeOf(union([...joined.flat(), ...hung.flatMap(i => cut[i])]))) - joinedM2)) : 0},
+        cuts: {branches: hung.length, ha: hung.length ? ha(areaM2(inLandscapeOf(notCovered(union(hung.flatMap(i => cut[i])), joined.flat())))) : 0},
       };
     });
 
