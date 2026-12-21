@@ -47,6 +47,7 @@ import {near} from './boxclip.mjs';
 import {deriveSpine} from './spine.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {landscapePlan, LANDSCAPE_SHARE_BAND} from './landscape.mjs';
+import {barrierIndex, barrierProblem} from './barriers.mjs';
 
 export const BRANCHING_VERSION = 'dfm-branching-0.1.0';
 export const BRANCHING_LIMITS = Object.freeze({links: 400, candidatesPerTip: 6});
@@ -86,8 +87,12 @@ export function segmentsMeet(a, b, c, d) {
  * @returns {object} {status, engine, links: GeoJSON connector features to review, chosen: [{id, from, to,
  *   lengthM, widthM, bridgesClosed, exposureRemovedHa}], before, after, band, target, reasons, warnings, limitations, inputChecksum}
  */
-export function loopDesign(input, options = {}) {
+export function loopDesign(given, options = {}) {
   try {
+    // Barriers (BR1 to BR3 in barriers.mjs) shape the choice of links; the backbone is read without them.
+    const {barriers, ...input} = given ?? {};
+    const barrierTrouble = barrierProblem(barriers);
+    if (barrierTrouble) return fail(barrierTrouble);
     const [low, high] = LANDSCAPE_SHARE_BAND;
     const target = options.targetShare ?? (low + high) / 2;
     if (!Number.isFinite(target) || target < low || target > high) return fail(`targetShare must be a share from ${low} to ${high}.`);
@@ -172,10 +177,15 @@ export function loopDesign(input, options = {}) {
     }
     // A link crosses no line of the backbone: it may only touch the two lines it joins, at its ends.
     const shrink = (a, b, m) => { const l = dist(a, b), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return [[a[0] + u[0] * m, a[1] + u[1] * m], [b[0] - u[0] * m, b[1] - u[1] * m]]; };
-    const usable = candidates.filter(c => {
+    const passable = candidates.filter(c => {
       const [a, b] = shrink(c.a, c.point, Math.min(2, c.d / 4));
       return !segments.some(([, p, q]) => segmentsMeet(a, b, p, q));
     }).map(c => ({...c, path: rootOf[c.from] === rootOf[c.to] ? between(c.from, c.to, c.tipToTip) ?? [] : []}));
+    // BR2: no link across a barrier that blocks; the barriers each other link crosses are named.
+    const roads = barrierIndex(barriers, map);
+    let blockedLinks = 0;
+    const usable = roads.size ? passable.filter(c => { const x = roads.crossed(c.a, c.point); c.cross = x.ids; if (x.blocked) blockedLinks++; return !x.blocked; }) : passable;
+    if (!roads.size) for (const c of usable) c.cross = [];
     // LD5: each candidate's corridor, drafted as a connector of the link width is drafted.
     const featureOf = (c, name) => ({
       type: 'Feature',
@@ -226,7 +236,8 @@ export function loopDesign(input, options = {}) {
         const gain = c.path.reduce((t, i) => t + (bridge[i] ? lengthM[i] * upstreamHa[i] : 0), 0);
         if (!(gain > 0)) continue;
         const score = gain / c.costHa;
-        if (!best || score > best.score || (score === best.score && (c.d < best.c.d || (c.d === best.c.d && c.key < best.c.key)))) best = {c, gain, score};
+        const fewer = best ? c.cross.length - best.c.cross.length : -1;
+        if (!best || fewer < 0 || (fewer === 0 && (score > best.score || (score === best.score && (c.d < best.c.d || (c.d === best.c.d && c.key < best.c.key)))))) best = {c, gain, score};
       }
       if (!best) break;
       const {c, gain} = best;
@@ -248,7 +259,8 @@ export function loopDesign(input, options = {}) {
     }
     while (coverPhase()) {
       let best = null;
-      for (const c of left) { const d = clearance.get(c); if (!best || d > best.d || (d === best.d && c.key < best.c.key)) best = {c, d}; }
+      // BR2: fewest crossings first, among the links that would still add ground.
+      for (const c of left) { const d = clearance.get(c); if (d <= linkWidthM) continue; const fewer = best ? c.cross.length - best.c.cross.length : -1; if (!best || fewer < 0 || (fewer === 0 && (d > best.d || (d === best.d && c.key < best.c.key)))) best = {c, d}; }
       // A link whose middle already lies inside a corridor adds nothing.
       if (!best || best.d <= linkWidthM) break;
       const {c} = best;
@@ -294,7 +306,7 @@ export function loopDesign(input, options = {}) {
       status: 'ok',
       engine: BRANCHING_VERSION,
       links,
-      chosen: chosen.map((p, n) => ({id: `${LINK_PREFIX}${n + 1}`, from: rows[p.c.from].id, to: rows[p.c.to].id, purpose: p.purpose, joinsNetworks: !!p.joins, lands: p.c.tipToTip ? 'tip' : 'line', lengthM: Math.round(p.c.d), widthM: linkWidthM, bridgesClosed: p.closed, exposureRemovedHa: Math.round(p.removedHa * 10) / 10})),
+      chosen: chosen.map((p, n) => ({id: `${LINK_PREFIX}${n + 1}`, from: rows[p.c.from].id, to: rows[p.c.to].id, purpose: p.purpose, joinsNetworks: !!p.joins, lands: p.c.tipToTip ? 'tip' : 'line', lengthM: Math.round(p.c.d), widthM: linkWidthM, bridgesClosed: p.closed, exposureRemovedHa: Math.round(p.removedHa * 10) / 10, ...(roads.size ? {crossings: p.c.cross} : {})})),
       before,
       after,
       // The lines that are still single points of failure, largest exposure first.
@@ -302,6 +314,7 @@ export function loopDesign(input, options = {}) {
       band: [low, high],
       target,
       counted: {tips: tips.length, candidates: usable.length, loopLinks: chosen.filter(p => p.purpose === 'loop').length, coverLinks: chosen.filter(p => p.purpose === 'cover').length, linkKm: Math.round(linkLengthM / 100) / 10},
+      ...(roads.size ? {barriers: {given: roads.size, linksBlocked: blockedLinks, linksCrossing: chosen.filter(p => p.c.cross.length).length, crossings: chosen.reduce((t, p) => t + p.c.cross.length, 0)}} : {}),
       reasons,
       warnings,
       limitations: [
@@ -310,7 +323,7 @@ export function loopDesign(input, options = {}) {
         'A line a link lands on between its ends is still counted as a single point of failure, so the design is never flattered.',
         'Structural connectivity only: nothing is claimed for species movement.',
       ],
-      inputChecksum: canonicalHashSync({input: {...input, parcels: []}, options}),
+      inputChecksum: canonicalHashSync({input: {...input, parcels: [], ...(barriers?.length ? {barriers} : {})}, options}),
     };
   } catch (e) {
     return fail(`The loop design could not be drawn: ${e.message}`);
