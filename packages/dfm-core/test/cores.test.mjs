@@ -97,6 +97,7 @@ test('CJ2, CJ3 by hand: every gap within reach is listed, and links are proposed
   assert.deepEqual(r.summary, {cores: 3, pairsWithinReach: 2, adjoining: 0, groupsByBackbone: 3, groupsBefore: 3, largestBefore: 1, groupsAfter: 1, largestAfter: 3, proposed: 2, linkKm: 0.3});
   assert.deepEqual(r.links.map(xs), [[900, 1000], [700, 500]]);
   assert.deepEqual(r.links[0].properties, {dfm_id: 'core-join-1', kind: 'valley', width_m: 80, width_source: 'fixture link width', proposed_by: CORE_JOINS_VERSION, from: 'east', to: 'far'});
+  assert.deepEqual(r.account, coreAccount({...withWidth, cores: [west, east, far]}).summary);
   // CJ4: the links are connectors landscapePlan takes.
   assert.equal(landscapePlan({...withWidth, connectors: r.links}).status, 'ok');
   // With `south` along the trunk the backbone already joins west, south and east (CJ1): the

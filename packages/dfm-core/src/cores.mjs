@@ -253,6 +253,8 @@ export function coreJoins(input, options = {}) {
       status: 'ok',
       engine: CORE_JOINS_VERSION,
       links,
+      // What coreAccount finds for the same input, so a caller need not run it again.
+      account: account.summary,
       gaps: gaps.sort((x, y) => (x.a + '|' + x.b < y.a + '|' + y.b ? -1 : 1)).map(g => ({cores: [g.a, g.b], gapM: Math.round(g.d), ...(roads.size ? {crossings: g.crossed.ids} : {}), joinedByLines: g.lines, state: g.state, link: g.link ?? null})),
       summary: {
         cores: cores.length, pairsWithinReach: gaps.length, adjoining: gaps.filter(g => g.state === 'adjoining').length,
