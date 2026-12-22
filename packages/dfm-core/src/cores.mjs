@@ -20,6 +20,10 @@
 //       Nothing here measures forest age or movement.
 //   CR6 Deterministic: the same input gives the same result and checksum.
 //
+// Both readings below keep to the landscape when one is given (CL1): a core is read only inside
+// `input.landscape`, so no gap or place is reported where the roads and streams given do not
+// reach. With no landscape, cores are read whole, and the caller answers for the coverage.
+//
 // coreJoins: where cores that are not yet joined could be.
 //   CJ1 Cores start in the groups coreAccount finds (joined by a line of the backbone), and two
 //       cores less than 1 m apart adjoin: they are one group with no link to draw.
@@ -60,6 +64,12 @@ export const CORE_LIMITS = Object.freeze({cores: 2000});
 
 const fail = (reasons, warnings = []) => ({status: 'incomplete', engine: CORES_VERSION, reasons: [].concat(reasons), warnings});
 const round3 = x => Math.round(x * 1e3) / 1e3;
+/** CL1: the cores as read inside the landscape, when one is given. */
+function coresWithin(coresIn, landscape) {
+  if (!landscape) return coresIn;
+  if (!isPoly(landscape)) throw new Error('landscape must be a polygon');
+  return coresIn.map(f => { const piece = intersect(f, landscape); return piece && areaM2(piece) >= 1 ? {type: 'Feature', properties: {...f.properties}, geometry: piece.geometry} : null; }).filter(Boolean);
+}
 const boxesMeet = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 
 /**
@@ -172,7 +182,8 @@ export function coreJoins(input, options = {}) {
     } else if (plain.params?.connectorWidthM != null) { linkWidthM = plain.params.connectorWidthM; linkWidthSource = plain.params.connectorWidthSource; }
     else return failed('Give the width of a link: params.connectorWidthM with its source, or options.linkWidthM and linkWidthSource.');
 
-    const coresIn = [...plain.cores].sort((a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
+    const coresIn = [...coresWithin(plain.cores, plain.landscape)].sort((a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
+    if (!coresIn.length) return failed('No core lies inside the landscape.');
     const all = turf.bbox(turf.featureCollection([...coresIn, ...(barriers ?? [])]));
     const map = projector((all[0] + all[2]) / 2, (all[1] + all[3]) / 2);
     const cores = coresIn.map(f => {
@@ -188,7 +199,7 @@ export function coreJoins(input, options = {}) {
     const find = x => { while (group.get(x) !== x) x = group.get(x); return x; };
     const merge = (a, b) => { const x = find(a), y = find(b); if (x !== y) group.set(x < y ? y : x, x < y ? x : y); return x !== y; };
     const byLines = new Map(account.joins.map(j => [j.cores.join('|'), j.lines.length]));
-    for (const j of account.joins) merge(j.cores[0], j.cores[1]);
+    for (const j of account.joins) if (group.has(j.cores[0]) && group.has(j.cores[1])) merge(j.cores[0], j.cores[1]);
     const count = () => { const sizes = new Map(); for (const c of cores) { const g = find(c.id); sizes.set(g, (sizes.get(g) ?? 0) + 1); } return {groups: sizes.size, largest: Math.max(...sizes.values()), alone: [...sizes.values()].filter(n => n === 1).length}; };
 
     // CJ2: the narrowest gap of every pair within reach.
@@ -290,7 +301,7 @@ export function crossingPlaces(input, options = {}) {
     const map = projector((all[0] + all[2]) / 2, (all[1] + all[3]) / 2);
     const roads = barrierIndex(input.barriers, map);
     const inRing = (p, ring) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
-    const cores = [...coresIn].sort((a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0)).map(f => {
+    const cores = [...coresWithin(coresIn, input.landscape)].sort((a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0)).map(f => {
       const polys = parts(f).map(p => p.geometry.coordinates.map(ring => ring.map(map.to)));
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const edges = [];
       for (const poly of polys) for (const ring of poly) for (let k = 1; k < ring.length; k++) { const a = ring[k - 1], b = ring[k]; edges.push([a, b]); x0 = Math.min(x0, a[0], b[0]); x1 = Math.max(x1, a[0], b[0]); y0 = Math.min(y0, a[1], b[1]); y1 = Math.max(y1, a[1], b[1]); }
