@@ -1,5 +1,12 @@
 # Releases
 
+## dfm-core 0.4.11: joins between cores, the few short links that matter most
+
+- New: `coreJoins(input, options)` (`dfm-core-joins-0.1.0`; rules CJ1 to CJ4 in `src/cores.mjs`). Cores start in the groups the backbone already joins. For every two cores within `maxLinkM` the narrowest gap between their outlines is listed with the barriers a link across it would cross. A link is proposed only where it joins two groups, fewest barriers crossed first, then narrowest. A barrier that blocks is never crossed.
+- Hand-checked (`test/cores.test.mjs`): three cores 100 m and 200 m apart become one group with two links, the narrower first; with a core along the trunk the backbone already joins three of four, and one 100 m link joins the last.
+- On the Mad River at Moretown (data not in this repository): the State's 20 habitat blocks are 7 groups by the stream backbone alone. Six links across gaps of 20 to 144 m, 0.4 km in all, make them one group; four of the six cross a road. The 37 gaps under 300 m between blocks are mostly 8 to 60 m wide: a road and its verges.
+- Said in every result: only the narrowest place between two cores is tried, and the best crossing may be elsewhere along the same boundary.
+
 ## dfm-core 0.4.10: cores, what the corridors run through and what they join
 
 - New: `coreAccount(input)` (`dfm-cores-0.1.0`; rules CR1 to CR6 in `src/cores.mjs`). `input.cores` are polygons of ground worth joining: forest blocks, protected land, old stands. The result says how much of the plan's corridor lies inside cores and how much lies in the open between them (the two add up to the plan), which cores each line reaches, which pairs of cores a line joins, how many groups of joined cores there are, and which cores nothing reaches. Proposed links passed as `connectors` are counted as part of the backbone.

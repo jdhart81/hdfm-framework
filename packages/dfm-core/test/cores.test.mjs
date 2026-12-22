@@ -76,3 +76,61 @@ test('CR5, CR6 said plainly, the same every time, and refusals', () => {
   assert.match(coreAccount({...backbone, cores: [stream('s', 1, [0, 0], [1, 1])]}).reasons[0], /Core s must be a polygon/);
   assert.equal(coreAccount({streams: [], params, cores: [west]}).status, 'incomplete');
 });
+
+// ---- coreJoins (CJ1 to CJ4)
+import {coreJoins, CORE_JOINS_VERSION} from '../src/index.mjs';
+const withWidth = {...backbone, params: {...params, connectorWidthM: 80, connectorWidthSource: 'fixture link width'}};
+const lane = kind => ({type: 'Feature', properties: {dfm_id: 'lane', ...(kind ? {barrier: kind} : {})}, geometry: {type: 'LineString', coordinates: [at(600, 0), at(600, 800)]}});
+const xs = f => f.geometry.coordinates.map(([lon]) => Math.round(lon / M));
+
+test('CJ2, CJ3 by hand: every gap within reach is listed, and links are proposed only where they join two groups', () => {
+  // west and east are 200 m apart (x = 500 to 700). east's corner (900,500) is 100 m from
+  // far's corner (1000,500). west and far are 500 m apart: out of reach at 400 m.
+  const r = coreJoins({...withWidth, cores: [west, east, far]}, {maxLinkM: 400});
+  assert.equal(r.status, 'ok', r.reasons.join(' '));
+  assert.equal(r.engine, CORE_JOINS_VERSION);
+  assert.deepEqual(r.gaps, [
+    {cores: ['east', 'far'], gapM: 100, joinedByLines: 0, state: 'proposed', link: 'core-join-1'},
+    {cores: ['east', 'west'], gapM: 200, joinedByLines: 0, state: 'proposed', link: 'core-join-2'},
+  ]);
+  // The narrowest first. Three cores apart become one group with 300 m of links.
+  assert.deepEqual(r.summary, {cores: 3, pairsWithinReach: 2, adjoining: 0, groupsByBackbone: 3, groupsBefore: 3, largestBefore: 1, groupsAfter: 1, largestAfter: 3, proposed: 2, linkKm: 0.3});
+  assert.deepEqual(r.links.map(xs), [[900, 1000], [700, 500]]);
+  assert.deepEqual(r.links[0].properties, {dfm_id: 'core-join-1', kind: 'valley', width_m: 80, width_source: 'fixture link width', proposed_by: CORE_JOINS_VERSION, from: 'east', to: 'far'});
+  // CJ4: the links are connectors landscapePlan takes.
+  assert.equal(landscapePlan({...withWidth, connectors: r.links}).status, 'ok');
+  // With `south` along the trunk the backbone already joins west, south and east (CJ1): the
+  // 200 m gap is listed but no link is proposed across it; only far is joined in.
+  const s = coreJoins({...withWidth, cores: [west, east, far, south]}, {maxLinkM: 400});
+  assert.deepEqual(s.gaps.map(g => [g.cores.join('~'), g.gapM, g.joinedByLines, g.state]), [
+    ['east~far', 100, 0, 'proposed'], ['east~south', 60, 1, 'joined by the backbone'], ['east~west', 200, 0, 'already one group'], ['south~west', 60, 1, 'joined by the backbone'],
+  ]);
+  assert.deepEqual({by: s.summary.groupsByBackbone, after: s.summary.groupsAfter, largest: s.summary.largestAfter, proposed: s.summary.proposed}, {by: 2, after: 1, largest: 4, proposed: 1});
+  // Out of reach stays apart, and the result says so.
+  const short = coreJoins({...withWidth, cores: [west, east, far]}, {maxLinkM: 150});
+  assert.deepEqual({after: short.summary.groupsAfter, proposed: short.summary.proposed}, {after: 2, proposed: 1});
+  assert.match(short.warnings.join(' '), /2 groups of cores remain apart, 1 of them a single core: no gap of 150 m or less joins them\./);
+});
+
+test('CJ1, CJ3 cores that touch are one group; fewest barriers first; a barrier that blocks is never crossed', () => {
+  // A core against west's east side adjoins it: one group, nothing to draw.
+  const beside = square('beside', 500, 100, 560, 500);
+  const t = coreJoins({...withWidth, cores: [west, beside]}, {maxLinkM: 400});
+  assert.deepEqual(t.gaps, [{cores: ['beside', 'west'], gapM: 0, joinedByLines: 0, state: 'adjoining', link: null}]);
+  assert.deepEqual({by: t.summary.groupsByBackbone, before: t.summary.groupsBefore, proposed: t.summary.proposed}, {by: 2, before: 1, proposed: 0});
+  // A lane along x = 600 lies in the gap between west and east. The link across it names it.
+  const r = coreJoins({...withWidth, cores: [west, east, far], barriers: [lane()]}, {maxLinkM: 400});
+  assert.deepEqual(r.gaps.map(g => [g.cores.join('~'), g.crossings, g.state]), [['east~far', [], 'proposed'], ['east~west', ['lane'], 'proposed']]);
+  assert.deepEqual({barriers: r.summary.barriers, linksCrossing: r.summary.linksCrossing, crossings: r.summary.crossings}, {barriers: 1, linksCrossing: 1, crossings: 1});
+  // The same lane as a barrier that blocks: west stays apart, and the result says where to look.
+  const shut = coreJoins({...withWidth, cores: [west, east, far], barriers: [lane('blocks')]}, {maxLinkM: 400});
+  assert.deepEqual(shut.gaps.map(g => g.state), ['proposed', 'blocked']);
+  assert.equal(shut.summary.groupsAfter, 2);
+  assert.match(shut.warnings.join(' '), /1 gap between cores in different groups is crossed at the narrowest place by a barrier that blocks \(east and west\)\. Only the narrowest place was tried/);
+  // Refusals and plain words.
+  assert.match(coreJoins({...backbone, cores: [west, east]}).reasons[0], /Give the width of a link/);
+  assert.match(coreJoins({...withWidth, cores: [west, east]}, {maxLinkM: 0}).reasons[0], /maxLinkM must be a length from 1 to 10,000 m/);
+  assert.match(coreJoins(withWidth).reasons[0], /Give at least one core/);
+  assert.match(r.limitations.join(' '), /the best crossing may be elsewhere along the same boundary/);
+  assert.deepEqual(coreJoins({...withWidth, cores: [far, east, west], barriers: [lane()]}, {maxLinkM: 400}).gaps, r.gaps);
+});

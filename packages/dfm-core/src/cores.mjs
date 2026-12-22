@@ -19,12 +19,28 @@
 //   CR5 What a core is (how old the forest, how well protected) is whatever its source says.
 //       Nothing here measures forest age or movement.
 //   CR6 Deterministic: the same input gives the same result and checksum.
+//
+// coreJoins: where cores that are not yet joined could be.
+//   CJ1 Cores start in the groups coreAccount finds (joined by a line of the backbone), and two
+//       cores less than 1 m apart adjoin: they are one group with no link to draw.
+//   CJ2 For every two cores within options.maxLinkM of each other the narrowest gap between
+//       their outlines is listed, with its length and the barriers a straight link across it
+//       would cross. That list is the inventory of places to look at; it is given whole.
+//   CJ3 A link is proposed across a gap only when it joins two groups. Gaps are taken fewest
+//       barriers crossed first, then narrowest, so the groups are joined by the least crossing
+//       and the least new corridor. A gap whose link would cross a barrier that blocks is never
+//       proposed. Only the narrowest gap of a pair is tried: where that one is blocked, another
+//       place along the same boundary may still serve, and the result says so.
+//   CJ4 A proposed link is a connector with its own width and source, a straight map line to walk.
 
 import * as turf from './turf.mjs';
 import {id, isPoly, areaM2, union, intersect, parts} from './geo.mjs';
 import {near} from './boxclip.mjs';
 import {canonicalHashSync} from './hash.mjs';
 import {landscapePlan} from './landscape.mjs';
+import {projector} from './branching.mjs';
+import {segmentPair} from './tiein.mjs';
+import {barrierIndex, barrierProblem} from './barriers.mjs';
 
 export const CORES_VERSION = 'dfm-cores-0.1.0';
 export const CORE_LIMITS = Object.freeze({cores: 2000});
@@ -114,5 +130,122 @@ export function coreAccount(input) {
     };
   } catch (error) {
     return fail(`The cores could not be read: ${error?.message ?? error}`);
+  }
+}
+
+export const CORE_JOINS_VERSION = 'dfm-core-joins-0.1.0';
+const JOIN_PREFIX = 'core-join-';
+
+/**
+ * Where cores that are not yet joined could be.
+ * @param {object} input - as coreAccount takes it, plus optional `barriers`
+ * @param {object} [options] - {maxLinkM?: widest gap considered (default 1500), linkWidthM?, linkWidthSource?}
+ * @returns {object} {status, engine, links, gaps: [{cores, gapM, crossings, joinedByLines, state, link}], summary, reasons, warnings, limitations, inputChecksum}
+ */
+export function coreJoins(input, options = {}) {
+  const failed = (reasons, warnings = []) => ({...fail(reasons, warnings), engine: CORE_JOINS_VERSION});
+  try {
+    const maxLinkM = options.maxLinkM ?? 1500;
+    if (!Number.isFinite(maxLinkM) || maxLinkM < 1 || maxLinkM > 10000) return failed('maxLinkM must be a length from 1 to 10,000 m.');
+    const {barriers, ...plain} = input ?? {};
+    const trouble = barrierProblem(barriers);
+    if (trouble) return failed(trouble);
+    const account = coreAccount(plain);
+    if (account.status !== 'ok') return failed(account.reasons, account.warnings);
+    let linkWidthM = options.linkWidthM, linkWidthSource = options.linkWidthSource;
+    if (linkWidthM != null) {
+      if (!Number.isFinite(linkWidthM) || linkWidthM < 10 || linkWidthM > 2000) return failed('linkWidthM must be a width from 10 to 2,000 m.');
+      if (typeof linkWidthSource !== 'string' || !linkWidthSource.trim()) return failed('linkWidthSource must record where the link width comes from.');
+    } else if (plain.params?.connectorWidthM != null) { linkWidthM = plain.params.connectorWidthM; linkWidthSource = plain.params.connectorWidthSource; }
+    else return failed('Give the width of a link: params.connectorWidthM with its source, or options.linkWidthM and linkWidthSource.');
+
+    const coresIn = [...plain.cores].sort((a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0));
+    const all = turf.bbox(turf.featureCollection([...coresIn, ...(barriers ?? [])]));
+    const map = projector((all[0] + all[2]) / 2, (all[1] + all[3]) / 2);
+    const cores = coresIn.map(f => {
+      const rings = parts(f).flatMap(p => p.geometry.coordinates).map(ring => ring.map(map.to));
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const edges = [];
+      for (const ring of rings) for (let k = 1; k < ring.length; k++) { const a = ring[k - 1], b = ring[k]; edges.push([a, b]); x0 = Math.min(x0, a[0], b[0]); x1 = Math.max(x1, a[0], b[0]); y0 = Math.min(y0, a[1], b[1]); y1 = Math.max(y1, a[1], b[1]); }
+      return {id: id(f), edges, box: [x0, y0, x1, y1]};
+    });
+    const roads = barrierIndex(barriers, map);
+    // CJ1: the groups the backbone already makes.
+    const group = new Map(cores.map(c => [c.id, c.id]));
+    const find = x => { while (group.get(x) !== x) x = group.get(x); return x; };
+    const merge = (a, b) => { const x = find(a), y = find(b); if (x !== y) group.set(x < y ? y : x, x < y ? x : y); return x !== y; };
+    const byLines = new Map(account.joins.map(j => [j.cores.join('|'), j.lines.length]));
+    for (const j of account.joins) merge(j.cores[0], j.cores[1]);
+    const count = () => { const sizes = new Map(); for (const c of cores) { const g = find(c.id); sizes.set(g, (sizes.get(g) ?? 0) + 1); } return {groups: sizes.size, largest: Math.max(...sizes.values()), alone: [...sizes.values()].filter(n => n === 1).length}; };
+
+    // CJ2: the narrowest gap of every pair within reach.
+    const gaps = [];
+    for (let i = 0; i < cores.length; i++) for (let j = i + 1; j < cores.length; j++) {
+      const a = cores[i], b = cores[j];
+      if (a.box[0] - b.box[2] > maxLinkM || b.box[0] - a.box[2] > maxLinkM || a.box[1] - b.box[3] > maxLinkM || b.box[1] - a.box[3] > maxLinkM) continue;
+      let best = null;
+      for (const [p, q] of a.edges) {
+        // An edge farther from b's box than the best so far cannot improve on it.
+        const reach = best ? best.d : maxLinkM;
+        if (Math.min(p[0], q[0]) - b.box[2] > reach || b.box[0] - Math.max(p[0], q[0]) > reach || Math.min(p[1], q[1]) - b.box[3] > reach || b.box[1] - Math.max(p[1], q[1]) > reach) continue;
+        for (const [r, t] of b.edges) {
+          if (Math.min(r[0], t[0]) - Math.max(p[0], q[0]) > reach || Math.min(p[0], q[0]) - Math.max(r[0], t[0]) > reach || Math.min(r[1], t[1]) - Math.max(p[1], q[1]) > reach || Math.min(p[1], q[1]) - Math.max(r[1], t[1]) > reach) continue;
+          const x = segmentPair(p, q, r, t);
+          if (!best || x.d < best.d) best = x;
+        }
+      }
+      if (!best || best.d > maxLinkM) continue;
+      const crossed = best.d >= 1 && roads.size ? roads.crossed(best.p, best.q) : {ids: [], blocked: false};
+      gaps.push({a: a.id, b: b.id, d: best.d, p: best.p, q: best.q, crossed, lines: byLines.get(`${a.id}|${b.id}`) ?? 0});
+    }
+    const before0 = count();
+    for (const g of gaps) if (g.d < 1) { g.state = 'adjoining'; merge(g.a, g.b); }
+    const before = count();
+    // CJ3: fewest crossings, then narrowest, joining two groups each time.
+    const order = gaps.filter(g => g.d >= 1).sort((x, y) => x.crossed.ids.length - y.crossed.ids.length || x.d - y.d || (x.a + x.b < y.a + y.b ? -1 : 1));
+    let n = 0;
+    for (const g of order) {
+      if (g.crossed.blocked) { g.state = find(g.a) === find(g.b) ? 'already one group' : 'blocked'; continue; }
+      if (merge(g.a, g.b)) { g.state = 'proposed'; g.link = `${JOIN_PREFIX}${++n}`; }
+    }
+    for (const g of order) {
+      if (g.state) continue;
+      g.state = g.lines ? 'joined by the backbone' : 'already one group';
+    }
+    for (const g of order) if (g.state === 'blocked' && find(g.a) === find(g.b)) g.state = 'already one group';
+    const after = count();
+    const point = c => map.from(c).map(v => Math.round(v * 1e6) / 1e6);
+    const proposed = order.filter(g => g.state === 'proposed').sort((x, y) => Number(x.link.slice(JOIN_PREFIX.length)) - Number(y.link.slice(JOIN_PREFIX.length)));
+    const links = proposed.map(g => ({
+      type: 'Feature',
+      properties: {dfm_id: g.link, kind: 'valley', width_m: linkWidthM, width_source: linkWidthSource, proposed_by: CORE_JOINS_VERSION, from: g.a, to: g.b},
+      geometry: {type: 'LineString', coordinates: [point(g.p), point(g.q)]},
+    }));
+    const warnings = [...account.warnings.filter(w => !/not reached by any corridor/.test(w))];
+    const blocked = gaps.filter(g => g.state === 'blocked');
+    if (blocked.length) warnings.push(`${blocked.length} ${blocked.length === 1 ? 'gap' : 'gaps'} between cores in different groups ${blocked.length === 1 ? 'is' : 'are'} crossed at the narrowest place by a barrier that blocks (${blocked.slice(0, 6).map(g => `${g.a} and ${g.b}`).join('; ')}${blocked.length > 6 ? '; ...' : ''}). Only the narrowest place was tried: another place along the same boundary may serve.`);
+    if (after.groups > 1) warnings.push(`${after.groups} groups of cores remain apart${after.alone ? `, ${after.alone} of them a single core` : ''}: no gap of ${Math.round(maxLinkM)} m or less joins them.`);
+    return {
+      status: 'ok',
+      engine: CORE_JOINS_VERSION,
+      links,
+      gaps: gaps.sort((x, y) => (x.a + '|' + x.b < y.a + '|' + y.b ? -1 : 1)).map(g => ({cores: [g.a, g.b], gapM: Math.round(g.d), ...(roads.size ? {crossings: g.crossed.ids} : {}), joinedByLines: g.lines, state: g.state, link: g.link ?? null})),
+      summary: {
+        cores: cores.length, pairsWithinReach: gaps.length, adjoining: gaps.filter(g => g.state === 'adjoining').length,
+        groupsByBackbone: before0.groups, groupsBefore: before.groups, largestBefore: before.largest,
+        groupsAfter: after.groups, largestAfter: after.largest,
+        proposed: links.length, linkKm: Math.round(proposed.reduce((t, g) => t + g.d, 0) / 100) / 10,
+        ...(roads.size ? {barriers: roads.size, linksCrossing: proposed.filter(g => g.crossed.ids.length).length, crossings: proposed.reduce((t, g) => t + g.crossed.ids.length, 0)} : {}),
+      },
+      reasons: [],
+      warnings,
+      limitations: [
+        'A gap is the narrowest place between the outlines of two cores, and a proposed link is a straight line across it. The design reads no elevation, land cover or ownership in the gap: each one is a place for a person to look at, and the best crossing may be elsewhere along the same boundary.',
+        'Cores are joined on the map. Whether anything can cross a given road or field is not known here, and nothing is claimed for how any species moves.',
+      ],
+      inputChecksum: canonicalHashSync({input, options: {maxLinkM, linkWidthM, linkWidthSource}, engine: CORE_JOINS_VERSION}),
+    };
+  } catch (error) {
+    return failed(`The joins between cores could not be worked out: ${error?.message ?? error}`);
   }
 }
