@@ -1,5 +1,12 @@
 # Releases
 
+## dfm-core 0.4.10: cores, what the corridors run through and what they join
+
+- New: `coreAccount(input)` (`dfm-cores-0.1.0`; rules CR1 to CR6 in `src/cores.mjs`). `input.cores` are polygons of ground worth joining: forest blocks, protected land, old stands. The result says how much of the plan's corridor lies inside cores and how much lies in the open between them (the two add up to the plan), which cores each line reaches, which pairs of cores a line joins, how many groups of joined cores there are, and which cores nothing reaches. Proposed links passed as `connectors` are counted as part of the backbone.
+- Hand-checked (`test/cores.test.mjs`): an 80 m corridor through 400 m of a core is 3.2 ha inside; a core along the trunk is joined to the cores on both tributaries by the two lines that enter it, making one group of three.
+- On the Mad River at Moretown with Vermont's public layers (data not in this repository): the State's 20 habitat blocks there hold 61% of the stream backbone's corridor (1,342 of 2,199 ha), the backbone reaches 16 of them and joins 18 pairs, and 857 ha of corridor lies between blocks. 12% of the corridor (274 ha) is on protected land. Of the loop design's 184 links, 107 lie wholly inside one block and 5 join two blocks.
+- Said in every result: a core is whatever its source says it is; nothing here measures forest age, protection or movement.
+
 ## dfm-core 0.4.9: barriers, so a link across a road is not counted as a join
 
 - New: `input.barriers` for `loopDesign` and `nodeTieIn` (rules BR1 to BR5 in `src/barriers.mjs`). A barrier is a line: `barrier: 'crossing'` (the default) is counted and named on every link that crosses it; `barrier: 'blocks'` is never crossed. Among the links that could be chosen, one that crosses fewer barriers is always chosen first. No cost per crossing is invented.
