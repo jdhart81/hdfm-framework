@@ -1,5 +1,10 @@
 # Releases
 
+## dfm-core 0.4.13: cores are read inside the landscape, and the Moretown figures corrected
+
+- Changed: `coreJoins` and `crossingPlaces` read cores only inside `input.landscape` when one is given (rule CL1 in `src/cores.mjs`). Before, a core that ran past the area the roads and streams cover could give a gap or a place out there, reported as crossing no road only because no road was given there.
+- Correction to the Moretown figures in the two entries below, which were measured without that rule. Inside the rectangle the roads cover: six links (0.6 km, gaps of 36 to 174 m) still make the 20 habitat blocks one group, and all six cross a road, one of them a state highway. 26 pairs of blocks come within 150 m of each other, with 71 places: 12 where a stream passes and 59 narrow gaps. 5 places cross no mapped road; 13 are on a state highway.
+
 ## dfm-core 0.4.12: crossing places, where along a shared boundary two cores could be joined
 
 - New: `crossingPlaces(input, options)` (`dfm-crossing-places-0.1.0`; rules CP1 to CP4 in `src/cores.mjs`). For every two cores that come within `maxGapM` (default 150 m) of each other it lists the places a join could be made: stream places, where a mapped stream leaves one core and enters the other (the water already passes there), and gap places, where the outlines come close, narrowest first and at least `spacingM` apart. Each place carries a point, its length and the barriers on it; within a pair, fewest barriers first, then stream before gap, then narrowest.

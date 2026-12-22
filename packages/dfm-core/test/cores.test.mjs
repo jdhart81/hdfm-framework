@@ -179,3 +179,23 @@ test('CP1 to CP3 by hand: a stream place, and gap places narrowest first and spa
   assert.match(r.limitations.join(' '), /Nothing is known here about the culvert or bridge, the traffic, the banks, or who owns the ground/);
   assert.deepEqual(crossingPlaces({streams: [creek], cores: [right, left], barriers: [road]}, {maxGapM: 150, spacingM: 200}).pairs, r.pairs);
 });
+
+test('CL1 with a landscape, cores are read only inside it', () => {
+  // far lies at x = 1000 to 1200. A landscape that ends at x = 950 leaves it out: the 100 m gap
+  // from east to far is no longer reported, and nothing is proposed toward ground the data does not cover.
+  const inside = {...withWidth, landscape: square('landscape', -200, -300, 950, 900)};
+  const r = coreJoins({...inside, cores: [west, east, far]}, {maxLinkM: 400});
+  assert.equal(r.status, 'ok', r.reasons.join(' '));
+  assert.deepEqual(r.gaps.map(g => g.cores.join('~')), ['east~west']);
+  assert.equal(r.summary.cores, 2);
+  // A core cut by the landscape's edge is read up to the edge: east ends at x = 800 here, so it
+  // is still 200 m from west, and still listed.
+  const cut = coreJoins({...withWidth, landscape: square('landscape', -200, -300, 800, 900), cores: [west, east]}, {maxLinkM: 400});
+  assert.deepEqual(cut.gaps.map(g => [g.cores.join('~'), g.gapM]), [['east~west', 200]]);
+  const left = square('left', 300, 0, 500, 1400), right = square('right', 560, 0, 900, 1400);
+  const all = crossingPlaces({streams: [], cores: [left, right]}, {maxGapM: 150, spacingM: 200, perPair: 20});
+  const some = crossingPlaces({streams: [], cores: [left, right], landscape: square('landscape', 0, 0, 1000, 500)}, {maxGapM: 150, spacingM: 200, perPair: 20});
+  assert.ok(all.pairs[0].places.length >= some.pairs[0].places.length && some.pairs[0].places.length >= 1);
+  assert.ok(some.pairs[0].places.every(p => p.at[1] / M <= 501), JSON.stringify(some.pairs[0].places));
+  assert.match(coreJoins({...withWidth, landscape: square('landscape', 5000, 5000, 6000, 6000), cores: [west, east]}).status, /incomplete/);
+});
