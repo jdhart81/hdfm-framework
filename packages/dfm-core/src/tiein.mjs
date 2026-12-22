@@ -44,7 +44,7 @@ const fail = (reasons, warnings = []) => ({status: 'incomplete', engine: TIEIN_V
 const round = (x, p = 0) => Math.round(x * 10 ** p) / 10 ** p;
 
 /** The closest pair of points between segments ab and cd: {d, p (on ab), q (on cd)}. */
-function segmentPair(a, b, c, d) {
+export function segmentPair(a, b, c, d) {
   if (segmentsMeet(a, b, c, d)) {
     // They cross or touch: the meeting point.
     const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
