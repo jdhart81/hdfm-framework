@@ -1,5 +1,11 @@
 # Releases
 
+## dfm-core 0.4.12: crossing places, where along a shared boundary two cores could be joined
+
+- New: `crossingPlaces(input, options)` (`dfm-crossing-places-0.1.0`; rules CP1 to CP4 in `src/cores.mjs`). For every two cores that come within `maxGapM` (default 150 m) of each other it lists the places a join could be made: stream places, where a mapped stream leaves one core and enters the other (the water already passes there), and gap places, where the outlines come close, narrowest first and at least `spacingM` apart. Each place carries a point, its length and the barriers on it; within a pair, fewest barriers first, then stream before gap, then narrowest.
+- Hand-checked (`test/cores.test.mjs`): two cores across a 200 m gap with teeth at 60 m and 100 m and a stream between them give three places in the order stream, 60 m, 100 m when a road runs the whole gap, and the 100 m gap first when the road stops short of it.
+- On the Mad River at Moretown (data not in this repository): 33 pairs of the State's habitat blocks come within 150 m of each other, with 101 places between them: 12 where a stream passes, 89 narrow gaps. 34 places cross no mapped road, and 12 of the 33 pairs have at least one such place. 15 places are on a state highway.
+
 ## dfm-core 0.4.11: joins between cores, the few short links that matter most
 
 - New: `coreJoins(input, options)` (`dfm-core-joins-0.1.0`; rules CJ1 to CJ4 in `src/cores.mjs`). Cores start in the groups the backbone already joins. For every two cores within `maxLinkM` the narrowest gap between their outlines is listed with the barriers a link across it would cross. A link is proposed only where it joins two groups, fewest barriers crossed first, then narrowest. A barrier that blocks is never crossed.
