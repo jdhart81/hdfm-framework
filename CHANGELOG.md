@@ -1,5 +1,9 @@
 # Releases
 
+## dfm-core 0.4.14: coreJoins carries the core account
+
+- `coreJoins` returns `account`, the summary `coreAccount` gives for the same input (corridor inside and between cores, cores reached), so a caller that wants both runs the plan once. Nothing else changes.
+
 ## dfm-core 0.4.13: cores are read inside the landscape, and the Moretown figures corrected
 
 - Changed: `coreJoins` and `crossingPlaces` read cores only inside `input.landscape` when one is given (rule CL1 in `src/cores.mjs`). Before, a core that ran past the area the roads and streams cover could give a gap or a place out there, reported as crossing no road only because no road was given there.
