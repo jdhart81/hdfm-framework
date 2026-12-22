@@ -134,3 +134,48 @@ test('CJ1, CJ3 cores that touch are one group; fewest barriers first; a barrier 
   assert.match(r.limitations.join(' '), /the best crossing may be elsewhere along the same boundary/);
   assert.deepEqual(coreJoins({...withWidth, cores: [far, east, west], barriers: [lane()]}, {maxLinkM: 400}).gaps, r.gaps);
 });
+
+// ---- crossingPlaces (CP1 to CP4)
+import {crossingPlaces, CROSSING_PLACES_VERSION} from '../src/index.mjs';
+const poly = (id, ...pts) => ({type: 'Feature', properties: {dfm_id: id}, geometry: {type: 'Polygon', coordinates: [[...pts, pts[0]].map(p => at(...p))]}});
+const mAt = ([lon, lat]) => [Math.round(lon / M), Math.round(lat / M)];
+
+test('CP1 to CP3 by hand: a stream place, and gap places narrowest first and spaced apart', () => {
+  // Two cores face each other across a gap that runs north. `left` ends at x = 500. `right`
+  // starts at x = 700 but has two teeth toward left: one reaching x = 560 at y = 400 to 440
+  // (a 60 m gap) and one reaching x = 600 at y = 1000 to 1040 (a 100 m gap). Elsewhere the gap
+  // is 200 m. A stream runs east along y = 700 from inside left to inside right.
+  const left = square('left', 300, 0, 500, 1400);
+  const right = poly('right', [700, 0], [900, 0], [900, 1400], [700, 1400], [700, 1040], [600, 1040], [600, 1000], [700, 1000], [700, 440], [560, 440], [560, 400], [700, 400]);
+  const creek = stream('creek', 1, [400, 700], [450, 700], [550, 700], [650, 700], [750, 700], [800, 700]);
+  const road = {type: 'Feature', properties: {dfm_id: 'valley road'}, geometry: {type: 'LineString', coordinates: [at(530, -100), at(530, 1500)]}};
+  const r = crossingPlaces({streams: [creek], cores: [left, right], barriers: [road]}, {maxGapM: 150, spacingM: 200});
+  assert.equal(r.status, 'ok', r.reasons.join(' '));
+  assert.equal(r.engine, CROSSING_PLACES_VERSION);
+  assert.equal(r.pairs.length, 1);
+  assert.deepEqual(r.pairs[0].cores, ['left', 'right']);
+  const places = r.pairs[0].places;
+  // Every place crosses the valley road once, so the stream place comes first, then the gaps
+  // narrowest first. The stream is outside both cores from its last point in left (450) to
+  // its first in right (750): 300 m, the middle at x = 600.
+  assert.deepEqual(places.map(p => [p.kind, p.gapM, p.crossings]), [['stream', 300, ['valley road']], ['gap', 60, ['valley road']], ['gap', 100, ['valley road']]]);
+  assert.equal(places[0].line, 'creek');
+  assert.deepEqual(mAt(places[0].at), [600, 700]);
+  assert.equal(mAt(places[1].at)[0], 530); // between x = 500 and 560
+  assert.equal(mAt(places[2].at)[0], 550); // between x = 500 and 600
+  assert.deepEqual(r.summary, {cores: 2, pairs: 1, places: 3, streamPlaces: 1, gapPlaces: 2, barriers: 1, placesCrossingNothing: 0, pairsWithAPlaceCrossingNothing: 0});
+  // The 200 m stretches are wider than maxGapM, so they are no place; at 250 m they would be.
+  assert.ok(crossingPlaces({streams: [creek], cores: [left, right]}, {maxGapM: 250, spacingM: 200, perPair: 20}).summary.gapPlaces > 2);
+  // Without barriers no crossings are reported, and a road that stops short of a place leaves it clear.
+  assert.equal('crossings' in crossingPlaces({streams: [creek], cores: [left, right]}).pairs[0].places[0], false);
+  const part = {...road, geometry: {type: 'LineString', coordinates: [at(530, -100), at(530, 800)]}};
+  const clear = crossingPlaces({streams: [creek], cores: [left, right], barriers: [part]}, {maxGapM: 150, spacingM: 200});
+  assert.deepEqual(clear.pairs[0].places.map(p => [p.kind, p.gapM, p.crossings.length]), [['gap', 100, 0], ['stream', 300, 1], ['gap', 60, 1]]);
+  assert.deepEqual({nothing: clear.summary.placesCrossingNothing, pairs: clear.summary.pairsWithAPlaceCrossingNothing}, {nothing: 1, pairs: 1});
+  // perPair, refusals, plain words.
+  assert.equal(crossingPlaces({streams: [creek], cores: [left, right]}, {maxGapM: 150, spacingM: 200, perPair: 1}).pairs[0].places.length, 1);
+  assert.match(crossingPlaces({streams: [creek], cores: [left]}).reasons[0], /Give at least two cores/);
+  assert.match(crossingPlaces({streams: [creek], cores: [left, right]}, {maxGapM: 0}).reasons[0], /maxGapM must be a length from 1 to 5,000 m/);
+  assert.match(r.limitations.join(' '), /Nothing is known here about the culvert or bridge, the traffic, the banks, or who owns the ground/);
+  assert.deepEqual(crossingPlaces({streams: [creek], cores: [right, left], barriers: [road]}, {maxGapM: 150, spacingM: 200}).pairs, r.pairs);
+});

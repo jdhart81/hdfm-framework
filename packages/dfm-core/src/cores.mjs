@@ -32,6 +32,18 @@
 //       proposed. Only the narrowest gap of a pair is tried: where that one is blocked, another
 //       place along the same boundary may still serve, and the result says so.
 //   CJ4 A proposed link is a connector with its own width and source, a straight map line to walk.
+//
+// crossingPlaces: along the boundary two cores share, the places a join could be made.
+//   CP1 A stream place is where a line of the backbone leaves one core and enters the other:
+//       the stretch of the line outside both, its length, its middle, and the barriers on it.
+//       The water already passes there, by a bridge or a culvert.
+//   CP2 A gap place is a narrow place between the two outlines, no wider than options.maxGapM.
+//       Places are taken narrowest first and kept at least options.spacingM apart, so a long
+//       shared boundary gives several places, not one.
+//   CP3 Within a pair, places are ranked fewest barriers crossed first, then a stream place
+//       before a gap place, then narrowest. At most options.perPair are given.
+//   CP4 A place is a point on a map to go and look at. Nothing is known here about the
+//       culvert, the traffic, the banks or who owns the ground.
 
 import * as turf from './turf.mjs';
 import {id, isPoly, areaM2, union, intersect, parts} from './geo.mjs';
@@ -40,6 +52,7 @@ import {canonicalHashSync} from './hash.mjs';
 import {landscapePlan} from './landscape.mjs';
 import {projector} from './branching.mjs';
 import {segmentPair} from './tiein.mjs';
+import {lineParts} from './geo.mjs';
 import {barrierIndex, barrierProblem} from './barriers.mjs';
 
 export const CORES_VERSION = 'dfm-cores-0.1.0';
@@ -247,5 +260,132 @@ export function coreJoins(input, options = {}) {
     };
   } catch (error) {
     return failed(`The joins between cores could not be worked out: ${error?.message ?? error}`);
+  }
+}
+
+export const CROSSING_PLACES_VERSION = 'dfm-crossing-places-0.1.0';
+
+/**
+ * Along the boundary two cores share, the places a join could be made.
+ * @param {object} input - {streams, connectors?, cores, barriers?}
+ * @param {object} [options] - {maxGapM?: widest gap that counts as a place (default 150), spacingM?: least distance between two places of a pair (default 300), perPair?: most places given for a pair (default 5)}
+ * @returns {object} {status, engine, pairs: [{cores, places: [{kind, gapM, crossings?, at, line?}]}], summary, reasons, limitations, inputChecksum}
+ */
+export function crossingPlaces(input, options = {}) {
+  const failed = reason => ({status: 'incomplete', engine: CROSSING_PLACES_VERSION, reasons: [reason], warnings: []});
+  try {
+    const maxGapM = options.maxGapM ?? 150, spacingM = options.spacingM ?? 300, perPair = options.perPair ?? 5;
+    if (!Number.isFinite(maxGapM) || maxGapM < 1 || maxGapM > 5000) return failed('maxGapM must be a length from 1 to 5,000 m.');
+    if (!Number.isFinite(spacingM) || spacingM < 1 || spacingM > 10000) return failed('spacingM must be a length from 1 to 10,000 m.');
+    if (!Number.isInteger(perPair) || perPair < 1 || perPair > 50) return failed('perPair must be a whole number from 1 to 50.');
+    const coresIn = input?.cores;
+    if (!Array.isArray(coresIn) || coresIn.length < 2) return failed('Give at least two cores.');
+    if (coresIn.length > CORE_LIMITS.cores) return failed(`At most ${CORE_LIMITS.cores.toLocaleString('en-US')} cores in one run.`);
+    const seen = new Set();
+    for (const f of coresIn) { const name = f && id(f); if (!name) return failed('Every core needs an id.'); if (!isPoly(f)) return failed(`Core ${name} must be a polygon.`); if (seen.has(name)) return failed(`Two cores share the id ${name}.`); seen.add(name); }
+    const trouble = barrierProblem(input.barriers);
+    if (trouble) return failed(trouble);
+    const lines = [...(input.streams ?? []), ...(input.connectors ?? [])];
+    const all = turf.bbox(turf.featureCollection([...coresIn, ...lines, ...(input.barriers ?? [])]));
+    const map = projector((all[0] + all[2]) / 2, (all[1] + all[3]) / 2);
+    const roads = barrierIndex(input.barriers, map);
+    const inRing = (p, ring) => { let inside = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const [xi, yi] = ring[i], [xj, yj] = ring[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside; } return inside; };
+    const cores = [...coresIn].sort((a, b) => (id(a) < id(b) ? -1 : id(a) > id(b) ? 1 : 0)).map(f => {
+      const polys = parts(f).map(p => p.geometry.coordinates.map(ring => ring.map(map.to)));
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const edges = [];
+      for (const poly of polys) for (const ring of poly) for (let k = 1; k < ring.length; k++) { const a = ring[k - 1], b = ring[k]; edges.push([a, b]); x0 = Math.min(x0, a[0], b[0]); x1 = Math.max(x1, a[0], b[0]); y0 = Math.min(y0, a[1], b[1]); y1 = Math.max(y1, a[1], b[1]); }
+      const box = [x0, y0, x1, y1];
+      const holds = p => p[0] >= x0 && p[0] <= x1 && p[1] >= y0 && p[1] <= y1 && polys.some(poly => inRing(p, poly[0]) && !poly.slice(1).some(h => inRing(p, h)));
+      return {id: id(f), edges, box, holds};
+    });
+    const point = c => map.from(c).map(v => Math.round(v * 1e6) / 1e6);
+    const found = new Map(); // "a|b" -> places
+    const add = (a, b, place) => { const key = a < b ? `${a}|${b}` : `${b}|${a}`; if (!found.has(key)) found.set(key, []); found.get(key).push(place); };
+    const crossedOn = pts => { if (!roads.size) return []; const ids = new Set(); for (let k = 1; k < pts.length; k++) for (const name of roads.crossed(pts[k - 1], pts[k]).ids) ids.add(name); return [...ids].sort(); };
+
+    // CP1: where a line leaves one core and enters another.
+    for (const f of lines) for (const part of lineParts(f)) {
+      const pts = part.map(map.to);
+      const where = pts.map(p => { for (let c = 0; c < cores.length; c++) if (cores[c].holds(p)) return c; return -1; });
+      let last = -1, lastAt = -1;
+      for (let k = 0; k < pts.length; k++) {
+        if (where[k] < 0) continue;
+        if (last >= 0 && where[k] !== last) {
+          const stretch = pts.slice(lastAt, k + 1);
+          let length = 0; for (let i = 1; i < stretch.length; i++) length += Math.hypot(stretch[i][0] - stretch[i - 1][0], stretch[i][1] - stretch[i - 1][1]);
+          // The middle of the stretch, along the line.
+          let run = 0, mid = stretch[0]; for (let i = 1; i < stretch.length; i++) { const step = Math.hypot(stretch[i][0] - stretch[i - 1][0], stretch[i][1] - stretch[i - 1][1]); if (run + step >= length / 2) { const t = step ? (length / 2 - run) / step : 0; mid = [stretch[i - 1][0] + (stretch[i][0] - stretch[i - 1][0]) * t, stretch[i - 1][1] + (stretch[i][1] - stretch[i - 1][1]) * t]; break; } run += step; }
+          add(cores[last].id, cores[where[k]].id, {kind: 'stream', d: length, mid, cross: crossedOn(stretch), line: id(f)});
+        }
+        last = where[k]; lastAt = k;
+      }
+    }
+    // CP2: narrow places between two outlines.
+    for (let i = 0; i < cores.length; i++) for (let j = i + 1; j < cores.length; j++) {
+      const a = cores[i], b = cores[j];
+      if (a.box[0] - b.box[2] > maxGapM || b.box[0] - a.box[2] > maxGapM || a.box[1] - b.box[3] > maxGapM || b.box[1] - a.box[3] > maxGapM) continue;
+      const nearB = b.edges.filter(([r, t]) => !(Math.min(r[0], t[0]) - a.box[2] > maxGapM || a.box[0] - Math.max(r[0], t[0]) > maxGapM || Math.min(r[1], t[1]) - a.box[3] > maxGapM || a.box[1] - Math.max(r[1], t[1]) > maxGapM));
+      const candidates = [];
+      for (const [p, q] of a.edges) {
+        if (Math.min(p[0], q[0]) - b.box[2] > maxGapM || b.box[0] - Math.max(p[0], q[0]) > maxGapM || Math.min(p[1], q[1]) - b.box[3] > maxGapM || b.box[1] - Math.max(p[1], q[1]) > maxGapM) continue;
+        let best = null;
+        for (const [r, t] of nearB) {
+          const reach = best ? best.d : maxGapM;
+          if (Math.min(r[0], t[0]) - Math.max(p[0], q[0]) > reach || Math.min(p[0], q[0]) - Math.max(r[0], t[0]) > reach || Math.min(r[1], t[1]) - Math.max(p[1], q[1]) > reach || Math.min(p[1], q[1]) - Math.max(r[1], t[1]) > reach) continue;
+          const x = segmentPair(p, q, r, t);
+          if (!best || x.d < best.d) best = x;
+        }
+        if (best && best.d <= maxGapM) candidates.push(best);
+      }
+      // And from the other side: a long straight edge of one core faces many edges of the other.
+      const nearA = a.edges.filter(([p, q]) => !(Math.min(p[0], q[0]) - b.box[2] > maxGapM || b.box[0] - Math.max(p[0], q[0]) > maxGapM || Math.min(p[1], q[1]) - b.box[3] > maxGapM || b.box[1] - Math.max(p[1], q[1]) > maxGapM));
+      for (const [r, t] of nearB) {
+        let best = null;
+        for (const [p, q] of nearA) {
+          const reach = best ? best.d : maxGapM;
+          if (Math.min(r[0], t[0]) - Math.max(p[0], q[0]) > reach || Math.min(p[0], q[0]) - Math.max(r[0], t[0]) > reach || Math.min(r[1], t[1]) - Math.max(p[1], q[1]) > reach || Math.min(p[1], q[1]) - Math.max(r[1], t[1]) > reach) continue;
+          const x = segmentPair(p, q, r, t);
+          if (!best || x.d < best.d) best = x;
+        }
+        if (best && best.d <= maxGapM) candidates.push(best);
+      }
+      candidates.sort((x, y) => x.d - y.d || x.p[0] - y.p[0] || x.p[1] - y.p[1] || x.q[0] - y.q[0] || x.q[1] - y.q[1]);
+      const kept = [];
+      for (const c of candidates) {
+        const mid = [(c.p[0] + c.q[0]) / 2, (c.p[1] + c.q[1]) / 2];
+        if (kept.some(k => Math.hypot(k.mid[0] - mid[0], k.mid[1] - mid[1]) < spacingM)) continue;
+        kept.push({kind: 'gap', d: c.d, mid, cross: c.d >= 1 && roads.size ? roads.crossed(c.p, c.q).ids : []});
+        if (kept.length >= perPair * 4) break;
+      }
+      for (const k of kept) add(a.id, b.id, k);
+    }
+    // CP3
+    const pairs = [...found].map(([key, places]) => {
+      // A gap place within spacingM of a stream place of the same pair is the same place.
+      const streams = places.filter(p => p.kind === 'stream');
+      const list = places.filter(p => p.kind === 'stream' || !streams.some(s => Math.hypot(s.mid[0] - p.mid[0], s.mid[1] - p.mid[1]) < spacingM));
+      list.sort((x, y) => x.cross.length - y.cross.length || (x.kind === y.kind ? 0 : x.kind === 'stream' ? -1 : 1) || x.d - y.d || x.mid[0] - y.mid[0] || x.mid[1] - y.mid[1]);
+      return {cores: key.split('|'), places: list.slice(0, perPair).map(p => ({kind: p.kind, gapM: Math.round(p.d), ...(roads.size ? {crossings: p.cross} : {}), at: point(p.mid), ...(p.line ? {line: p.line} : {})}))};
+    }).sort((x, y) => (x.cores.join('|') < y.cores.join('|') ? -1 : 1));
+    const every = pairs.flatMap(p => p.places);
+    return {
+      status: 'ok',
+      engine: CROSSING_PLACES_VERSION,
+      pairs,
+      summary: {
+        cores: cores.length, pairs: pairs.length, places: every.length,
+        streamPlaces: every.filter(p => p.kind === 'stream').length, gapPlaces: every.filter(p => p.kind === 'gap').length,
+        ...(roads.size ? {barriers: roads.size, placesCrossingNothing: every.filter(p => !p.crossings.length).length, pairsWithAPlaceCrossingNothing: pairs.filter(p => p.places.some(x => !x.crossings.length)).length} : {}),
+      },
+      reasons: [],
+      warnings: [],
+      limitations: [
+        'A place is a point on a map to go and look at. A stream place is where a mapped stream passes from one core to the next; a gap place is where the two outlines come close. Nothing is known here about the culvert or bridge, the traffic, the banks, or who owns the ground.',
+        'Places are found from outlines and centre lines. Nothing is claimed for how any species moves.',
+      ],
+      inputChecksum: canonicalHashSync({input, options: {maxGapM, spacingM, perPair}, engine: CROSSING_PLACES_VERSION}),
+    };
+  } catch (error) {
+    return failed(`The crossing places could not be worked out: ${error?.message ?? error}`);
   }
 }
