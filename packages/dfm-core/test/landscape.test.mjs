@@ -225,3 +225,22 @@ test('LS11 areaOnly: the same areas as a full row, no branches worked out, and n
   assert.match(landscapePlan(input, {areaOnly: ['nowhere']}).reasons[0], /areaOnly must name parcels of this input/);
   assert.match(landscapePlan(input, {areaOnly: 'A'}).reasons[0], /areaOnly must name parcels of this input/);
 });
+
+test('LS5, LS7 a change that cuts nothing off: a headwater branch switched off on the one parcel it crosses', () => {
+  // V is a headwater: nothing hangs upstream of it. Parcel B (x 150..350, y 100..400) holds
+  // V's corridor from y = 100 up to its round end. Switching V off there removes that corridor
+  // and cuts off nothing; V's lowest 100 m stays joined to the trunk.
+  const before = landscapePlan(input), after = landscapePlan(input, {changes: [{parcel: 'B', branch: 'V'}]});
+  assert.equal(after.status, 'ok', after.reasons.join(' '));
+  assert.equal(after.summary.cutOffHa, 0);
+  // By hand: V's corridor is 80 m wide from y = 100 to y = 300 (1.6 ha) plus its round end, a
+  // half disc of radius 40 m (0.25 ha): about 1.85 ha removed.
+  close(after.summary.removedHa, 1.85, 0.03, 'removed on B');
+  close(after.summary.joinedHa, before.summary.planHa - after.summary.removedHa, 0.002, 'joined = plan - removed');
+  assert.equal(after.branches.find(b => b.id === 'V').state, 'part');
+  assert.ok(after.branches.filter(b => b.id !== 'V').every(b => b.state === 'joined'));
+  const row = after.parcels.find(p => p.id === 'B');
+  close(row.planHa, 1.85, 0.03, 'the plan asks 1.85 ha of B');
+  assert.equal(row.corridorHa, 0, 'nothing of the plan is kept on B');
+  assert.deepEqual(row.cuts, {branches: 0, ha: 0});
+});
