@@ -183,8 +183,10 @@ export function landscapePlan(input, options = {}) {
     // (BX3) goes to the general clipper as before.
     const rectangle = rectangleOf(landscape);
     const insideRectangle = b => rectangle && b[0] > rectangle[0] && b[1] > rectangle[1] && b[2] < rectangle[2] && b[3] < rectangle[3];
-    const inLandscapeOf = (f, b = turf.bbox(f)) => {
+    // Nothing in, nothing out: a change that cuts nothing off has no cut-off shape to measure.
+    const inLandscapeOf = (f, box) => {
       if (!f) return null;
+      const b = box ?? turf.bbox(f);
       if (insideRectangle(b)) return f;
       if (rectangle) { const cut = insideBox(f, rectangle); if (cut !== undefined) return cut; }
       return within(f, landscape);

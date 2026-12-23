@@ -1,5 +1,10 @@
 # Releases
 
+## dfm-core 0.4.15: a change that cuts nothing off no longer fails the landscape plan
+
+- Fixed: `landscapePlan` with an owner's change failed with "Cannot read properties of null (reading 'bbox')" when the change cut nothing off upstream: a headwater branch switched off on a parcel, or any change with no branch hanging above it. The fault came in with 0.4.6, which worked out the cut-off ground locally and measured an empty shape. A change that does cut branches off was not affected, which is the only case the tests had.
+- Hand-checked (`test/landscape.test.mjs`): the headwater V switched off on the one parcel it crosses removes 1.85 ha there (80 m by 200 m and a half-disc end), cuts off nothing, and joined = plan - removed.
+
 ## dfm-core 0.4.14: coreJoins carries the core account
 
 - `coreJoins` returns `account`, the summary `coreAccount` gives for the same input (corridor inside and between cores, cores reached), so a caller that wants both runs the plan once. Nothing else changes.
