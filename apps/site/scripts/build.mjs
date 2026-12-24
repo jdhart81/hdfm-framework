@@ -104,6 +104,7 @@ await writeFile(path.join(dist, 'llms.txt'), [
   '',
   `- [The method](${config.origin}/): what the corridor check and the old-growth spine do, and what they do not establish`,
   `- [How the system works](${config.origin}/system/): the method as five layers (atlas, design, commit, pay, prove), which of them run today and which are still a design, shown on a fictional watershed`,
+  `- [The landscape plan](${config.origin}/landscape/): the corridor plan drawn over a whole fictional watershed before anyone joins, with second ways round the stream network and a tie for a patch off the plan, run in the browser by dfm-core`,
   `- [Why a spine](${config.origin}/why/): the working thesis for retaining 20 to 30 percent of a landscape as connected corridors, the evidence for each part, the open questions and a break-even calculator; a thesis, not a field result`,
   `- [The method in detail](${config.origin}/method/): the five steps of the corridor check, the rules for prairie and flat country, and how plantations and introduced species are kept from counting as old growth`,
   `- [Data format](${config.origin}/data-format/): the Landscape Package v1, one JSON file of WGS84 GeoJSON layers with the minimum corridor width and a source record per layer`,

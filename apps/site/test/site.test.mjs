@@ -42,7 +42,7 @@ test('every internal link and asset resolves to a built file', async () => {
 
 // Pages work without JavaScript. Four pages add first-party modules: the home page's globe, the
 // Design Studio, the system tour and the break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
-const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js']};
+const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js']};
 const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
@@ -79,7 +79,7 @@ test('the map illustration is labelled for screen readers and marked as not a re
 
 test('sitemap lists the public pages', async () => {
   const xml = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
-  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
+  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/landscape/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
   assert.doesNotMatch(xml, /404/);
 });
 
@@ -420,7 +420,7 @@ test('the studio page says what it is: a fictional example, the real engine, and
 });
 
 test('every element id the page scripts look up exists on their page', async () => {
-  for (const [page, file, prefix] of [['index.html', 'globe.js', ''], ['index.html', 'zoom.js', ''], ['studio/index.html', 'studio.js', ''], ['why/index.html', 'explorer.js', ''], ['system/index.html', 'tour.js', '']]) {
+  for (const [page, file, prefix] of [['index.html', 'globe.js', ''], ['index.html', 'zoom.js', ''], ['studio/index.html', 'studio.js', ''], ['why/index.html', 'explorer.js', ''], ['system/index.html', 'tour.js', ''], ['landscape/index.html', 'landscape.js', '']]) {
     for (const [, id] of (await readFile(path.join(dist, 'js', file), 'utf8')).matchAll(/getElementById\('([\w-]+)'\)/g)) assert.match(html[page], new RegExp(`\\sid="${id}"`), `${file}: #${id}`);
     const js = await readFile(path.join(dist, 'js', file), 'utf8');
     for (const [, id] of js.matchAll(/\$\('([\w-]+)'\)/g)) assert.match(html[page], new RegExp(`\\sid="${prefix}${id}"`), `${file}: #${id}`);
@@ -1170,4 +1170,33 @@ test('the design pages say in plain words what is on the screen before any contr
   for (const term of ['core areas', 'corridors', 'spine']) assert.match(studio, new RegExp(`<strong>${term}</strong>`));
   assert.match(open, /<strong>No such file\?<\/strong> Most people do not have one\./);
   assert.ok(open.includes('href="https://vergecommon.com/try"'));
+});
+
+test('LP1 to LP4: the landscape page prints what the engine returns on its fictional watershed', async () => {
+  const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
+  const {landscapeDemo, landscapeFigures, PATCH} = await import(path.join(siteRoot, 'src', 'js', 'landscape-engine.js'));
+  const demo = landscapeDemo(engine);
+  for (const r of [demo.plan, demo.loops, demo.tie]) assert.equal(r.status, 'ok', r.reasons?.join(' '));
+  // LP1: the fixture's twelve stream lines and nine woodlots, no ridge links
+  assert.equal(demo.plan.summary.branches, 12);
+  assert.equal(demo.plan.parcels.length, 9);
+  // LP2: second ways stop inside the band and leave fewer single ways out
+  const n = landscapeFigures(demo);
+  assert.ok(n.planPct < 20 && n.pctAfter >= 20 && n.pctAfter <= 30, `${n.planPct} -> ${n.pctAfter}`);
+  assert.equal(n.singleBefore, 12);
+  assert.ok(n.singleAfter < n.singleBefore && n.exposureAfter < n.exposureBefore);
+  assert.equal(demo.loops.links.length, n.links);
+  // LP3: one 300 m square (60 fixture units of 5 m), off the plan, tied in with a second way out
+  assert.equal(PATCH.side, 60);
+  assert.equal(n.patchHa, 9);
+  assert.equal(n.patchState, 'tied');
+  assert.ok(n.tieM > 0 && n.secondM > n.tieM);
+  assert.deepEqual(demo.tie.links.map(f => f.properties.purpose).sort(), ['second way', 'tie'].sort());
+  // LP4: the page holds no typed-in figure for these, and says what the drawing is not
+  const h = html['landscape/index.html'];
+  for (const id of ['l-map', 'l-plan', 'l-weak', 'l-loops', 'l-tie', 'l-status', 'l-facts', 'l-show-loops', 'l-show-tie', 'l-show-woodlots']) assert.match(h, new RegExp(`\\sid="${id}"`), id);
+  assert.match(h, /<dd id="l-plan"><\/dd>/);
+  assert.match(h, /A fictional watershed, not a real place\. The corridor widths are test values/);
+  assert.match(h, /not evidence that any species moves along it/);
+  assert.match(html['system/index.html'], /href="\/landscape\/"/);
 });
