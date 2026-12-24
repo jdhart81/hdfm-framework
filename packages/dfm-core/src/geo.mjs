@@ -15,19 +15,35 @@ export const isLine = f => f?.geometry && ['LineString', 'MultiLineString'].incl
 export const id = f => String(f?.properties?.dfm_id ?? '');
 
 // Polygon clipping can fail on near-coincident edges (e.g. habitat drawn exactly to a road
-// edge). Each operation retries once on a 1e-8 degree grid (about 1 mm), which removes the
-// near-coincidence without changing any width or area materially.
-const snap = f => turf.truncate(f, {precision: 8, coordinates: 2});
+// edge, or the rounded ends of many corridors meeting at one stream junction). Each operation
+// retries on a grid: 1e-8 degree (about 1 mm), then 1e-7 (about 1 cm). Neither changes any
+// width or area materially.
+const snap = precision => f => turf.truncate(f, {precision, coordinates: 2});
 export function robust(op, features) {
   try { return op(fc(features)); } catch (first) {
-    try { return op(fc(features.map(snap))); } catch { throw first; }
+    for (const precision of [8, 7]) {
+      try { return op(fc(features.map(snap(precision)))); } catch { /* try the next grid */ }
+    }
+    throw first;
+  }
+}
+// GU1: a union of many polygons that fails in one pass is made by halves: each half is united
+// (by halves again if it fails), then the two results. The result covers the same ground: a
+// union does not depend on the order it is made in. A single pair that still fails throws.
+export function unionByHalves(features, one = list => robust(turf.union, list)) {
+  if (features.length === 1) return features[0];
+  try { return one(features); } catch (first) {
+    if (features.length === 2) throw first;
+    const h = Math.ceil(features.length / 2);
+    const pair = [unionByHalves(features.slice(0, h), one), unionByHalves(features.slice(h), one)].filter(Boolean);
+    return pair.length === 2 ? one(pair) : pair[0] ?? null;
   }
 }
 export function union(features) {
   const polys = features.filter(f => isPoly(f));
   if (!polys.length) return null;
   if (polys.length === 1) return turf.feature(structuredClone(polys[0].geometry));
-  return robust(turf.union, polys.map(f => turf.feature(f.geometry)));
+  return unionByHalves(polys.map(f => turf.feature(f.geometry)));
 }
 export const intersect = (a, b) => (a && b ? robust(turf.intersect, [a, b]) : null);
 export const difference = (a, b) => (a && b ? robust(turf.difference, [a, b]) : a);

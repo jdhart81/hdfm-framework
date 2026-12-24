@@ -155,3 +155,31 @@ test('LD7, LD8 a proposal to walk, said plainly; the same input gives the same r
   assert.equal(wide.links[0].properties.width_source, 'County guidance');
   assert.ok(wide.after.planHa > a.after.planHa);
 });
+
+test('LD5b candidates drafted in batches give the same design as one draft', () => {
+  const whole = loopDesign(two);
+  assert.equal(whole.status, 'ok');
+  assert.ok(whole.counted.candidates > 1, 'more than one candidate, so batches of one differ from one draft');
+  // the options are part of the input checksum, so that alone differs
+  const but = r => ({...r, inputChecksum: null});
+  assert.deepEqual(but(loopDesign(two, {_draftBatch: 1})), but(whole));
+  assert.deepEqual(but(loopDesign(two, {_draftBatch: 2})), but(whole));
+});
+
+test('GU1 a union that fails in one pass is made by halves and covers the same ground', async () => {
+  const {unionByHalves, union, areaM2} = await import('../src/geo.mjs');
+  const turf = await import('../src/turf.mjs');
+  const sq = (x0, x1) => rect(x0, 0, x1, 200);
+  // three 200 m squares side by side, each overlapping the next by 100 m: together one 400 m by 200 m rectangle
+  const three = [sq(0, 200), sq(100, 300), sq(200, 400)].map(f => turf.feature(f.geometry));
+  const calls = [];
+  const failsOverTwo = list => { calls.push(list.length); if (list.length > 2) throw new Error('Unable to complete output ring'); return turf.union(turf.featureCollection(list)); };
+  const made = unionByHalves(three, failsOverTwo);
+  assert.deepEqual(calls, [3, 2, 2], 'one failed pass, then the first two, then that result with the third');
+  close(areaM2(made), areaM2(rect(0, 0, 400, 200)), 1, 'the 400 m by 200 m rectangle');
+  close(areaM2(made), areaM2(union(three)), 1, 'the same as the union in one pass');
+  assert.deepEqual(turf.bbox(made).map(v => Math.round(v / M)), [0, 0, 400, 200]);
+  // a pair that fails still fails: nothing is guessed
+  assert.throws(() => unionByHalves(three.slice(0, 2), () => { throw new Error('no'); }), /no/);
+  assert.equal(unionByHalves([three[0]], failsOverTwo), three[0]);
+});

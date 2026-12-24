@@ -1,5 +1,14 @@
 # Releases
 
+## dfm-core 0.4.16: a whole watershed runs
+
+Found on the first whole watershed run (the Mad River, Vermont: 372 km2, 1,152 stream lines). Two faults, neither a change to any rule or result on smaller ground.
+
+- **The landscape plan failed** with "Unable to complete output ring": uniting 1,152 corridors in one pass hit a known weakness of polygon clipping where many rounded corridor ends meet. A union that fails in one pass is now made by halves (rule GU1 in `src/geo.mjs`), and each operation retries on a 1 cm grid after the 1 mm grid. The result covers the same ground; a pair that still fails still fails.
+- **The loop design refused** with "Use at most 2000 features": it drafted every candidate link in one draft. Candidates are now drafted in batches of 1,500 (rule LD5b); a candidate's corridor depends on that candidate alone, and a test shows batches give the same design.
+
+On that watershed (test widths, development machine): the plan is 9,081 of 37,205 ha, 24.4%, in 23 s; the loop design with 634 public road lines takes it to 25.0% with 138 links (35.4 km), none across a public road, in 26 s.
+
 ## dfm-core 0.4.15: a change that cuts nothing off no longer fails the landscape plan
 
 - Fixed: `landscapePlan` with an owner's change failed with "Cannot read properties of null (reading 'bbox')" when the change cut nothing off upstream: a headwater branch switched off on a parcel, or any change with no branch hanging above it. The fault came in with 0.4.6, which worked out the cut-off ground locally and measured an empty shape. A change that does cut branches off was not affected, which is the only case the tests had.

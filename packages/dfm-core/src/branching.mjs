@@ -50,7 +50,7 @@ import {landscapePlan, LANDSCAPE_SHARE_BAND} from './landscape.mjs';
 import {barrierIndex, barrierProblem} from './barriers.mjs';
 
 export const BRANCHING_VERSION = 'dfm-branching-0.1.0';
-export const BRANCHING_LIMITS = Object.freeze({links: 400, candidatesPerTip: 6});
+export const BRANCHING_LIMITS = Object.freeze({links: 400, candidatesPerTip: 6, draftBatch: 1500});
 const LINK_PREFIX = 'loop-link-';
 
 const fail = (reasons, warnings = []) => ({status: 'incomplete', engine: BRANCHING_VERSION, reasons: [].concat(reasons), warnings});
@@ -193,9 +193,16 @@ export function loopDesign(given, options = {}) {
       geometry: {type: 'LineString', coordinates: [map.from(c.a), map.from(c.point)].map(([x, y]) => [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6])},
     });
     if (usable.length) {
-      const drafted = deriveSpine({streams: [], connectors: usable.map((c, k) => featureOf(c, `candidate-${k}`)), water: input.water ?? [], params: input.params});
-      if (drafted.status !== 'ok') return {...fail(drafted.reasons, drafted.warnings), engine: BRANCHING_VERSION};
-      const shapes = new Map(drafted.features.map(f => [String(f.properties.source_id), f]));
+      // LD5b: a whole watershed has more candidates than one draft takes (the engine's feature
+      // limit), so they are drafted in batches. A candidate's corridor depends on that candidate
+      // alone, so the batches give the same shapes as one draft would.
+      const batch = Math.max(1, Math.floor(options._draftBatch ?? BRANCHING_LIMITS.draftBatch));
+      const shapes = new Map();
+      for (let at = 0; at < usable.length; at += batch) {
+        const drafted = deriveSpine({streams: [], connectors: usable.slice(at, at + batch).map((c, k) => featureOf(c, `candidate-${at + k}`)), water: input.water ?? [], params: input.params});
+        if (drafted.status !== 'ok') return {...fail(drafted.reasons, drafted.warnings), engine: BRANCHING_VERSION};
+        for (const f of drafted.features) shapes.set(String(f.properties.source_id), f);
+      }
       usable.forEach((c, k) => { c.shape = shapes.get(`candidate-${k}`); c.box = turf.bbox(c.shape); });
     }
     // The landscape, as landscapePlan takes it (LS2).
