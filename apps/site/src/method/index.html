@@ -68,4 +68,41 @@ nav: method
 <p class="lede">A pass establishes that mapped corridors stay connected at the minimum width. It does not establish that wildlife moves, that genes flow, or that a stand is old growth.</p>
 <p><a href="/#limits">Read the limits in full</a>, or <a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/RESEARCH_STATUS.md">see what is and is not established</a>.</p>
 </section>
+<section id="check">
+<h2>One question, asked before every harvest</h2>
+<p class="lede">Do the core areas stay linked by retained forest at least the minimum width, before and after the planned treatment units?</p>
+<div class="states">
+<div class="state pass"><h3>Pass <span>links hold</span></h3><p>Every core area linked today is still linked after the plan, and no unit enters a corridor without a recorded light-treatment permission.</p></div>
+<div class="state fail"><h3>Fail <span>a link breaks</span></h3><p>A unit cuts a corridor, narrows it below the minimum width, clears a core, or enters retained forest unpermitted. The check names each unit responsible and maps the lost corridor.</p></div>
+<div class="state incomplete"><h3>Incomplete <span>inputs missing</span></h3><p>A layer is missing, a geometry is wrong, or no source is recorded for the minimum width. The check never reports a pass it could not establish.</p></div>
+</div>
+<p><a class="button" href="/method/#how">How the check works, step by step</a></p>
+</section>
+
+<section id="use">
+<h2>Four ways to run the check</h2>
+<p class="lede">Try the method in the <a href="/studio/">Design Studio</a> first. When you are ready for your own land, the same engine runs in each of these.</p>
+<div class="routes">
+<div><h3>In a VergeCommon co-op</h3><p>VergeCommon's woodland projects run this check. Stewards review the corridor layers and the old-growth spine, every member's harvest plan is checked before it can be reviewed, and a plan that breaks a link needs a recorded member vote. VergeCommon's woodland page says whether they are open yet.</p><p><a href="{{vergecommon-woodland}}">See woodland projects in VergeCommon</a></p></div>
+<div><h3>In the mapping workspace</h3><p>Draw or import roads, streams, cores, crossings and treatment units, run the check, and download a Landscape Package to share with your co-op or forester.</p><p><a href="https://github.com/jdhart81/hdfm-framework/tree/main/web">Run the workspace</a></p></div>
+<div><h3>In your own software</h3><p>The check is a small JavaScript package with no server or storage. Give it GeoJSON; get back pass, fail or incomplete with reasons.</p><p><a href="/data-format/">Read the data format</a></p></div>
+<div><h3>From an AI agent</h3><p>A local server lets an assistant run the check and the spine analyses on your own machine, read-only, with fictional examples to try first. It is an experimental release.</p><p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/packages/dfm-mcp/README.md">Set up the agent server</a></p></div>
+</div>
+</section>
+
+<section id="research">
+<div class="split">
+<div>
+<h2>Built in the open</h2>
+<p>The method, the code and the research toolkit are on GitHub under the MIT license. The research toolkit explores dendritic network theory and is marked experimental; the corridor check does not depend on it.</p>
+<p><a href="https://github.com/jdhart81/hdfm-framework">Read the source</a> or <a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/RESEARCH_STATUS.md">see what is and is not established</a>.</p>
+</div>
+<div>
+<h2>Help us find where it is wrong</h2>
+<p>Foresters, ecologists and developers: test the check on a woodlot you know, review the method, or take an issue. Reports of a wrong answer are the most useful contribution there is.</p>
+<p>Ecologists and geneticists: the check measures structure, not movement. Help us test whether genes flow along a spine, using the <a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/RESEARCH_STATUS.md#genetic-connectivity-the-open-question">field plan in our research status</a>.</p>
+<p><a href="https://github.com/jdhart81/hdfm-framework/issues">Open an issue</a> or <a href="https://github.com/jdhart81/hdfm-framework/blob/main/CONTRIBUTING.md">read the contributing guide</a>.</p>
+</div>
+</div>
+</section>
 </main>
