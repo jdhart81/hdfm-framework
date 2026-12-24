@@ -1215,7 +1215,7 @@ test('the mapping service page: prices, a request by email, a real draft shown f
   assert.equal(h.match(/href="mailto:justin@viridisconservation\.com\?subject=Corridor%20map%3A%20free%20fit%20check"/g).length, 2);
   assert.doesNotMatch(h, /<form|stripe|payment link/i);
   // the example is real ground, public layers only, and is called a draft
-  assert.match(h, /This example is shown as a draft\. Its corridor widths are test values, not yet set for this landscape, and nothing on it has been walked\./);
+  assert.match(h, /This example is shown as a draft\. Its corridor widths are our standard starting widths for temperate forest \(<a href="https:\/\/github\.com\/jdhart81\/hdfm-framework\/blob\/main\/docs\/CORRIDOR_WIDTHS\.md">version 1<\/a>\), a floor not yet set for this landscape by a reviewer, and nothing on it has been walked\./);
   assert.match(h, /carries no parcel lines: it asks nothing of any landowner/);
   assert.match(h, /not evidence that any species moves along these lines/);
   // Owner decision, 24 December 2026: Viridis is the reviewer; a client may commission a cross-check.
@@ -1378,9 +1378,11 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
     assert.equal((h.match(/<dt>/g) ?? []).length, 4);
     for (const [n] of d.facts) assert.ok(h.includes(`<dt>${n}</dt>`), n);
     // DS2: status and standing, and never a claim of review
-    assert.ok(h.includes('<span class="chip">Draft on test widths</span> Not yet reviewed or signed.'));
+    // Owner decision, 24 December 2026: standard widths version 1 adopted for temperate forest only
+    // (docs/CORRIDOR_WIDTHS.md). The forest design uses them; the prairie design stays on test widths.
+    assert.ok(h.includes(`<span class="chip">${d.slug === 'mad-river' ? 'Draft on standard widths, version 1' : 'Draft on test widths'}</span> Not yet reviewed or signed.`));
     assert.doesNotMatch(h, /Reviewed for Viridis Conservation by/);
-    assert.match(h, /The corridor widths are test values, not yet set for this landscape\./);
+    assert.match(h, d.slug === 'mad-river' ? /The corridor widths are Viridis standard widths, version 1: a floor drawn from published guidance, not yet set for this landscape by a reviewer\.<\/li>\n<li>At these widths a corridor is mostly edge\./ : /The corridor widths are test values, not yet set for this landscape\./);
     assert.match(h, /not evidence that any species moves along these lines/);
     // DS3: says whose design it is; no parcel or owner detail; no price and no form
     assert.ok(h.includes('A Viridis example, built only from public layers. No client and no landowner data.'));

@@ -3,7 +3,7 @@
   "order": 1,
   "title": "Mad River watershed, Vermont",
   "kind": "Forested mountain watershed",
-  "status": "Draft on test widths",
+  "status": "Draft on standard widths, version 1",
   "sharing": "A Viridis example, built only from public layers. No client and no landowner data.",
   "lede": "The Mad River watershed, 37,205 hectares of forested mountain country. Green is the corridor plan along all 1,152 mapped stream lines; gold marks the short links that give the network second ways round.",
   "box": [-72.945, 44.02, -72.685, 44.31],
@@ -28,7 +28,8 @@
     "The links add 35 km and cross no public road. With them the plan covers 25.0 percent, and the lines with only one way out fall from 1,152 to 498."
   ],
   "limits": [
-    "The corridor widths are test values, not yet set for this landscape.",
+    "The corridor widths are Viridis standard widths, version 1: a floor drawn from published guidance, not yet set for this landscape by a reviewer.",
+    "At these widths a corridor is mostly edge. It is habitat left to grow old and a way through; the forest blocks it joins carry the interior forest.",
     "Nothing on it has been walked.",
     "Forest blocks stand in for old forest: there is no public map of forest age here."
   ],
