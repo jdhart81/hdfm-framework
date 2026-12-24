@@ -1259,3 +1259,28 @@ test('T3-1: the terrain mesh places heights from an image in kilometres, by hand
   assert.match(src, /Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/); assert.match(src, /Math\.min\(1600,/);
   assert.match(src, /prefers-reduced-motion: reduce/); assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|addEventListener\('wheel'/);
 });
+
+test('UX review, 24 December 2026: the home page shows the real valley early, and the header carries what a first visitor needs', () => {
+  const h = html['index.html'];
+  // the real valley comes straight after the one-minute idea, before the scales and the case
+  assert.ok(h.indexOf('id="new-here"') < h.indexOf('id="valley"') && h.indexOf('id="valley"') < h.indexOf('id="scales"'));
+  const valley = h.slice(h.indexOf('<section id="valley"'), h.indexOf('<section id="scales">'));
+  assert.match(valley, /The whole Mad River watershed in Vermont, planned from public maps/);
+  assert.ok(valley.includes('href="/mapping/#model"') && valley.includes('href="/landscape/"'));
+  assert.match(valley, /A draft on test corridor widths, built from public layers with no parcel lines\. Nothing on it has been walked\./);
+  assert.match(valley, /<img src="\/img\/mad-river-plan\.jpg" width="1024" height="1592" loading="lazy" alt="[^"]{80,}"/);
+  // the hero says what is being built in under 90 words, and keeps the field-study caveat
+  const lede = h.match(/<p class="lede">(Most old forest is gone[^<]+)<\/p>/)[1];
+  assert.ok(lede.split(/\s+/).length < 90, `${lede.split(/\s+/).length} words`);
+  assert.match(lede, /We plan that network for whole landscapes, one valley at a time\./);
+  assert.match(h, /Whether genes then flow along the spine is a question for field study/);
+  // header: six links, the studio last; reference pages are in the footer of every page
+  for (const [name, page] of Object.entries(html)) {
+    const nav = page.slice(page.indexOf('<nav aria-label="Site">'), page.indexOf('</nav>', page.indexOf('<nav aria-label="Site">')));
+    assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map(m => m[1]), ['/system/', '/why/', '/landscape/', '/mapping/', '/unbroken/', '/studio/'], name);
+    const foot = page.slice(page.indexOf('<footer class="site-foot">'));
+    assert.ok(foot.includes('href="/method/"') && foot.includes('href="/data-format/"'), `${name}: the method and the data format are in the footer`);
+  }
+  assert.match(html['landscape/index.html'], /<a href="\/landscape\/" aria-current="page">Landscape plan<\/a>/);
+  assert.ok(html['landscape/index.html'].includes('href="/mapping/">See a real valley, and the mapping service</a>'));
+});

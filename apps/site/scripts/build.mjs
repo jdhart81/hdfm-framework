@@ -76,7 +76,7 @@ for (const page of await pages()) {
   const nav = k => (meta.nav === k ? ' aria-current="page"' : '');
   const html = (head + body + foot)
     .replaceAll('{{title}}', esc(meta.title)).replaceAll('{{description}}', esc(meta.description)).replaceAll('{{path}}', meta.path)
-    .replaceAll('{{nav-check}}', nav('check')).replaceAll('{{nav-unbroken}}', nav('unbroken')).replaceAll('{{nav-format}}', nav('format')).replaceAll('{{nav-mapping}}', nav('mapping'))
+    .replaceAll('{{nav-check}}', nav('check')).replaceAll('{{nav-unbroken}}', nav('unbroken')).replaceAll('{{nav-format}}', nav('format')).replaceAll('{{nav-mapping}}', nav('mapping')).replaceAll('{{nav-landscape}}', nav('landscape'))
     .replaceAll('{{version}}', VERSION).replaceAll('{{nav-why}}', nav('why')).replaceAll('{{nav-studio}}', nav('studio')).replaceAll('{{nav-system}}', nav('system')).replaceAll('{{nav-method}}', nav('method')).replaceAll('{{scripts}}', scripts(meta.scripts, page))
     .replaceAll('{{vergecommon}}', esc(config.vergecommon))
     .replaceAll('{{vergecommon-woodland}}', esc(vergecommonWoodland)).replaceAll('{{vergecommon-first-woodlot}}', esc(vergecommonWoodland + '#first-woodlot'))
