@@ -42,7 +42,7 @@ test('every internal link and asset resolves to a built file', async () => {
 
 // Pages work without JavaScript. Four pages add first-party modules: the home page's globe, the
 // Design Studio, the system tour and the break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
-const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js', '/js/rotation.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js'], 'mapping/index.html': ['/js/mapping.js']};
+const SCRIPT_PAGES = {'designs/mad-river/index.html': ['/js/design.js'], 'designs/flint-hills/index.html': ['/js/design.js'], 'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js', '/js/rotation.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js'], 'mapping/index.html': ['/js/mapping.js']};
 const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
@@ -79,7 +79,7 @@ test('the map illustration is labelled for screen readers and marked as not a re
 
 test('sitemap lists the public pages', async () => {
   const xml = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
-  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/landscape/', '/mapping/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
+  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/landscape/', '/mapping/', '/method/', '/designs/', '/designs/mad-river/', '/designs/flint-hills/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
   assert.doesNotMatch(xml, /404/);
 });
 
@@ -1317,7 +1317,7 @@ test('landscape agnostic: the mapping service is for any biome and any ground, a
   const any = m.slice(m.indexOf('<section id="anywhere">'), m.indexOf('</section>', m.indexOf('<section id="anywhere">')));
   assert.deepEqual([...any.matchAll(/<h3>([^<]+)<\/h3>/g)].map(x => x[1]), ['Mountains and valleys', 'Prairie, savanna and flat country', 'Coasts, deltas and lake country', 'Dry country with no streams']);
   assert.match(any, /nothing in the method needs a river, or a forest/);
-  assert.match(any, /So far we have mapped one real landscape, the forested mountain watershed above\. The other kinds of ground are run on fictional examples in the engine's tests/);
+  assert.match(any, /So far we have mapped two real landscapes: the forested mountain watershed above and a <a href="\/designs\/flint-hills\/">tallgrass prairie unit in Kansas<\/a>, with the same engine and no rule changed for grass\. Coast, delta and dry country are still run on fictional examples in the engine's tests/);
   assert.match(any, /a plantation is never counted, in any biome/);
   for (const href of ['/method/#terrain', '/method/#biomes', '/method/#native']) assert.ok(any.includes(`href="${href}"`), href);
   assert.ok(m.indexOf('id="model"') < m.indexOf('id="anywhere"') && m.indexOf('id="anywhere"') < m.indexOf('id="get"'));
@@ -1362,4 +1362,73 @@ test('RT1 to RT4: a woodlot worked on rotation around a spine, and the shelter i
   assert.equal([...h.slice(h.indexOf('<section id="sources">')).matchAll(/<li>/g)].length, 13);
   assert.ok(h.indexOf('id="rotation"') < h.indexOf('id="explorer"'));
   assert.ok(html['index.html'].includes('href="/why/#rotation"'));
+});
+
+test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, says where it stands, and can be made into one private file', async () => {
+  const {checkDesign, designPage, designFile, standing} = await import('../scripts/design-page.mjs');
+  const {settingsOf} = await import('../src/js/design.js');
+  const {meshOf} = await import('../src/js/terrain3d.js');
+  const root = path.dirname(dist);
+  const load = async slug => JSON.parse(await readFile(path.join(root, 'designs', `${slug}.json`), 'utf8'));
+  const mad = await load('mad-river'), flint = await load('flint-hills');
+  for (const d of [mad, flint]) {
+    const h = html[`designs/${d.slug}/index.html`];
+    // DP1: complete without script: flat map, four figures, limits, sources
+    assert.match(h, new RegExp(`<img id="valley-flat" src="/img/${d.plan}" width="${d.planSize[0]}" height="${d.planSize[1]}" alt="[^"]{120,}"`));
+    assert.equal((h.match(/<dt>/g) ?? []).length, 4);
+    for (const [n] of d.facts) assert.ok(h.includes(`<dt>${n}</dt>`), n);
+    // DS2: status and standing, and never a claim of review
+    assert.ok(h.includes('<span class="chip">Draft on test widths</span> Not yet reviewed or signed.'));
+    assert.doesNotMatch(h, /Reviewed for Viridis Conservation by/);
+    assert.match(h, /The corridor widths are test values, not yet set for this landscape\./);
+    assert.match(h, /not evidence that any species moves along these lines/);
+    // DS3: says whose design it is; no parcel or owner detail; no price and no form
+    assert.ok(h.includes('A Viridis example, built only from public layers. No client and no landowner data.'));
+    assert.doesNotMatch(h, /\$\d|<form|parcel/i);
+    // the canvas carries what the viewer needs, and the settings read back
+    const data = Object.fromEntries([...h.match(/<canvas id="valley-3d"[^>]+>/)[0].matchAll(/data-(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
+    const set = settingsOf(data);
+    assert.deepEqual(set.box, d.box); assert.equal(set.lift, d.lift); assert.equal(set.heights, `/img/${d.heights}`);
+    for (const f of [d.heights, d.plan, d.ground]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
+  }
+  // the prairie page states its own limits, by hand from the run: 364 road crossings, 48 blocks, 3 outlets
+  const f = html['designs/flint-hills/index.html'];
+  for (const text of ['21.3%', '48 of 48', '364', '387', 'three outlets instead of one', 'They are not a map of prairie that has never been plowed', 'prairie kept old still needs fire and grazing', 'drawn twelve times as tall']) assert.ok(f.includes(text), text);
+  // the list: both designs, and the three sharing rules
+  const list = html['designs/index.html'];
+  assert.ok(list.indexOf('/designs/mad-river/') < list.indexOf('/designs/flint-hills/'));
+  assert.deepEqual([...list.slice(list.indexOf('<section id="sharing">')).matchAll(/<h3>([^<]+)<\/h3>/g)].map(m => m[1]), ['Private by default', 'Public only by written agreement', 'Never on a public page']);
+  assert.match(list, /No client commissioned them and no landowner was asked for anything\./);
+  // the mapping page offers it, and every footer links the list
+  assert.match(html['mapping/index.html'], /The design is private by default: we send it as one file that opens in any browser and loads nothing from the internet\. If you agree in writing, it also gets <a href="\/designs\/">a public page like these<\/a>, with no parcel lines and no owners' names\./);
+  for (const [name, page] of Object.entries(html)) assert.ok(page.slice(page.indexOf('<footer class="site-foot">')).includes('<a href="/designs/">Designs</a>'), name);
+  // DS1: a bad descriptor is refused, each for its own reason
+  assert.throws(() => checkDesign({...mad, slug: 'Mad River'}), /slug/);
+  assert.throws(() => checkDesign({...mad, box: [1, 2, 0, 3]}), /box/);
+  assert.throws(() => checkDesign({...mad, facts: mad.facts.slice(0, 3)}), /four figures/);
+  assert.throws(() => checkDesign({...mad, limits: []}), /limit/);
+  assert.throws(() => checkDesign({...mad, review: {by: 'A Person'}}), /ISO date/);
+  assert.throws(() => settingsOf({box: '1,2,3', lift: '2'}), /box/);
+  assert.throws(() => settingsOf({box: '0,0,1,1', lift: '99'}), /lift/);
+  // DS2: a review is stated only when the descriptor carries it (fictional reviewer)
+  assert.equal(standing(mad), 'Not yet reviewed or signed.');
+  assert.equal(standing({...mad, review: {by: 'Example Reviewer', date: '2027-01-15'}}), 'Reviewed for Viridis Conservation by Example Reviewer, 2027-01-15.');
+  assert.ok(designPage(mad).meta.path === '/designs/mad-river/');
+  // DS4: the single file holds its images and script, names no address, and refuses anything else
+  const px = 'data:image/png;base64,AAAA', jp = 'data:image/jpeg;base64,AAAA';
+  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp};
+  const file = designFile(mad, {images, script: 'console.log(1)', preparedFor: 'Example Land Trust (fictional)'});
+  assert.match(file, /Prepared for Example Land Trust \(fictional\)\. A private copy\. This file holds the whole design and loads nothing from the internet/);
+  assert.match(file, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">/);
+  assert.match(file, /<meta name="robots" content="noindex">/);
+  assert.doesNotMatch(file.replace('dendriticforest.com', ''), /https?:\/\/|src="\/|href="/);
+  assert.throws(() => designFile(mad, {images: {...images, [mad.plan]: '/img/x.jpg'}, script: ''}), /data: address/);
+  assert.throws(() => designFile(mad, {images, script: 'fetch("x")'}), /must not import, fetch/);
+  // T3-4 by hand: a 2 by 2 grid of 100 m, 100 m, 100 m and 150 m. From the sea at lift 10 the low
+  // corner stands 1 km up; from the lowest point it stands at 0 and the high corner at 0.5 km.
+  const grid = {width: 2, height: 2, data: new Uint8ClampedArray([19, 136, 0, 255, 19, 136, 0, 255, 19, 136, 0, 255, 29, 76, 0, 255])};
+  const sea = meshOf(grid, [0, 0, 1, 1], {step: 1, lift: 10}), low = meshOf(grid, [0, 0, 1, 1], {step: 1, lift: 10, datum: 'low'});
+  assert.deepEqual([sea.pos[1], sea.pos[10]].map(v => +v.toFixed(6)), [1, 1.5]);
+  assert.deepEqual([low.pos[1], low.pos[10]].map(v => +v.toFixed(6)), [0, 0.5]);
+  assert.equal(low.lowM, 100); assert.equal(low.highM, 150);
 });

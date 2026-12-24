@@ -1,0 +1,38 @@
+{
+  "slug": "flint-hills",
+  "order": 2,
+  "title": "Diamond Creek and the Cottonwood River, Kansas",
+  "kind": "Tallgrass prairie",
+  "status": "Draft on test widths",
+  "sharing": "A Viridis example, built only from public layers. No client and no landowner data.",
+  "lede": "A 63,870 hectare unit of the Flint Hills, three quarters of it grassland, around Tallgrass Prairie National Preserve. Green is the corridor plan along all 838 mapped stream lines; gold marks the short links that give the network second ways round.",
+  "box": [-96.915, 38.292, -96.472, 38.678],
+  "lift": 12,
+  "datum": "low",
+  "heights": "flint-hills-heights.png",
+  "plan": "flint-hills-plan.jpg",
+  "ground": "flint-hills-ground.jpg",
+  "planSize": [1024, 1139],
+  "alt": "A shaded relief map of a prairie watershed unit in the Kansas Flint Hills with a green corridor drawn along every stream, short gold links between neighbouring branches, and a grid of section roads in grey.",
+  "label": "A 3D model of a prairie watershed unit in the Kansas Flint Hills. Low rolling hills are cut by many small draws that gather into a river crossing the south of the unit. A green corridor follows every stream, with short gold links between branches.",
+  "heightNote": "the ground rises only 131 m, so heights are measured from the lowest point and drawn twelve times as tall as they are",
+  "facts": [
+    ["21.3%", "of the unit is in the corridor plan along its streams, inside the 20 to 30 percent the method aims for"],
+    ["48 of 48", "grassland blocks of 100 hectares or more are touched by the plan"],
+    ["364", "places where a public road crosses the stream network: the real breaks"],
+    ["387", "short links that cut the corridor one break could cut off from 678 ha to 19 ha"]
+  ],
+  "shows": [
+    "The same engine and the same rules as the Vermont design, with no change for grass. The spine follows 1,108 km of streams. This unit is a reach of a river, not a closed basin, so the plan has three outlets instead of one.",
+    "Land cover is 75 percent grassland, 15 percent crops and 3 percent forest. Grassland not cut by a public road forms 48 blocks of 100 hectares or more, 43,044 hectares in all. 61 percent of the corridor lies inside them, and about 15 percent is on land already protected.",
+    "The links add 257 km, and 39 of them cross a road. With them the plan covers 25.0 percent, and the lines with only one way out fall from 838 to 6."
+  ],
+  "limits": [
+    "The corridor widths are test values, not yet set for this landscape.",
+    "Nothing on it has been walked.",
+    "Grassland blocks are read from land cover. They are not a map of prairie that has never been plowed, which is what old growth means here.",
+    "The spine follows streams because those are the lines mapped. In tallgrass country a reviewer may put more of it on the uplands, and prairie kept old still needs fire and grazing.",
+    "Every public road is counted as a break, including the quiet gravel roads on section lines. How much those matter is a reviewer's call."
+  ],
+  "sources": "USGS (watershed unit, streams, elevation, protected areas, land cover), US Census Bureau (roads)."
+}

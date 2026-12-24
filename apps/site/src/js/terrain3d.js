@@ -6,13 +6,15 @@
 //       longitude and latitude, and placed in kilometres east, north and up;
 //  T3-2 the canvas never sizes itself: its pixel size follows its container, capped at twice the
 //       layout size and 1,600 pixels;
+//  T3-4 on low ground the page may ask for heights measured from the lowest point (datum 'low'),
+//       so a large lift does not raise the whole mesh; the lowest point then sits at zero;
 //  T3-3 it does nothing until the page asks, stops turning when the reader touches it or asks
 //       for reduced motion, and reports a failure instead of throwing.
 export const HEIGHT_SCALE = 50;
 export const metresOf = (r, g) => (r * 256 + g) / HEIGHT_SCALE;
 
 /** T3-1: the mesh for a grid of heights. `box` is [west, south, east, north]; `step` skips pixels. */
-export function meshOf({data, width, height}, box, {step = 2, lift = 1} = {}) {
+export function meshOf({data, width, height}, box, {step = 2, lift = 1, datum = 'sea'} = {}) {
   const lat0 = (box[1] + box[3]) / 2, kmLon = 111.32 * Math.cos(lat0 * Math.PI / 180), kmLat = 110.95;
   const wKm = (box[2] - box[0]) * kmLon, hKm = (box[3] - box[1]) * kmLat;
   const cols = Math.floor((width - 1) / step) + 1, rows = Math.floor((height - 1) / step) + 1;
@@ -20,12 +22,16 @@ export function meshOf({data, width, height}, box, {step = 2, lift = 1} = {}) {
   const pos = new Float32Array(cols * rows * 3), uv = new Float32Array(cols * rows * 2);
   let low = Infinity, high = -Infinity;
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const i = (Math.min(r * step, height - 1) * width + Math.min(c * step, width - 1)) * 4, m = metresOf(data[i], data[i + 1]);
+    if (m < low) low = m; if (m > high) high = m;
+  }
+  const zero = datum === 'low' ? low : 0;   // T3-4
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
     const x = Math.min(c * step, width - 1), y = Math.min(r * step, height - 1), i = (y * width + x) * 4;
     const m = metresOf(data[i], data[i + 1]);
-    if (m < low) low = m; if (m > high) high = m;
     const k = r * cols + c;
     pos[k * 3] = (x / (width - 1) - 0.5) * wKm;      // east
-    pos[k * 3 + 1] = m / 1000 * lift;                 // up
+    pos[k * 3 + 1] = (m - zero) / 1000 * lift;                 // up
     pos[k * 3 + 2] = (y / (height - 1) - 0.5) * hKm;  // south (image rows run north to south)
     uv[k * 2] = x / (width - 1); uv[k * 2 + 1] = y / (height - 1);
   }
@@ -53,13 +59,13 @@ const loadImage = src => new Promise((resolve, reject) => { const im = new Image
  * Start a viewer on a canvas. `maps` is {name: url}; the first is shown. Returns
  * {show(name), zoom(factor), turn(radians), stop()} or throws if WebGL or an image is missing.
  */
-export async function terrainViewer(canvas, {heights, box, maps, lift = 2, onFirstFrame}) {
+export async function terrainViewer(canvas, {heights, box, maps, lift = 2, datum = 'sea', onFirstFrame}) {
   const gl = canvas.getContext('webgl', {antialias: true, alpha: true});
   if (!gl) throw new Error('This browser cannot draw the 3D model.');
   const [hi, ...images] = await Promise.all([loadImage(heights), ...Object.values(maps).map(loadImage)]);
   const scratch = document.createElement('canvas'); scratch.width = hi.naturalWidth; scratch.height = hi.naturalHeight;
   const ctx = scratch.getContext('2d', {willReadFrequently: true}); ctx.drawImage(hi, 0, 0);
-  const mesh = meshOf(ctx.getImageData(0, 0, scratch.width, scratch.height), box, {step: 2, lift});
+  const mesh = meshOf(ctx.getImageData(0, 0, scratch.width, scratch.height), box, {step: 2, lift, datum});
 
   const shader = (type, text) => { const s = gl.createShader(type); gl.shaderSource(s, text); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
   const prog = gl.createProgram();
@@ -82,7 +88,7 @@ export async function terrainViewer(canvas, {heights, box, maps, lift = 2, onFir
   const um = gl.getUniformLocation(prog, 'm');
 
   const reach = Math.max(mesh.wKm, mesh.hKm);
-  const view = {az: -0.55, el: 0.72, dist: reach * 1.5, auto: !matchMedia('(prefers-reduced-motion: reduce)').matches};
+  const view = {az: -0.55, el: 0.72, dist: Math.max(mesh.wKm * 1.9, mesh.hKm * 1.5), auto: !matchMedia('(prefers-reduced-motion: reduce)').matches};
   let dirty = true, alive = true, first = true, last = 0;
   // T3-2: the pixel size follows the container.
   function fit() {

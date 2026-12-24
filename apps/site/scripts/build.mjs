@@ -4,6 +4,7 @@ import {readFile, writeFile, mkdir, rm, cp, readdir} from 'node:fs/promises';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {designPage, designIndex} from './design-page.mjs';
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const src = path.join(root, 'src'), dist = path.join(root, 'dist');
 const config = JSON.parse(await readFile(path.join(root, 'site.config.json'), 'utf8'));
@@ -67,12 +68,8 @@ async function pages(dir = src, rel = '') {
 await rm(dist, {recursive: true, force: true});
 await mkdir(path.join(dist, 'fonts'), {recursive: true});
 const urls = [];
-for (const page of await pages()) {
-  const raw = await read(page);
-  const m = raw.match(/^---\n([\s\S]*?)\n---\n/);
-  if (!m) throw new Error(`${page}: missing front matter`);
-  const meta = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
-  const body = await expand(raw.slice(m[0].length));
+/** Write one page: the shared head and foot round a body, with every placeholder filled. */
+async function emit(page, meta, body) {
   const nav = k => (meta.nav === k ? ' aria-current="page"' : '');
   const html = (head + body + foot)
     .replaceAll('{{title}}', esc(meta.title)).replaceAll('{{description}}', esc(meta.description)).replaceAll('{{path}}', meta.path)
@@ -87,6 +84,23 @@ for (const page of await pages()) {
   await writeFile(path.join(dist, page), html);
   if (page !== '404.html') urls.push(config.origin + meta.path);
 }
+for (const page of await pages()) {
+  const raw = await read(page);
+  const m = raw.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!m) throw new Error(`${page}: missing front matter`);
+  const meta = Object.fromEntries(m[1].split('\n').map(l => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]));
+  await emit(page, meta, await expand(raw.slice(m[0].length)));
+}
+// Design pages: one per descriptor in designs/, and a list of them (scripts/design-page.mjs, DS1 to DS3).
+const designs = [];
+for (const f of (await readdir(path.join(root, 'designs'))).filter(f => f.endsWith('.json')).sort()) {
+  const d = JSON.parse(await readFile(path.join(root, 'designs', f), 'utf8'));
+  if (d.slug + '.json' !== f) throw new Error(`designs/${f}: the file name must be the slug.`);
+  designs.push(d);
+}
+designs.sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+for (const d of designs) { const {meta, body} = designPage(d); await emit(`designs/${d.slug}/index.html`, meta, body); }
+{ const {meta, body} = designIndex(designs); await emit('designs/index.html', meta, body); }
 for (const f of ['styles.css', 'favicon.svg']) await cp(path.join(src, f), path.join(dist, f));
 // First-party modules and the bundled engine (scripts/vendor-engine.mjs). No third-party requests at run time.
 // img: the pictures a page shows, served by this site (the Mad River model's heights and maps).
@@ -107,6 +121,7 @@ await writeFile(path.join(dist, 'llms.txt'), [
   `- [How the system works](${config.origin}/system/): the method as five layers (atlas, design, commit, pay, prove), which of them run today and which are still a design, shown on a fictional watershed`,
   `- [The landscape plan](${config.origin}/landscape/): the corridor plan drawn over a whole fictional watershed before anyone joins, with second ways round the stream network and a tie for a patch off the plan, run in the browser by dfm-core`,
   `- [The mapping service](${config.origin}/mapping/): commission a corridor design for a real landscape or ownership in any biome (forest, prairie, savanna, coast, dry country); prices; a 3D model of a finished draft for the whole Mad River watershed in Vermont`,
+  `- [Designs](${config.origin}/designs/): corridor designs with a page of their own, each a 3D model with its figures and limits; today two Viridis examples on public layers, a forested mountain watershed in Vermont and a tallgrass prairie unit in Kansas; a client's design is private unless the client agrees in writing to publish it`,
   `- [Why a spine](${config.origin}/why/): the working thesis for retaining 20 to 30 percent of a landscape as connected corridors, the evidence for each part, the open questions and a break-even calculator; a thesis, not a field result`,
   `- [The method in detail](${config.origin}/method/): the five steps of the corridor check, the rules for prairie and flat country, and how plantations and introduced species are kept from counting as old growth`,
   `- [Data format](${config.origin}/data-format/): the Landscape Package v1, one JSON file of WGS84 GeoJSON layers with the minimum corridor width and a source record per layer`,

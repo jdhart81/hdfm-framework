@@ -1,0 +1,134 @@
+// One design, two ways to show it: a page on this site, and a single file a client can be sent.
+// Both are written from the same descriptor (designs/<slug>.json), so they cannot disagree.
+// Invariants (tests in test/site.test.mjs):
+//  DS1 a descriptor is checked before anything is written: a slug of lowercase letters and
+//      hyphens, a box of four numbers, four figures, at least one limit, and a status;
+//  DS2 every design shows its status and its limits; the page never says a design is reviewed
+//      or signed unless the descriptor carries the reviewer's name and the date;
+//  DS3 a public page is written only for a descriptor in this repository, and this repository
+//      holds only designs built from public layers or published with the client's written
+//      agreement (`sharing` says which); a private design is made into a single file instead
+//      and is never committed;
+//  DS4 the single file loads nothing from anywhere: images and script are inside it.
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+/** DS1 */
+export function checkDesign(d) {
+  const fail = why => { throw new Error(`Design ${d?.slug ?? '(no slug)'}: ${why}`); };
+  if (!/^[a-z][a-z-]{2,40}$/.test(d.slug ?? '')) fail('the slug must be lowercase letters and hyphens.');
+  for (const k of ['title', 'kind', 'status', 'sharing', 'lede', 'alt', 'label', 'heightNote', 'sources', 'heights', 'plan', 'ground']) if (typeof d[k] !== 'string' || !d[k].trim()) fail(`"${k}" is missing.`);
+  if (!Array.isArray(d.box) || d.box.length !== 4 || d.box.some(v => !Number.isFinite(v)) || d.box[0] >= d.box[2] || d.box[1] >= d.box[3]) fail('the box must be [west, south, east, north].');
+  if (!(d.lift >= 1 && d.lift <= 40)) fail('the lift must be between 1 and 40.');
+  if (!Array.isArray(d.facts) || d.facts.length !== 4 || d.facts.some(f => !Array.isArray(f) || f.length !== 2)) fail('give four figures, each [number, what it counts].');
+  if (!Array.isArray(d.limits) || d.limits.length < 1) fail('give at least one limit.');
+  if (!Array.isArray(d.shows) || d.shows.length < 1) fail('say what the design shows.');
+  if (!Array.isArray(d.planSize) || d.planSize.length !== 2) fail('give the plan image size.');
+  if (d.review && !(d.review.by && /^\d{4}-\d{2}-\d{2}$/.test(d.review.date ?? ''))) fail('a review needs the reviewer and an ISO date.');
+  return d;
+}
+
+/** DS2: the words for where a design stands. */
+export const standing = d => d.review ? `Reviewed for Viridis Conservation by ${d.review.by}, ${d.review.date}.` : 'Not yet reviewed or signed.';
+
+/** The model, figures, findings and limits: the part both forms share. `at` maps an image name to its address. */
+export function designCore(d, at) {
+  return `<div class="valley-frame">
+<img id="valley-flat" src="${esc(at(d.plan))}" width="${d.planSize[0]}" height="${d.planSize[1]}" alt="${esc(d.alt)}">
+<canvas id="valley-3d" hidden tabindex="0" role="img" aria-label="${esc(d.label)}" data-heights="${esc(at(d.heights))}" data-plan="${esc(at(d.plan))}" data-ground="${esc(at(d.ground))}" data-box="${d.box.join(',')}" data-lift="${d.lift}" data-datum="${d.datum === 'low' ? 'low' : 'sea'}" data-note="${esc(d.heightNote)}"></canvas>
+</div>
+<div class="valley-controls" id="valley-controls" hidden>
+<label><input type="checkbox" id="valley-plan" checked> Show the corridor plan</label>
+<span class="valley-buttons"><button type="button" id="valley-left" aria-label="Turn left">&#8592;</button><button type="button" id="valley-right" aria-label="Turn right">&#8594;</button><button type="button" id="valley-in" aria-label="Zoom in">+</button><button type="button" id="valley-out" aria-label="Zoom out">&#8722;</button></span>
+</div>
+<p id="valley-status" class="hint" aria-live="polite">Loading the 3D model…</p>
+<dl class="valley-facts">
+${d.facts.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t)}</dd></div>`).join('\n')}
+</dl>
+<h2>What it shows</h2>
+${d.shows.map(p => `<p>${esc(p)}</p>`).join('\n')}
+<h2>What it does not show</h2>
+<ul class="design-limits">
+${d.limits.map(l => `<li>${esc(l)}</li>`).join('\n')}
+<li>It shows connection on a map, which is not evidence that any species moves along these lines.</li>
+</ul>
+<p class="small">Sources: ${esc(d.sources)}</p>`;
+}
+
+/** The page on this site. Returns {meta, body} for the build. */
+export function designPage(d) {
+  checkDesign(d);
+  return {
+    meta: {title: `${d.title}: corridor design`, description: `${d.kind}. ${d.lede}`.slice(0, 300), path: `/designs/${d.slug}/`, nav: 'mapping', scripts: '/js/design.js'},
+    body: `<main id="main" class="system-page mapping-page design-page">
+<section class="page-head">
+<p class="eyebrow"><a href="/designs/">Designs</a> · ${esc(d.kind)}</p>
+<h1>${esc(d.title)}</h1>
+<p class="design-status"><span class="chip">${esc(d.status)}</span> ${esc(standing(d))} ${esc(d.sharing)}</p>
+<p class="lede">${esc(d.lede)}</p>
+</section>
+<section id="model" aria-label="The design as a 3D model">
+${designCore(d, f => `/img/${f}`)}
+</section>
+<section class="band cta-band" id="next">
+<h2>Want one for your landscape?</h2>
+<p class="lede">Any biome, any ground. The first fit check is free.</p>
+<div class="actions"><a class="button primary" href="/mapping/">The mapping service</a> <a class="button" href="/designs/">Other designs</a></div>
+</section>
+</main>
+`,
+  };
+}
+
+/** The list of designs on this site. */
+export function designIndex(list) {
+  return {
+    meta: {title: 'Corridor designs we can show', description: 'Dendritic Forest Management corridor designs published on this site: examples built from public layers, and client designs shared with the client\'s written agreement.', path: '/designs/', nav: 'mapping', scripts: ''},
+    body: `<main id="main" class="system-page mapping-page">
+<section class="page-head">
+<p class="eyebrow">Designs</p>
+<h1>Corridor designs we can show</h1>
+<p class="lede">Each design has a page of its own: the plan as a 3D model, its figures, and what it does not show. The same engine and the same rules drew every one, whatever the country.</p>
+</section>
+<section id="list">
+<div class="cards two design-cards">
+${list.map(d => `<article class="card"><a class="valley-thumb" href="/designs/${d.slug}/"><img src="/img/${esc(d.plan)}" width="${d.planSize[0]}" height="${d.planSize[1]}" loading="lazy" alt="${esc(d.alt)}"></a><p class="chip">${esc(d.status)}</p><h3><a href="/designs/${d.slug}/">${esc(d.title)}</a></h3><p>${esc(d.kind)}. ${esc(d.facts[0][0])} ${esc(d.facts[0][1])}.</p></article>`).join('\n')}
+</div>
+</section>
+<section id="sharing">
+<h2>Who sees a design</h2>
+<div class="cards three">
+<article class="card"><h3>Private by default</h3><p>A client's design is theirs. We send it as one file that opens in any browser and loads nothing from the internet, with the document and the data. It is not put on this site.</p></article>
+<article class="card"><h3>Public only by written agreement</h3><p>A client's design gets a page here only after the client says so in writing. They can ask us to take it down at any time.</p></article>
+<article class="card"><h3>Never on a public page</h3><p>Parcel lines, owners' names and anything a landowner gave us in confidence. A public page shows the landscape, not who owns it.</p></article>
+</div>
+<p class="small">The designs on this page today are Viridis examples built only from public layers. No client commissioned them and no landowner was asked for anything.</p>
+</section>
+</main>
+`,
+  };
+}
+
+const CSS = `:root{--ink:#1b2b24;--moss:#2f6b3a;--rule:#d9d6c8;--paper:#fbfaf5}*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 Georgia,'Times New Roman',serif}main{max-width:62rem;margin:0 auto;padding:1.5rem 1.25rem 4rem}h1,h2,.chip,dt,.valley-controls{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}h1{font-size:2rem;line-height:1.15;margin:.3rem 0}h2{font-size:1.25rem;margin:2rem 0 .5rem}.eyebrow{font:600 .8rem system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--moss);margin:0}.chip{display:inline-block;border:1px solid var(--moss);color:var(--moss);padding:.1rem .5rem;font-size:.8rem;font-weight:700}.lede{font-size:1.1rem}.small,.hint{font-size:.9rem;color:#4b5a52}.valley-frame{position:relative;aspect-ratio:16/11;background:linear-gradient(#eef0e6,#f7f6f1);border:1px solid var(--rule);overflow:hidden;margin-top:1.25rem}.valley-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.valley-frame canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}[hidden]{display:none!important}.valley-controls{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;justify-content:space-between;padding:.6rem 0}.valley-buttons{display:flex;gap:.4rem}.valley-buttons button{font:inherit;font-size:1.1rem;line-height:1;width:2.4rem;height:2.4rem;border:1px solid var(--rule);background:var(--paper);color:var(--ink);cursor:pointer}.valley-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem;margin:1.25rem 0}.valley-facts dt{font-weight:800;font-size:1.9rem;color:var(--moss);line-height:1.1}.valley-facts dd{margin:.25rem 0 0;font-size:.95rem}.private{border:1px solid var(--rule);padding:.6rem .8rem;background:#fff}@media (max-width:820px){.valley-frame{aspect-ratio:4/5}.valley-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}@media print{.valley-controls,.hint{display:none}}`;
+
+/**
+ * DS4: the same design as one file. `images` maps each image name to a data: address and `script`
+ * is the viewer bundled to one classic-free module with no imports.
+ */
+export function designFile(d, {images, script, preparedFor = ''}) {
+  checkDesign(d);
+  for (const f of [d.heights, d.plan, d.ground]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
+  if (/\bimport\s|\bfetch\(|https?:\/\//.test(script)) throw new Error('The bundled viewer must not import, fetch or name an address.');
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>${esc(d.title)}: corridor design</title><style>${CSS}</style></head><body><main>
+<p class="eyebrow">Dendritic Forest Management · ${esc(d.kind)}</p>
+<h1>${esc(d.title)}</h1>
+<p><span class="chip">${esc(d.status)}</span> ${esc(standing(d))}</p>
+<p class="private small">${preparedFor ? `Prepared for ${esc(preparedFor)}. ` : ''}A private copy. This file holds the whole design and loads nothing from the internet: opening it tells no one. It is yours to keep and to pass on as you choose. Viridis publishes a design only with your written agreement.</p>
+<p class="lede">${esc(d.lede)}</p>
+${designCore(d, f => images[f])}
+<p class="small">Viridis Conservation · justin@viridisconservation.com · the method is open source at dendriticforest.com</p>
+</main><script type="module">${script.replace(/<\/script/gi, '<\\/script')}</script></body></html>
+`;
+}
