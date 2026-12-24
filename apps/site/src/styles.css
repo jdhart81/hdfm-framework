@@ -850,3 +850,23 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 }
 
 .eyebrow.mission{color:var(--moss);font-size:.95rem;margin-bottom:.6rem}
+
+/* /why/#rotation: a woodlot worked on rotation, and the shelter a spine casts */
+.rot-map{display:block;width:100%;background:#f4f1e6;border:1px solid var(--rule)}
+.rot-map .stand{stroke:#8fa37c;stroke-width:1}
+.rot-map .stand.cut{stroke:var(--flag);stroke-width:2.5;stroke-dasharray:5 3}
+.rot-map .age{font-family:var(--display);font-stretch:85%;font-size:11px;text-anchor:middle;fill:var(--ink)}
+.rot-map .spine{fill:var(--hemlock)}
+.rot-map .spine-label{font-family:var(--display);font-stretch:85%;font-size:11px;font-weight:650;text-anchor:middle;fill:var(--hemlock)}
+.rot-year{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;margin:.75rem 0;font-family:var(--display);font-stretch:92%}
+.rot-year input{flex:1 1 10rem}
+.rot-year output{font-weight:700;min-width:4.5rem;display:inline-block}
+.shelter{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.5rem,3vw,3rem);align-items:center;margin:2.5rem 0 1rem}
+.rot-shelter{display:block;width:100%;background:var(--paper);border:1px solid var(--rule)}
+.rot-shelter .ground{stroke:var(--ink);stroke-width:1.5}
+.rot-shelter .tree{fill:var(--hemlock)}
+.rot-shelter .wind{fill:none;stroke:var(--stream);stroke-width:2;stroke-dasharray:6 4}
+.rot-shelter .zone.strong{fill:var(--moss)}.rot-shelter .zone.weak{fill:var(--lichen)}.rot-shelter .zone.upwind{fill:var(--lichen)}
+.rot-shelter .label{font-family:var(--display);font-stretch:85%;font-size:9.5px;fill:var(--ink)}
+.rot-shelter .label.mid{text-anchor:middle}
+@media (max-width:860px){.shelter{grid-template-columns:1fr}}

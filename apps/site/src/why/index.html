@@ -3,7 +3,7 @@ title: Why a spine: the case for keeping a fifth to a third of a working forest 
 description: The reasoning behind Dendritic Forest Management: why 20 to 30 percent of a working landscape, retained as connected veins, and what would have to be true for it to pay. Evidence, open questions and a break-even calculator.
 path: /why/
 nav: why
-scripts: /js/explorer.js
+scripts: /js/explorer.js /js/rotation.js
 ---
 <main id="main" class="why">
 <section class="page-head">
@@ -29,13 +29,13 @@ scripts: /js/explorer.js
 <p class="lede">Each part of the thesis, with what is known about it. Where the evidence cuts against us, it is listed the same way.</p>
 <div class="evidence">
 <article><p class="chip supported">Supported</p><h3>Seed and mast from standing trees</h3><p>Natural regeneration is densest near standing forest and thins with distance from it; this has been measured after harvest in forests as different as Tasmanian rainforest and Central European pine. Large trees supply most of a stand's seed and mast. A spine through the middle of working ground shortens the distance seed has to travel.</p><p class="small">Qualification: seedlings close to an edge often grow more slowly in its shade, and good seed years are irregular. Sources 1 to 3.</p></article>
-<article><p class="chip mixed">Mixed</p><h3>Edge and shelter</h3><p>A forest edge changes light, wind and moisture for tens of meters on both sides. On harvested ground that can mean less drying and frost for young trees, and also more shade and root competition. Whether the balance helps depends on species, aspect and climate.</p><p class="small">Source 4.</p></article>
+<article><p class="chip mixed">Mixed</p><h3>Edge and shelter</h3><p>A forest edge changes light, wind and moisture for tens of meters on both sides, and tall trees slow the wind for up to 30 times their height downwind. On harvested ground that can mean less drying and frost for young trees, and also more shade and root competition. Whether the balance helps depends on species, aspect and climate. <a href="#rotation">See the shelter worked through.</a></p><p class="small">Sources 4 and 11 to 13.</p></article>
 <article><p class="chip cost">A cost to design for</p><h3>Blowdown</h3><p>Retained strips lose trees to wind, most in the first years after the stand beside them is cut, and narrow or exposed strips lose the most. Inside a spine a fallen tree becomes deadwood and stream wood, which old forest needs; it is still a loss to plan around. The engine tests where one disturbance would cut a link, so loops and wider sections go where they matter.</p><p class="small">Sources 5 and 6.</p></article>
 <article><p class="chip supported">Supported</p><h3>Forest species on harvested ground</h3><p>A meta-analysis of 78 studies found that harvests which retain forest hold more forest species, in greater numbers, than clearcuts do. Retention does not replace reserves for species that need deep interior forest.</p><p class="small">Source 7.</p></article>
 <article><p class="chip supported">Supported</p><h3>Carbon in old forest</h3><p>Forests from 15 to 800 years old usually go on taking up carbon; they do not level off at maturity as was long assumed, and large old trees add wood faster than small ones. Retained forest that is left to age is a growing store.</p><p class="small">Sources 8 and 9.</p></article>
 <article><p class="chip depends">Depends on the market</p><h3>Carbon income and a second asset</h3><p>Whether that store earns anything depends on a carbon program's rules on baselines, additionality and permanence, and on a buyer. Where it does, a timber owner holds a second asset whose income does not move with log prices. DFM issues no credits and makes no carbon claim; it records which ground is retained, how old it is, and a checksum of the map.</p></article>
 <article><p class="chip open">Open question</p><h3>Genes moving along the spine</h3><p>Reconnecting old-growth genetics is the aim that gives the method its shape. Whether genes flow along a mapped spine can only be shown by sampling in the field over generations. That study has been designed and has not started.</p><p class="small"><a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/RESEARCH_STATUS.md#genetic-connectivity-the-open-question">Read the field plan.</a></p></article>
-<article><p class="chip open">Open question</p><h3>Net yield on the working ground</h3><p>No study we know of has measured whether a connected spine raises or lowers what the rest of a woodlot produces over a rotation. The calculator below shows how large the effect would need to be.</p></article>
+<article><p class="chip open">Open question</p><h3>Net yield on the working ground</h3><p>No study we know of has measured whether a connected spine raises or lowers what the rest of a woodlot produces over a rotation. The <a href="#rotation">rotation model</a> and the calculator below show how large the effect would need to be.</p></article>
 </div>
 </section>
 
@@ -55,6 +55,55 @@ scripts: /js/explorer.js
 <p><a href="https://github.com/jdhart81/hdfm-framework/blob/main/docs/RESEARCH_STATUS.md">See what is and is not established</a></p>
 </div>
 </div>
+</section>
+
+<section id="rotation" class="explorer">
+<p class="eyebrow">The working woodlot</p>
+<h2>Still worked on rotation, with a spine through it</h2>
+<p class="lede">A spine does not end forestry on a woodlot. The ground outside it is cut and regrown on an ordinary rotation, for ordinary yields. What changes is that the harvest moves around a network that is never cut, and that network shelters much of the ground beside it.</p>
+<div class="explorer-grid">
+<form class="explorer-controls" aria-label="Your woodlot">
+<label for="rot-area">Size of the woodlot <output id="rot-area-out" for="rot-area">100 ha</output></label>
+<input type="range" id="rot-area" min="20" max="2000" step="20" value="100">
+<label for="rot-retained">Share kept as the spine <output id="rot-retained-out" for="rot-retained">25%</output></label>
+<input type="range" id="rot-retained" min="10" max="40" step="1" value="25">
+<label for="rot-years">Rotation <output id="rot-years-out" for="rot-years">60 years</output></label>
+<input type="range" id="rot-years" min="20" max="120" step="5" value="60">
+<label for="rot-mai">Growth on working ground <output id="rot-mai-out" for="rot-mai">6.0 m³ per ha a year</output></label>
+<input type="range" id="rot-mai" min="1" max="20" step="0.5" value="6">
+<p class="hint">Your forester's figure for your species and site. The starting value is only a placeholder.</p>
+<label for="rot-height">Height of the spine's trees <output id="rot-height-out" for="rot-height">25 m</output></label>
+<input type="range" id="rot-height" min="10" max="45" step="1" value="25">
+<label for="rot-growth">Change in growth on sheltered ground <output id="rot-growth-out" for="rot-growth">0%</output></label>
+<input type="range" id="rot-growth" min="-10" max="20" step="1" value="0">
+<p class="hint">Yours to set. It starts at zero because nobody has measured it for a spine. It can be negative: shade and root competition near an edge slow some trees.</p>
+</form>
+<div class="explorer-result">
+<svg id="rot-map" class="rot-map" viewBox="0 0 544 320" role="img" aria-labelledby="rot-map-title"><title id="rot-map-title">Twelve stands of a woodlot around a spine. Each stand is shaded by its age, and one is cut in turn while the spine is never cut.</title></svg>
+<div class="rot-year"><label for="rot-year"><output id="rot-year-out" for="rot-year">Year 0</output></label><input type="range" id="rot-year" min="0" max="60" step="1" value="0"><button type="button" class="button" id="rot-play">Play the rotation</button></div>
+<p id="rot-working" class="reading"></p>
+<p id="rot-volume" class="reading"></p>
+</div>
+</div>
+
+<div class="shelter">
+<div>
+<h3>What the spine does for the ground beside it</h3>
+<p>A line of tall trees slows the wind behind it. The windbreak literature puts the sheltered zone at up to 30 times the height of the trees downwind, strongest within about 10, and 2 to 5 heights upwind. Slower wind means less drying: measured against a clearcut, the air and soil beside and inside old forest are cooler by day, moister and calmer.</p>
+<p>In farm fields that shelter raises crop yields, which is why windbreaks are planted. In forestry, exposure to wind is one of the best predictors of lower timber growth on upland sites. What has not been measured is the step between: how much a retained corridor changes the growth of the working stand beside it. So the model leaves that figure to you, and starts it at zero.</p>
+<p id="rot-sheltered" class="reading"></p>
+<p id="rot-breakeven" class="reading"></p>
+<p class="small">Sources 4 and 11 to 13. The share of ground near the spine is measured on the Mad River draft plan, on a 10 m grid; your landscape will differ. Wind turns, so ground on both sides of a corridor is counted.</p>
+</div>
+<svg id="rot-shelter" class="rot-shelter" viewBox="0 0 540 150" role="img" aria-labelledby="rot-shelter-title"><title id="rot-shelter-title">A cross-section: wind meets a line of tall trees, rises over it, and comes back to the ground far downwind. The ground behind the trees is sheltered.</title></svg>
+</div>
+
+<div class="cards three">
+<article class="card"><h3>Timber, as before</h3><p>Every year the same share of the working ground is harvested. A forester would recognise the plan: it is area control on the ground outside the spine.</p></article>
+<article class="card"><h3>A second asset that grows</h3><p>The spine is never cut, so its trees keep adding wood and holding carbon as they age. Whether that earns income depends on a carbon program and a buyer. <a href="#explorer">Put a figure on it below.</a></p></article>
+<article class="card"><h3>What old forest gives the rest</h3><p>Seed and mast close to every cut, shelter from wind and drying, deadwood and stream shade, and the forest species that need all of them. See the evidence above, with what is and is not known.</p></article>
+</div>
+<p class="small">Arithmetic on your own figures, with no discounting, prices, thinning or costs. It is not a yield forecast and not financial advice.</p>
 </section>
 
 <section id="explorer" class="explorer">
@@ -137,6 +186,9 @@ scripts: /js/explorer.js
 <li>Luyssaert, S., et al. (2008). Old-growth forests as global carbon sinks. <em>Nature</em> 455, 213–215.</li>
 <li>Stephenson, N. L., et al. (2014). Rate of tree carbon accumulation increases continuously with tree size. <em>Nature</em> 507, 90–93.</li>
 <li>Andrén, H. (1994). Effects of habitat fragmentation on birds and mammals in landscapes with different proportions of suitable habitat: a review. <em>Oikos</em> 71, 355–366.</li>
+<li>Brandle, J. R., Hodges, L., &amp; Zhou, X. H. (2004). Windbreaks in North American agricultural systems. <cite>Agroforestry Systems</cite> 61, 65–78.</li>
+<li>Chen, J., Franklin, J. F., &amp; Spies, T. A. (1993). Contrasting microclimates among clearcut, edge, and interior of old-growth Douglas-fir forest. <cite>Agricultural and Forest Meteorology</cite> 63, 219–237.</li>
+<li>Worrell, R., &amp; Malcolm, D. C. (1990). Productivity of Sitka spruce in northern Britain 1. The effects of elevation and climate. <cite>Forestry</cite> 63, 105–118.</li>
 </ol>
 </section>
 </main>

@@ -42,7 +42,7 @@ test('every internal link and asset resolves to a built file', async () => {
 
 // Pages work without JavaScript. Four pages add first-party modules: the home page's globe, the
 // Design Studio, the system tour and the break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
-const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js'], 'mapping/index.html': ['/js/mapping.js']};
+const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js', '/js/rotation.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js'], 'mapping/index.html': ['/js/mapping.js']};
 const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
@@ -356,7 +356,7 @@ test('the case page labels the thesis as untested, grades every claim, and cites
   // Each numbered source the text points to is in the list.
   const sources = h.slice(h.indexOf('<ol class="sources">'), h.indexOf('</ol>', h.indexOf('<ol class="sources">')));
   const count = (sources.match(/<li>/g) || []).length;
-  assert.equal(count, 10);
+  assert.equal(count, 13);
   for (const [, n] of evidence.matchAll(/Sources? (\d+)/g)) assert.ok(+n >= 1 && +n <= count, `source ${n}`);
 });
 
@@ -1325,4 +1325,41 @@ test('landscape agnostic: the mapping service is for any biome and any ground, a
   for (const [name, page] of Object.entries(html)) assert.doesNotMatch(page, /for your valley|your real valley|whole watershed or town|one valley at a time|Start with one valley/, name);
   assert.match(h, /This one is a forested mountain watershed\. The same method runs on <a href="\/mapping\/#anywhere">prairie, savanna, coast and dry country<\/a>/);
   assert.match(h, /along the streams, ridges or whatever lines the land has/);
+});
+
+test('RT1 to RT4: a woodlot worked on rotation around a spine, and the shelter it casts, by hand', async () => {
+  const R = await import(path.join(siteRoot, 'src', 'js', 'rotation.js'));
+  // RT1, RT2: 100 ha, a quarter kept, 60 years, 6 m3 per ha a year
+  const y = R.rotationYear({areaHa: 100, retained: 0.25, rotationYears: 60, mai: 6});
+  assert.deepEqual([y.spineHa, y.workingHa, y.cutHaPerYear, y.volumeAllWorked, y.volumeWithSpine, y.kept], [25, 75, 1.25, 600, 450, 0.75]);
+  // growth on sheltered ground is the visitor's figure: +10% on three quarters of 75 ha
+  const g = R.rotationYear({areaHa: 100, retained: 0.25, rotationYears: 60, mai: 6, sheltered: 0.75, growthChange: 0.1});
+  assert.ok(Math.abs(g.volumeWithSpine - 450 * 1.075) < 1e-9);
+  // and it can be negative
+  assert.ok(R.rotationYear({areaHa: 100, retained: 0.25, rotationYears: 60, mai: 6, sheltered: 0.75, growthChange: -0.1}).volumeWithSpine < 450);
+  // break-even: 100/75 - 1 = a third more, spread over three quarters of the ground = 44%
+  assert.ok(Math.abs(g.breakEvenChange - (1 / 3) / 0.75) < 1e-9);
+  assert.equal(R.rotationYear({areaHa: 100, retained: 0.25, rotationYears: 60, mai: 6}).breakEvenChange, Infinity);
+  // RT1: twelve stands cut in turn, one every five years of a sixty-year rotation; none is ever older than the rotation
+  assert.deepEqual(R.standAges(0, 60, 12), [0, 55, 50, 45, 40, 35, 30, 25, 20, 15, 10, 5]);
+  assert.deepEqual(R.standAges(5, 60, 12).slice(0, 3), [5, 0, 55]);
+  assert.deepEqual(R.standAges(60, 60, 12), R.standAges(0, 60, 12));
+  for (let year = 0; year <= 60; year++) assert.equal(R.standAges(year, 60, 12).filter(a => a === 0).length, year % 5 === 0 ? 1 : 0);
+  // RT3: distances are multiples of tree height, from source 11
+  assert.deepEqual(R.SHELTER_H, {strong: 10, measurable: 30, upwind: [2, 5]});
+  assert.deepEqual(R.shelterDistances(25), {strongM: 250, measurableM: 750, upwindM: [50, 125]});
+  // RT4: the measured curve, read between its points and never beyond them
+  assert.equal(R.reachShare(250), 0.75); assert.equal(R.reachShare(0), 0); assert.equal(R.reachShare(5000), 1);
+  assert.ok(Math.abs(R.reachShare(175) - 0.585) < 1e-9);
+  for (let i = 1; i < R.MAD_RIVER_REACH.length; i++) assert.ok(R.MAD_RIVER_REACH[i][1] >= R.MAD_RIVER_REACH[i - 1][1]);
+  // the page: the figure for sheltered growth starts at zero, the unknown is said, and the sources are listed
+  const h = html['why/index.html'];
+  assert.match(h, /<input type="range" id="rot-growth" min="-10" max="20" step="1" value="0">/);
+  assert.match(h, /It starts at zero because nobody has measured it for a spine\. It can be negative/);
+  assert.match(h, /What has not been measured is the step between: how much a retained corridor changes the growth of the working stand beside it/);
+  assert.match(h, /It is not a yield forecast and not financial advice/);
+  for (const cite of ['Brandle, J. R., Hodges, L., &amp; Zhou, X. H. (2004)', 'Chen, J., Franklin, J. F., &amp; Spies, T. A. (1993)', 'Worrell, R., &amp; Malcolm, D. C. (1990)']) assert.ok(h.includes(cite), cite);
+  assert.equal([...h.slice(h.indexOf('<section id="sources">')).matchAll(/<li>/g)].length, 13);
+  assert.ok(h.indexOf('id="rotation"') < h.indexOf('id="explorer"'));
+  assert.ok(html['index.html'].includes('href="/why/#rotation"'));
 });
