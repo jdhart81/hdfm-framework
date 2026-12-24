@@ -1,6 +1,6 @@
 ---
-title: Corridor mapping for a valley, a town or an ownership
-description: Commission a Dendritic Forest Management corridor design: the old-growth corridor plan for your landscape, its weak points and where to start, as maps, data and a 3D model. Shown here on the whole Mad River watershed in Vermont.
+title: Corridor mapping for any landscape, in any biome
+description: Commission a Dendritic Forest Management corridor design for any landscape: forest, prairie, savanna, coast or dry country. The old-growth corridor plan, its weak points and where to start, as maps, data and a 3D model. One example shown: the Mad River watershed in Vermont.
 path: /mapping/
 nav: mapping
 scripts: /js/mapping.js
@@ -8,14 +8,14 @@ scripts: /js/mapping.js
 <main id="main" class="system-page mapping-page">
 <section class="page-head">
 <p class="eyebrow">The mapping service</p>
-<h1>A corridor map for your valley</h1>
-<p class="lede">We work out where a connected network of forest left to grow old could run across your landscape, where it would break, and where to start. You get maps, the data behind them and a 3D model you can turn in your hands.</p>
+<h1>A corridor map for your landscape</h1>
+<p class="lede">We work out where a connected network of habitat left to grow old could run across your landscape, where it would break, and where to start. Any biome, any ground: forest, prairie, savanna, coast or dry country. You get maps, the data behind them and a 3D model you can turn in your hands.</p>
 <p class="actions"><a class="button primary" href="mailto:justin@viridisconservation.com?subject=Corridor%20map%3A%20free%20fit%20check">Ask for a free fit check</a> <a class="button" href="#prices">See prices</a></p>
 </section>
 
 <section id="model" aria-label="A 3D model of a finished design">
-<h2>What one looks like: the Mad River valley, Vermont</h2>
-<p class="lede">The whole watershed, 37,205 hectares. Green is the corridor plan along all 1,152 mapped stream lines; gold marks the short links that give the network second ways round.</p>
+<h2>What one looks like: a mountain watershed in Vermont</h2>
+<p class="lede">The Mad River watershed, 37,205 hectares: one landscape, of one kind. Green is the corridor plan along all 1,152 mapped stream lines; gold marks the short links that give the network second ways round.</p>
 <div class="valley-frame">
 <img id="valley-flat" src="/img/mad-river-plan.jpg" width="1024" height="1592" alt="A shaded relief map of the Mad River watershed in Vermont with a green corridor drawn along every stream, short gold links between neighbouring branches, and the state highways in dark grey." loading="lazy">
 <canvas id="valley-3d" hidden tabindex="0" role="img" aria-label="A 3D model of the Mad River watershed in Vermont. Mountains rise on both sides of a long valley running north. A green corridor follows every stream down to the river, with short gold links between neighbouring branches. Drag or use the arrow keys to turn it."></canvas>
@@ -31,13 +31,26 @@ scripts: /js/mapping.js
 <div><dt>306</dt><dd>places where a public road crosses the stream network: the real breaks</dd></div>
 <div><dt>138</dt><dd>short links that cut the corridor one break could cut off from 366 ha to 15 ha</dd></div>
 </dl>
-<p class="small">This example is shown as a draft. Its corridor widths are test values, not yet set for this valley, and nothing on it has been walked. It is built only from public layers and carries no parcel lines: it asks nothing of any landowner. It shows connection on a map, which is not evidence that any species moves along these lines. Sources: USGS (watershed, streams, elevation), Vermont Agency of Natural Resources (habitat blocks), Vermont Center for Geographic Information (roads, protected land).</p>
+<p class="small">This example is shown as a draft. Its corridor widths are test values, not yet set for this landscape, and nothing on it has been walked. It is built only from public layers and carries no parcel lines: it asks nothing of any landowner. It shows connection on a map, which is not evidence that any species moves along these lines. Sources: USGS (watershed, streams, elevation), Vermont Agency of Natural Resources (habitat blocks), Vermont Center for Geographic Information (roads, protected land).</p>
+</section>
+
+<section id="anywhere">
+<p class="eyebrow">Any biome, any ground</p>
+<h2>The land decides what the spine follows</h2>
+<p class="lede">A river network is the easiest spine to see, but nothing in the method needs a river, or a forest. The engine applies one set of rules everywhere and has no rule for any one kind of ground.</p>
+<div class="cards four">
+<article class="card"><h3>Mountains and valleys</h3><p>The spine follows streams, with links over ridges and saddles and routes upslope to cooler ground. The Vermont example above is this kind.</p></article>
+<article class="card"><h3>Prairie, savanna and flat country</h3><p>The same rules hold where the habitat is grass or open woodland. Where patches are far apart, stepping stones within a recorded gap carry the link.</p></article>
+<article class="card"><h3>Coasts, deltas and lake country</h3><p>Open water is never habitat. Shorelines and levees carry the spine, and channels that split and rejoin are counted as the loops they are.</p></article>
+<article class="card"><h3>Dry country with no streams</h3><p>On karst, plateau and dunes, links along ridges and escarpments make the spine on their own. Where nothing is mapped, the lines are read from elevation.</p></article>
+</div>
+<p class="small">Old growth always means the place's own species: a plantation is never counted, in any biome. So far we have mapped one real landscape, the forested mountain watershed above. The other kinds of ground are run on fictional examples in the engine's tests, which you can <a href="/method/#terrain">open in your browser</a>. What a design needs is the same anywhere: the lines the land has, where the habitat is, and what breaks it. The free fit check tells you what public data exists for your place. More on <a href="/method/#biomes">other biomes</a> and on <a href="/method/#native">native old growth</a>.</p>
 </section>
 
 <section id="get">
 <h2>What you get</h2>
 <div class="cards three">
-<article class="card"><h3>The design document</h3><p>The corridor plan for your landscape, how it sits on the forest blocks and protected land already there, the road crossings that break it, and a short list of places to start, each with coordinates.</p></article>
+<article class="card"><h3>The design document</h3><p>The corridor plan for your landscape, how it sits on the habitat and protected land already there, the roads and other barriers that break it, and a short list of places to start, each with coordinates.</p></article>
 <article class="card"><h3>The data</h3><p>Every layer as open files your own mapping staff or consultant can load, and every figure as computed. The method is open source, so anyone can rerun it or check our work.</p></article>
 <article class="card"><h3>The 3D model</h3><p>Your landscape as terrain with the plan laid over it, like the one above, to put in front of a board, a select board or a room of neighbors.</p></article>
 </div>
@@ -48,7 +61,7 @@ scripts: /js/mapping.js
 <div class="cards three price-cards">
 <article class="card"><p class="chip">Free</p><h3>Fit check</h3><p>Tell us the place and what you want to decide. We tell you what public data exists there and whether a design would answer your question.</p></article>
 <article class="card"><p class="chip live">$1,500</p><h3>One ownership or one co-op</h3><p>A design for a single ownership, or for the land of one landowner co-op.</p></article>
-<article class="card"><p class="chip live">From $4,000</p><h3>A whole watershed or town</h3><p>A design at the scale of the Mad River example. Quoted after the fit check, by area and by how much of the ground you want checked.</p></article>
+<article class="card"><p class="chip live">From $4,000</p><h3>A whole landscape</h3><p>A watershed, a county, a range, a river basin or a stretch of coast, at the scale of the Vermont example. Quoted after the fit check, by area and by how much of the ground you want checked.</p></article>
 </div>
 <p class="small">Scope and price are agreed in writing before any paid work. Nothing is sold or paid for on this page: you write to us, and we reply with a quote.</p>
 </section>
@@ -57,7 +70,7 @@ scripts: /js/mapping.js
 <h2>How it goes</h2>
 <ol class="flow">
 <li><span class="flow-step">1</span><h3>Fit check</h3><p>You write with the place. We check what public layers cover it. Free.</p></li>
-<li><span class="flow-step">2</span><h3>Draft design</h3><p>The engine works the plan out from public streams, roads, forest blocks and protected land. You see it first, marked draft.</p></li>
+<li><span class="flow-step">2</span><h3>Draft design</h3><p>The engine works the plan out from public layers: the lines the land has, its habitat, its roads and its protected land. You see it first, marked draft.</p></li>
 <li><span class="flow-step">3</span><h3>Review</h3><p>Viridis reviews every design: we set the corridor widths with their sources, check the priority places and sign it. You are free to have your own forester or ecologist cross-check it, and the data we hand over lets them.</p></li>
 <li><span class="flow-step">4</span><h3>Hand over</h3><p>You receive the document, the data and the 3D model. If you want owners to join, we load the plan into VergeCommon for you.</p></li>
 </ol>
@@ -76,7 +89,7 @@ scripts: /js/mapping.js
 
 <section class="band cta-band" id="next">
 <h2>Start with the free fit check</h2>
-<p class="lede">Send the town or watershed, roughly how much land, and what you are trying to decide. Leave out parcel numbers and boundaries for now.</p>
+<p class="lede">Send the place, what kind of country it is, roughly how much land, and what you are trying to decide. Leave out parcel numbers and boundaries for now.</p>
 <div class="actions">
 <a class="button primary" href="mailto:justin@viridisconservation.com?subject=Corridor%20map%3A%20free%20fit%20check">Email justin@viridisconservation.com</a>
 <a class="button" href="/landscape/">See how a landscape is planned</a>

@@ -288,7 +288,7 @@ test('every page links the related open projects and one labelled mapping servic
     // Prices are stated in the home page's offer (owner decision, 19 December 2026) and on the
     // mapping page (24 December 2026). No other page carries a price, and no page carries
     // purchase language.
-    const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole watershed. The first fit check is free.';
+    const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole landscape. The first fit check is free.';
     const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : name === 'mapping/index.html' ? h.replace('<p class="chip live">$1,500</p>', '').replace('<p class="chip live">From $4,000</p>', '') : h;
     if (name === 'index.html') assert.equal(h.split(PRICE_LINE).length, 2, 'the price line appears exactly once');
     assert.doesNotMatch(rest, /[$€£]\s?\d|per month|subscribe|buy now|checkout/i, `${name}: no other price or purchase language`);
@@ -643,7 +643,7 @@ test('the zoom through the scales and the tour readouts say only what the exampl
   // The offer near the top sends paid work to the mapping service page and states its prices.
   const offer = h.slice(h.indexOf('<section class="offer"'), h.indexOf('</section>', h.indexOf('<section class="offer"')));
   assert.ok(offer.includes('href="/mapping/"'));
-  assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole watershed. The first fit check is free.'));
+  assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole landscape. The first fit check is free.'));
   assert.ok(h.indexOf('<section id="valley"') < h.indexOf('<section class="offer"') && h.indexOf('<section class="offer"') < h.indexOf('<section id="scales">'), 'the offer comes straight after the real valley');
 
   // The tour's readouts, against the fixture and the engine.
@@ -1215,7 +1215,7 @@ test('the mapping service page: prices, a request by email, a real draft shown f
   assert.equal(h.match(/href="mailto:justin@viridisconservation\.com\?subject=Corridor%20map%3A%20free%20fit%20check"/g).length, 2);
   assert.doesNotMatch(h, /<form|stripe|payment link/i);
   // the example is real ground, public layers only, and is called a draft
-  assert.match(h, /This example is shown as a draft\. Its corridor widths are test values, not yet set for this valley, and nothing on it has been walked\./);
+  assert.match(h, /This example is shown as a draft\. Its corridor widths are test values, not yet set for this landscape, and nothing on it has been walked\./);
   assert.match(h, /carries no parcel lines: it asks nothing of any landowner/);
   assert.match(h, /not evidence that any species moves along these lines/);
   // Owner decision, 24 December 2026: Viridis is the reviewer; a client may commission a cross-check.
@@ -1274,7 +1274,7 @@ test('UX review, 24 December 2026: the home page shows the real valley early, an
   // the hero says what is being built in under 90 words, and keeps the field-study caveat
   const lede = h.match(/<p class="lede">(Most old forest is gone[^<]+)<\/p>/)[1];
   assert.ok(lede.split(/\s+/).length < 90, `${lede.split(/\s+/).length} words`);
-  assert.match(lede, /We plan that network for whole landscapes, one valley at a time\./);
+  assert.match(lede, /We plan that network for whole landscapes, in any biome and on any ground\./);
   assert.match(h, /Whether genes then flow along the spine is a question for field study/);
   // header: six links, the studio last; reference pages are in the footer of every page
   for (const [name, page] of Object.entries(html)) {
@@ -1284,13 +1284,13 @@ test('UX review, 24 December 2026: the home page shows the real valley early, an
     assert.ok(foot.includes('href="/method/"') && foot.includes('href="/data-format/"'), `${name}: the method and the data format are in the footer`);
   }
   assert.match(html['landscape/index.html'], /<a href="\/landscape\/" aria-current="page">Landscape plan<\/a>/);
-  assert.ok(html['landscape/index.html'].includes('href="/mapping/">See a real valley, and the mapping service</a>'));
+  assert.ok(html['landscape/index.html'].includes('href="/mapping/">See a real landscape mapped</a>'));
 });
 
 test('the home page is about the mission: whole landscapes first, nine sections, the harvest check as how a plan is kept', () => {
   const h = html['index.html'];
   // Owner decision, 24 December 2026: be clear about the mission. The home page tells one story.
-  assert.match(h, /<p class="eyebrow mission">Our mission: rejoin the world's old forest, one valley at a time<\/p>\n<h1>Keep the woods working\./);
+  assert.match(h, /<p class="eyebrow mission">Our mission: reconnect the world's old growth, in every biome, one landscape at a time<\/p>\n<h1>Keep the woods working\./);
   const main = h.slice(h.indexOf('<main'), h.indexOf('</main>'));
   const ids = [...main.matchAll(/<section[^>]*?(?:id="([\w-]+)"|aria-label="([^"]+)")[^>]*>/g)].map(m => m[1] ?? m[2]);
   assert.deepEqual(ids, ['top', 'new-here', 'valley', 'offer', 'scales', 'case', 'The method in three numbers', 'ecosystem', 'limits', 'start']);
@@ -1307,4 +1307,22 @@ test('the home page is about the mission: whole landscapes first, nine sections,
   const words = main.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
   assert.ok(words < 1900, `${words} words`);
   assert.match(h, /the check measures structure, not movement/);
+});
+
+test('landscape agnostic: the mapping service is for any biome and any ground, and says what has and has not been mapped', () => {
+  // Owner decision, 24 December 2026: the mapping business is landscape agnostic.
+  const m = html['mapping/index.html'], h = html['index.html'];
+  assert.match(m, /<h1>A corridor map for your landscape<\/h1>/);
+  assert.match(m, /<title>Corridor mapping for any landscape, in any biome/);
+  const any = m.slice(m.indexOf('<section id="anywhere">'), m.indexOf('</section>', m.indexOf('<section id="anywhere">')));
+  assert.deepEqual([...any.matchAll(/<h3>([^<]+)<\/h3>/g)].map(x => x[1]), ['Mountains and valleys', 'Prairie, savanna and flat country', 'Coasts, deltas and lake country', 'Dry country with no streams']);
+  assert.match(any, /nothing in the method needs a river, or a forest/);
+  assert.match(any, /So far we have mapped one real landscape, the forested mountain watershed above\. The other kinds of ground are run on fictional examples in the engine's tests/);
+  assert.match(any, /a plantation is never counted, in any biome/);
+  for (const href of ['/method/#terrain', '/method/#biomes', '/method/#native']) assert.ok(any.includes(`href="${href}"`), href);
+  assert.ok(m.indexOf('id="model"') < m.indexOf('id="anywhere"') && m.indexOf('id="anywhere"') < m.indexOf('id="get"'));
+  // no page offers the service for a valley, a watershed or a town alone
+  for (const [name, page] of Object.entries(html)) assert.doesNotMatch(page, /for your valley|your real valley|whole watershed or town|one valley at a time|Start with one valley/, name);
+  assert.match(h, /This one is a forested mountain watershed\. The same method runs on <a href="\/mapping\/#anywhere">prairie, savanna, coast and dry country<\/a>/);
+  assert.match(h, /along the streams, ridges or whatever lines the land has/);
 });
