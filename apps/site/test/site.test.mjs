@@ -1213,10 +1213,12 @@ test('the mapping service page: prices, a request by email, a real draft shown f
   assert.equal(h.match(/href="mailto:justin@viridisconservation\.com\?subject=Corridor%20map%3A%20free%20fit%20check"/g).length, 2);
   assert.doesNotMatch(h, /<form|stripe|payment link/i);
   // the example is real ground, public layers only, and is called a draft
-  assert.match(h, /This design is a draft\. Its corridor widths are test values that no reviewer has set for this valley, and nothing on it has been walked\./);
+  assert.match(h, /This example is shown as a draft\. Its corridor widths are test values, not yet set for this valley, and nothing on it has been walked\./);
   assert.match(h, /carries no parcel lines: it asks nothing of any landowner/);
   assert.match(h, /not evidence that any species moves along these lines/);
-  assert.match(h, /Only then is a design called reviewed\. We are scheduling the first reviews now\./);
+  // Owner decision, 24 December 2026: Viridis is the reviewer; a client may commission a cross-check.
+  assert.match(h, /Viridis reviews every design: we set the corridor widths with their sources, check the priority places and sign it\. You are free to have your own forester or ecologist cross-check it/);
+  assert.doesNotMatch(h, /scheduling the first reviews|named reviewer/);
   // the model: a flat map first, a canvas that says what it shows, controls that are buttons
   assert.match(h, /<img id="valley-flat" src="\/img\/mad-river-plan\.jpg" width="1024" height="1592" alt="[^"]{120,}"/);
   assert.match(h, /<canvas id="valley-3d" hidden tabindex="0" role="img" aria-label="[^"]{160,}"><\/canvas>/);
