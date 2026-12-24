@@ -1,0 +1,69 @@
+---
+title: The whole landscape first: a corridor plan every woodlot can join
+description: Dendritic Forest Management plans the old-growth corridor over the whole landscape before anyone joins: along every stream, with second ways round, and with a tie for a patch that lies off the plan. Run here by the real engine on a fictional watershed.
+path: /landscape/
+nav: system
+scripts: /js/landscape.js
+---
+<main id="main" class="system-page landscape-page">
+<section class="page-head">
+<p class="eyebrow">The landscape plan</p>
+<h1>The whole landscape first</h1>
+<p class="lede">The plan is drawn over the whole landscape before a single owner joins. Each woodlot then sees its own part of something larger, and decides what to do on its own ground.</p>
+<details class="plain-words" open>
+<summary>In plain words</summary>
+<p>Old forest moves along the land the way water does: down the streams, which already branch into every corner of a valley. So the plan starts as a band of forest along every stream. A branching network has a weakness: cut one branch and everything above it is cut off. So the plan adds a few links between branch tips, which give a second way round. And a patch of forest that lies off the plan is not left out: the engine finds the shortest link that ties it back in.</p>
+</details>
+</section>
+
+<section id="plan" aria-label="The plan on a fictional watershed">
+<div class="landscape-grid">
+<figure class="landscape-map">
+<svg id="l-map" role="img" aria-labelledby="l-map-title" viewBox="0 0 560 520"><title id="l-map-title">A fictional watershed: streams, the corridor plan along them, nine woodlots, links that give second ways round, and one patch tied in.</title></svg>
+<figcaption id="l-legend">
+<span class="key key-plan">Corridor plan</span>
+<span class="key key-stream">Stream</span>
+<span class="key key-woodlot">Woodlot boundary</span>
+<span class="key key-loop">Second way round</span>
+<span class="key key-tie">Tie for a patch off the plan</span>
+</figcaption>
+</figure>
+<div class="landscape-side">
+<fieldset class="landscape-layers">
+<legend>Show</legend>
+<label><input type="checkbox" id="l-show-loops" checked> Second ways round</label>
+<label><input type="checkbox" id="l-show-tie" checked> A patch off the plan, tied in</label>
+<label><input type="checkbox" id="l-show-woodlots" checked> Woodlot boundaries</label>
+</fieldset>
+<p id="l-status" class="hint" aria-live="polite">Running the engine in your browser…</p>
+<dl class="landscape-facts" id="l-facts" hidden>
+<div><dt>The plan alone</dt><dd id="l-plan"></dd></div>
+<div><dt>Its weakness</dt><dd id="l-weak"></dd></div>
+<div><dt>With second ways round</dt><dd id="l-loops"></dd></div>
+<div><dt>A patch off the plan</dt><dd id="l-tie"></dd></div>
+</dl>
+<noscript><p class="note">This figure is drawn by the engine in your browser and needs JavaScript. The method is described in words on <a href="/method/">the method page</a>.</p></noscript>
+</div>
+</div>
+<p class="small">A fictional watershed, not a real place. The corridor widths are test values: no reviewer has signed widths for any real forest. Every link is a straight line on a map for a person to walk, and a connection on a map is not evidence that any species moves along it.</p>
+</section>
+
+<section id="how">
+<h2>What each owner sees</h2>
+<div class="cards three">
+<article class="card"><h3>Their part of the whole</h3><p>The plan crosses a woodlot along its streams. The owner sees how much of their ground it asks for and what share of the whole plan that is.</p></article>
+<article class="card"><h3>What a change costs</h3><p>An owner can leave a branch off their own land. The plan is drawn again and shows what that cuts off upstream. A change never lifts protection that is already agreed.</p></article>
+<article class="card"><h3>A way in from anywhere</h3><p>A woodlot the plan does not reach still counts. The engine ties it to the nearest corridor, and adds a second way out where one exists.</p></article>
+</div>
+</section>
+
+<section class="band cta-band" id="next">
+<h2>Run it for a real valley</h2>
+<p class="lede">VergeCommon runs this same engine for a co-op, on public stream lines, parcel outlines, forest blocks and roads. Public layers are wired for Vermont so far.</p>
+<div class="actions">
+<a class="button primary" href="{{vergecommon-woodland}}">Woodland co-ops on VergeCommon</a>
+<a class="button" href="/studio/">Open the Design Studio</a>
+<a class="button" href="/why/">See the case for a spine</a>
+</div>
+</section>
+</main>
