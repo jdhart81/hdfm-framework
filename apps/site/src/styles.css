@@ -870,3 +870,11 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .rot-shelter .label{font-family:var(--display);font-stretch:85%;font-size:9.5px;fill:var(--ink)}
 .rot-shelter .label.mid{text-anchor:middle}
 @media (max-width:860px){.shelter{grid-template-columns:1fr}}
+/* Design pages (scripts/design-page.mjs) */
+.design-status{font-family:var(--display);font-stretch:92%;font-size:.95rem;margin:.4rem 0 .8rem}
+.design-status .chip{margin-right:.4rem}
+.design-limits{padding-left:1.2rem}
+.design-limits li{margin:.3rem 0}
+.design-cards .valley-thumb{margin-bottom:.8rem;max-height:22rem}
+.cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:720px){.cards.two{grid-template-columns:1fr}}
