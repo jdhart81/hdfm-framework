@@ -74,3 +74,6 @@ dmypy.json
 
 # Node packages
 node_modules/
+
+# The site's own pictures are source (the Mad River model's height grid).
+!apps/site/src/img/*.png
