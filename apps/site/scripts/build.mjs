@@ -22,7 +22,7 @@ const read = f => readFile(path.join(src, f), 'utf8');
 async function releaseVersion() {
   const h = createHash('sha256');
   h.update(await readFile(path.join(src, 'styles.css')));
-  for (const dir of ['js', 'vendor']) for (const f of (await readdir(path.join(src, dir))).sort()) { h.update(f); h.update(await readFile(path.join(src, dir, f))); }
+  for (const dir of ['js', 'vendor', 'img']) for (const f of (await readdir(path.join(src, dir))).sort()) { h.update(f); h.update(await readFile(path.join(src, dir, f))); }
   return h.digest('hex').slice(0, 10);
 }
 const VERSION = await releaseVersion();
@@ -76,7 +76,7 @@ for (const page of await pages()) {
   const nav = k => (meta.nav === k ? ' aria-current="page"' : '');
   const html = (head + body + foot)
     .replaceAll('{{title}}', esc(meta.title)).replaceAll('{{description}}', esc(meta.description)).replaceAll('{{path}}', meta.path)
-    .replaceAll('{{nav-check}}', nav('check')).replaceAll('{{nav-unbroken}}', nav('unbroken')).replaceAll('{{nav-format}}', nav('format'))
+    .replaceAll('{{nav-check}}', nav('check')).replaceAll('{{nav-unbroken}}', nav('unbroken')).replaceAll('{{nav-format}}', nav('format')).replaceAll('{{nav-mapping}}', nav('mapping'))
     .replaceAll('{{version}}', VERSION).replaceAll('{{nav-why}}', nav('why')).replaceAll('{{nav-studio}}', nav('studio')).replaceAll('{{nav-system}}', nav('system')).replaceAll('{{nav-method}}', nav('method')).replaceAll('{{scripts}}', scripts(meta.scripts, page))
     .replaceAll('{{vergecommon}}', esc(config.vergecommon))
     .replaceAll('{{vergecommon-woodland}}', esc(vergecommonWoodland)).replaceAll('{{vergecommon-first-woodlot}}', esc(vergecommonWoodland + '#first-woodlot'))
@@ -89,7 +89,8 @@ for (const page of await pages()) {
 }
 for (const f of ['styles.css', 'favicon.svg']) await cp(path.join(src, f), path.join(dist, f));
 // First-party modules and the bundled engine (scripts/vendor-engine.mjs). No third-party requests at run time.
-for (const d of ['js', 'vendor']) await cp(path.join(src, d), path.join(dist, d), {recursive: true});
+// img: the pictures a page shows, served by this site (the Mad River model's heights and maps).
+for (const d of ['js', 'vendor', 'img']) await cp(path.join(src, d), path.join(dist, d), {recursive: true});
 // llms.txt: where a language model or agent should look, in the llms.txt layout (one H1, a summary
 // quote, then sections of links). The origin and VergeCommon address come from site.config.json.
 const repo = 'https://github.com/jdhart81/hdfm-framework';
@@ -105,6 +106,7 @@ await writeFile(path.join(dist, 'llms.txt'), [
   `- [The method](${config.origin}/): what the corridor check and the old-growth spine do, and what they do not establish`,
   `- [How the system works](${config.origin}/system/): the method as five layers (atlas, design, commit, pay, prove), which of them run today and which are still a design, shown on a fictional watershed`,
   `- [The landscape plan](${config.origin}/landscape/): the corridor plan drawn over a whole fictional watershed before anyone joins, with second ways round the stream network and a tie for a patch off the plan, run in the browser by dfm-core`,
+  `- [The mapping service](${config.origin}/mapping/): commission a corridor design for a real valley, town or ownership; prices; a 3D model of a finished draft for the whole Mad River watershed in Vermont`,
   `- [Why a spine](${config.origin}/why/): the working thesis for retaining 20 to 30 percent of a landscape as connected corridors, the evidence for each part, the open questions and a break-even calculator; a thesis, not a field result`,
   `- [The method in detail](${config.origin}/method/): the five steps of the corridor check, the rules for prairie and flat country, and how plantations and introduced species are kept from counting as old growth`,
   `- [Data format](${config.origin}/data-format/): the Landscape Package v1, one JSON file of WGS84 GeoJSON layers with the minimum corridor width and a source record per layer`,
