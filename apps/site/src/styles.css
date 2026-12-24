@@ -818,3 +818,20 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .landscape-facts dt{font-family:var(--display);font-weight:700;font-size:.95rem}
 .landscape-facts dd{margin:.15rem 0 0}
 @media (max-width:820px){.landscape-grid{grid-template-columns:1fr}}
+
+/* The mapping service page (/mapping/) and its 3D valley model */
+.valley-frame{position:relative;aspect-ratio:16/11;background:linear-gradient(#eef0e6,#f7f6f1);border:1px solid var(--rule);overflow:hidden;margin-top:1.25rem}
+.valley-frame img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.valley-frame canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+.valley-frame canvas:active{cursor:grabbing}
+.valley-frame [hidden]{display:none}
+.valley-controls{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;justify-content:space-between;padding:.6rem 0;font-family:var(--display);font-stretch:92%}
+.valley-controls[hidden]{display:none}
+.valley-buttons{display:flex;gap:.4rem}
+.valley-buttons button{font:inherit;font-size:1.1rem;line-height:1;width:2.4rem;height:2.4rem;border:1px solid var(--rule);background:var(--paper);color:var(--ink);cursor:pointer}
+.valley-buttons button:hover{border-color:var(--moss)}
+.valley-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem;margin:1.25rem 0}
+.valley-facts dt{font-family:var(--display);font-weight:800;font-size:1.9rem;color:var(--moss);line-height:1.1}
+.valley-facts dd{margin:.25rem 0 0;font-size:.95rem}
+.price-cards .chip{font-size:1.05rem}
+@media (max-width:820px){.valley-frame{aspect-ratio:4/5}.valley-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -42,7 +42,7 @@ test('every internal link and asset resolves to a built file', async () => {
 
 // Pages work without JavaScript. Four pages add first-party modules: the home page's globe, the
 // Design Studio, the system tour and the break-even calculator. Nothing else may load a script, and no script may come from elsewhere.
-const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js']};
+const SCRIPT_PAGES = {'index.html': ['/js/globe.js', '/js/zoom.js', '/js/tour.js'], 'studio/index.html': ['/js/studio.js'], 'studio/open/index.html': ['/js/open.js'], 'why/index.html': ['/js/explorer.js'], 'system/index.html': ['/js/tour.js'], 'landscape/index.html': ['/js/landscape.js'], 'mapping/index.html': ['/js/mapping.js']};
 const scriptTags = h => [...h.matchAll(/<script[^>]*>/gi)].map(m => m[0]);
 
 test('no third-party requests: no external scripts, styles, fonts or images', () => {
@@ -79,7 +79,7 @@ test('the map illustration is labelled for screen readers and marked as not a re
 
 test('sitemap lists the public pages', async () => {
   const xml = await readFile(path.join(dist, 'sitemap.xml'), 'utf8');
-  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/landscape/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
+  for (const u of ['/', '/unbroken/', '/data-format/', '/why/', '/studio/', '/studio/open/', '/system/', '/landscape/', '/mapping/', '/method/']) assert.match(xml, new RegExp(`<loc>https://dendriticforest\\.com${u.replace(/\//g, '\\/')}</loc>`));
   assert.doesNotMatch(xml, /404/);
 });
 
@@ -271,19 +271,23 @@ test('the repository llms.txt is in the llms.txt layout, links to files that exi
   assert.match(await readFile(path.join(repoRoot, 'README.md'), 'utf8'), /\n## Try it from your agent\n/);
 });
 
-test('every page links the related open projects and one labelled Viridis service link; one price line on the home page and no purchase language', async () => {
-  // The method is free here; paid work is done and paid for on viridisconservation.com, never on this site.
+test('every page links the related open projects and one labelled mapping service link; prices on the home offer and the mapping page only, and no purchase language', async () => {
+  // Owner decision, 24 December 2026: mapping work is requested through this site (/mapping/), not
+  // through viridisconservation.com. The method stays free here, and nothing is sold or paid for
+  // on any page: a visitor writes, and is sent a quote.
   const {vergecommon} = JSON.parse(await readFile(path.join(dist, '..', 'site.config.json'), 'utf8'));
   for (const [name, h] of Object.entries(html)) {
     const foot = h.slice(h.indexOf('<footer class="site-foot">'));
-    for (const url of ['https://globalsoilintelligence.com/', 'https://viridisconservation.com/ecosystem', 'https://viridisconservation.com/organizations', vergecommon]) {
+    for (const url of ['https://globalsoilintelligence.com/', 'https://viridisconservation.com/ecosystem', '/mapping/', vergecommon]) {
       assert.ok(foot.includes(`href="${url}"`), `${name} footer links ${url}`);
     }
-    assert.equal(foot.match(/Ask Viridis to run and review a check/g)?.length, 1, `${name}: one service link`);
-    // Owner decision, 19 December 2026: the reviewed design's price is stated once, in the home
-    // page's offer. No other page carries a price, and no page carries purchase language.
-    const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op; larger landscapes are quoted. The first fit check is free.';
-    const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : h;
+    assert.equal(foot.match(/Commission a corridor map/g)?.length, 1, `${name}: one service link`);
+    assert.ok(!h.includes('viridisconservation.com/organizations'), `${name}: paid work is no longer sent to the Viridis organizations page`);
+    // Prices are stated in the home page's offer (owner decision, 19 December 2026) and on the
+    // mapping page (24 December 2026). No other page carries a price, and no page carries
+    // purchase language.
+    const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole watershed. The first fit check is free.';
+    const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : name === 'mapping/index.html' ? h.replace('<p class="chip live">$1,500</p>', '').replace('<p class="chip live">From $4,000</p>', '') : h;
     if (name === 'index.html') assert.equal(h.split(PRICE_LINE).length, 2, 'the price line appears exactly once');
     assert.doesNotMatch(rest, /[$€£]\s?\d|per month|subscribe|buy now|checkout/i, `${name}: no other price or purchase language`);
     assert.doesNotMatch(foot, /[?&]utm_|[?&]ref=/, `${name}: footer links carry no tracking`);
@@ -634,10 +638,10 @@ test('the zoom through the scales and the tour readouts say only what the exampl
   }
   assert.match(h, /The region, continent and Earth are illustrations of the aim, not maps/);
   assert.match(h, /<canvas id="zoom-globe"[^>]+role="img"[^>]+aria-label="[^"]{60,}"/);
-  // The offer near the top sends paid work to Viridis and states the reviewed design's price.
+  // The offer near the top sends paid work to the mapping service page and states its prices.
   const offer = h.slice(h.indexOf('<section class="offer"'), h.indexOf('</section>', h.indexOf('<section class="offer"')));
-  assert.ok(offer.includes('href="https://viridisconservation.com/organizations"'));
-  assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op; larger landscapes are quoted. The first fit check is free.'));
+  assert.ok(offer.includes('href="/mapping/"'));
+  assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole watershed. The first fit check is free.'));
   assert.ok(h.indexOf('<section class="offer"') < h.indexOf('<section id="spine">'), 'the offer comes before the detail');
 
   // The tour's readouts, against the fixture and the engine.
@@ -1199,4 +1203,57 @@ test('LP1 to LP4: the landscape page prints what the engine returns on its ficti
   assert.match(h, /A fictional watershed, not a real place\. The corridor widths are test values/);
   assert.match(h, /not evidence that any species moves along it/);
   assert.match(html['system/index.html'], /href="\/landscape\/"/);
+});
+
+test('the mapping service page: prices, a request by email, a real draft shown for what it is, and how the three places fit', async () => {
+  const h = html['mapping/index.html'];
+  // prices once each, a free fit check, and no way to pay here
+  assert.equal(h.split('$1,500').length, 2); assert.equal(h.split('From $4,000').length, 2);
+  assert.match(h, /Nothing is sold or paid for on this page: you write to us, and we reply with a quote\./);
+  assert.equal(h.match(/href="mailto:justin@viridisconservation\.com\?subject=Corridor%20map%3A%20free%20fit%20check"/g).length, 2);
+  assert.doesNotMatch(h, /<form|stripe|payment link/i);
+  // the example is real ground, public layers only, and is called a draft
+  assert.match(h, /This design is a draft\. Its corridor widths are test values that no reviewer has set for this valley, and nothing on it has been walked\./);
+  assert.match(h, /carries no parcel lines: it asks nothing of any landowner/);
+  assert.match(h, /not evidence that any species moves along these lines/);
+  assert.match(h, /Only then is a design called reviewed\. We are scheduling the first reviews now\./);
+  // the model: a flat map first, a canvas that says what it shows, controls that are buttons
+  assert.match(h, /<img id="valley-flat" src="\/img\/mad-river-plan\.jpg" width="1024" height="1592" alt="[^"]{120,}"/);
+  assert.match(h, /<canvas id="valley-3d" hidden tabindex="0" role="img" aria-label="[^"]{160,}"><\/canvas>/);
+  for (const id of ['valley-plan', 'valley-left', 'valley-right', 'valley-in', 'valley-out', 'valley-status', 'valley-controls']) assert.match(h, new RegExp(`\\sid="${id}"`), id);
+  // how it fits: learn here, map here, act in VergeCommon, the company behind
+  const fit = h.slice(h.indexOf('<section id="together">'));
+  for (const step of ['Learn', 'Map', 'Act', 'Behind it']) assert.ok(fit.includes(`<span class="flow-step">${step}</span>`), step);
+  assert.ok(fit.includes('href="https://vergecommon.com/woodland/"') && fit.includes('href="https://viridisconservation.com"'));
+  // the pictures are this site's own files, and the figures on the page are the run's
+  const {stat} = await import('node:fs/promises');
+  for (const [f, max] of [['mad-river-heights.png', 600_000], ['mad-river-plan.jpg', 600_000], ['mad-river-ground.jpg', 600_000]]) {
+    const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < max, `${f}: ${size}`);
+  }
+  for (const figure of ['24.4%', '75%', '306', '138', '37,205 hectares', '1,152 mapped stream lines']) assert.ok(h.includes(figure), figure);
+  // every page's navigation offers it
+  for (const [name, page] of Object.entries(html)) assert.match(page, /<a href="\/mapping\/"[^>]*>Mapping service<\/a>/, name);
+});
+
+test('T3-1: the terrain mesh places heights from an image in kilometres, by hand', async () => {
+  const {meshOf, metresOf, HEIGHT_SCALE} = await import(path.join(siteRoot, 'src', 'js', 'terrain3d.js'));
+  assert.equal(HEIGHT_SCALE, 50);
+  assert.equal(metresOf(0, 50), 1); assert.equal(metresOf(1, 0), 5.12); assert.equal(metresOf(195, 80), 1000);
+  // a 3 by 3 image on the equator, 0.02 degrees each way: flat at 100 m with a 1,000 m middle
+  const px = m => { const v = m * 50; return [v >> 8, v & 255, 0, 255]; };
+  const data = Uint8ClampedArray.from([100, 100, 100, 100, 1000, 100, 100, 100, 100].flatMap(px));
+  const mesh = meshOf({data, width: 3, height: 3}, [0, -0.01, 0.02, 0.01], {step: 1, lift: 2});
+  assert.equal(mesh.cols, 3); assert.equal(mesh.rows, 3); assert.equal(mesh.idx.length, 24);
+  assert.ok(Math.abs(mesh.wKm - 0.02 * 111.32) < 1e-6 && Math.abs(mesh.hKm - 0.02 * 110.95) < 1e-9);
+  assert.equal(mesh.lowM, 100); assert.equal(mesh.highM, 1000);
+  const at = k => [...mesh.pos.slice(k * 3, k * 3 + 3)].map(v => Math.round(v * 1e4) / 1e4);
+  assert.deepEqual(at(4), [0, 2, 0], 'the middle: at the centre, 1,000 m drawn twice as tall, in km');
+  assert.deepEqual(at(0), [-1.1132, 0.2, -1.1095], 'the north-west corner: west is negative x, north is negative z');
+  assert.deepEqual(at(8), [1.1132, 0.2, 1.1095]);
+  assert.deepEqual([...mesh.uv.slice(0, 2)], [0, 0]); assert.deepEqual([...mesh.uv.slice(16, 18)], [1, 1]);
+  assert.throws(() => meshOf({data: new Uint8ClampedArray(4 * 300 * 300), width: 300, height: 300}, [0, 0, 1, 1], {step: 1}), /too fine/);
+  // T3-2, T3-3 in the source: the size follows the container and is capped; motion stops for the reader
+  const src = await readFile(path.join(siteRoot, 'src', 'js', 'terrain3d.js'), 'utf8');
+  assert.match(src, /Math\.min\(window\.devicePixelRatio \|\| 1, 2\)/); assert.match(src, /Math\.min\(1600,/);
+  assert.match(src, /prefers-reduced-motion: reduce/); assert.doesNotMatch(src, /fetch\(|XMLHttpRequest|addEventListener\('wheel'/);
 });
