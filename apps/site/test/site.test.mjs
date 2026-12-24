@@ -123,7 +123,7 @@ test('every page links to VergeCommon, and nothing promises what is not live yet
     html['unbroken/index.html'].includes(`href="${woodland}#first-woodlot"`),
     'the pilot offer goes to the first-woodlot contact',
   );
-  assert.match(html['index.html'], /woodland page says whether they are open yet/);
+  assert.match(html['method/index.html'], /woodland page says whether they are open yet/);
   assert.doesNotMatch(html['index.html'], /woodland projects are open/i);
 });
 
@@ -155,7 +155,8 @@ test('every id on a page is unique, including the reused spine geometry', () => 
 });
 
 test('the spine section shows four stages in time order, decorative panels hidden from screen readers', () => {
-  const h = html['index.html'];
+  // Since the home page was rewritten around the mission (24 December 2026) the spine section is on /system/.
+  const h = html['system/index.html'];
   const section = h.slice(h.indexOf('<section id="spine">'), h.indexOf('</section>', h.indexOf('<section id="spine">')));
   assert.deepEqual([...section.matchAll(/class="spine-map spine-panel stage-([a-d])"/g)].map(m => m[1]), ['a', 'b', 'c', 'd']);
   assert.equal((section.match(/aria-hidden="true" focusable="false"/g) || []).length, 4);
@@ -205,7 +206,8 @@ test('the biome section says what the engine does on flat land, and keeps roads 
 });
 
 test('the spine section claims only what the engine tests', () => {
-  const home = html['index.html'];
+  assert.doesNotMatch(html['index.html'], /second way around/i);
+  const home = html['system/index.html'];
   // Loops are tested for single points of failure; the page must not promise that a loop always gives a way around.
   assert.doesNotMatch(home, /second way around/i);
   assert.match(home, /shows where one disturbance/);
@@ -642,7 +644,7 @@ test('the zoom through the scales and the tour readouts say only what the exampl
   const offer = h.slice(h.indexOf('<section class="offer"'), h.indexOf('</section>', h.indexOf('<section class="offer"')));
   assert.ok(offer.includes('href="/mapping/"'));
   assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole watershed. The first fit check is free.'));
-  assert.ok(h.indexOf('<section class="offer"') < h.indexOf('<section id="spine">'), 'the offer comes before the detail');
+  assert.ok(h.indexOf('<section id="valley"') < h.indexOf('<section class="offer"') && h.indexOf('<section class="offer"') < h.indexOf('<section id="scales">'), 'the offer comes straight after the real valley');
 
   // The tour's readouts, against the fixture and the engine.
   const engine = await import(path.join(siteRoot, 'src', 'vendor', 'dfm-engine.js'));
@@ -1140,7 +1142,7 @@ test('a first-time visitor is told the idea in plain words before any term is us
   // Every term the site leans on is defined once, in the same place.
   for (const term of ['Old growth', 'Core area', 'Corridor', 'Spine', 'Link', 'Weak point', 'Loop', 'Consent']) assert.match(primer, new RegExp(`<dt>${term}</dt><dd>[^<]{20,}</dd>`));
   // A next step for each kind of visitor, and the owner's leads to VergeCommon's no-account try.
-  for (const href of ['/system/', '/studio/', 'https://vergecommon.com/try', '#use', '/why/']) assert.ok(primer.includes(`href="${href}"`), href);
+  for (const href of ['/system/', '/studio/', 'https://vergecommon.com/try', '/method/#use', '/why/']) assert.ok(primer.includes(`href="${href}"`), href);
   // Settled and open are told apart here too.
   assert.match(primer, /has not been tested in the field/);
   assert.doesNotMatch(primer, /guarantee|proven|certif/i);
@@ -1283,4 +1285,26 @@ test('UX review, 24 December 2026: the home page shows the real valley early, an
   }
   assert.match(html['landscape/index.html'], /<a href="\/landscape\/" aria-current="page">Landscape plan<\/a>/);
   assert.ok(html['landscape/index.html'].includes('href="/mapping/">See a real valley, and the mapping service</a>'));
+});
+
+test('the home page is about the mission: whole landscapes first, nine sections, the harvest check as how a plan is kept', () => {
+  const h = html['index.html'];
+  // Owner decision, 24 December 2026: be clear about the mission. The home page tells one story.
+  assert.match(h, /<p class="eyebrow mission">Our mission: rejoin the world's old forest, one valley at a time<\/p>\n<h1>Keep the woods working\./);
+  const main = h.slice(h.indexOf('<main'), h.indexOf('</main>'));
+  const ids = [...main.matchAll(/<section[^>]*?(?:id="([\w-]+)"|aria-label="([^"]+)")[^>]*>/g)].map(m => m[1] ?? m[2]);
+  assert.deepEqual(ids, ['top', 'new-here', 'valley', 'offer', 'scales', 'case', 'The method in three numbers', 'ecosystem', 'limits', 'start']);
+  for (const gone of ['studio-teaser', 'spine', 'check', 'use', 'who', 'research', 'everywhere']) assert.ok(!main.includes(`<section id="${gone}"`), gone);
+  // what moved is still on the site, where a reader looking for detail goes
+  for (const id of ['check', 'use', 'research']) assert.match(html['method/index.html'], new RegExp(`<section id="${id}">`), id);
+  assert.match(html['system/index.html'], /<section id="spine">/);
+  assert.match(html['why/index.html'], /<section id="who">/);
+  // the three places to take part, then the check as the way a plan is kept
+  const part = h.slice(h.indexOf('<section id="ecosystem">'), h.indexOf('</section>', h.indexOf('<section id="ecosystem">')));
+  assert.deepEqual([...part.matchAll(/<span class="flow-step">([^<]+)<\/span>/g)].map(m => m[1]), ['Learn', 'Map', 'Act', 'Keep it']);
+  for (const href of ['/system/', '/landscape/', '/studio/', '/mapping/', 'https://vergecommon.com/woodland/', '/method/#check', '/method/#how', '/data-format/']) assert.ok(part.includes(`href="${href}"`), href);
+  // shorter than it was: under 1,900 words of text (it was about 2,600)
+  const words = main.replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length;
+  assert.ok(words < 1900, `${words} words`);
+  assert.match(h, /the check measures structure, not movement/);
 });

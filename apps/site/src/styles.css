@@ -848,3 +848,5 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
   .site-head nav a{font-size:.92rem}
   .site-head nav a.nav-cta{padding:.3rem .7rem}
 }
+
+.eyebrow.mission{color:var(--moss);font-size:.95rem;margin-bottom:.6rem}
