@@ -835,3 +835,16 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .valley-facts dd{margin:.25rem 0 0;font-size:.95rem}
 .price-cards .chip{font-size:1.05rem}
 @media (max-width:820px){.valley-frame{aspect-ratio:4/5}.valley-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Home: the real valley, and a header that stays short on a phone */
+#valley{align-items:center}
+.valley-thumb{display:block;border:1px solid var(--rule);background:var(--paper);max-height:34rem;overflow:hidden}
+.valley-thumb img{display:block;width:100%;height:auto}
+.valley-facts.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:860px){.valley-thumb{max-height:26rem}}
+@media (max-width:640px){
+  .site-head{padding-block:.6rem;gap:.35rem 1rem}
+  .site-head nav{gap:.15rem .95rem}
+  .site-head nav a{font-size:.92rem}
+  .site-head nav a.nav-cta{padding:.3rem .7rem}
+}
