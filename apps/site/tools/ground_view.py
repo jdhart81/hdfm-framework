@@ -9,6 +9,9 @@ Invariants:
       exists in `forest.sources`; a future state must be marked `basis: "scenario"`.
   GV2 trees are drawn in proportion to the shares given, and the shares are printed under each
       panel, so the picture never claims more than the numbers do.
+  GV5 the background is the place's own: the far ridge lines are read from the design's elevation data
+      (`forest.scenery`), and each kind of tree is drawn in the form this file holds for it; a kind
+      with no form, or a design with no scenery, is refused, never given another place's look.
   GV4 every added detail (light, ferns, moss, stones, far trees, ridges) is scenery: none of it is
       placed from data, and none shows an animal or a named species that the research did not give.
   GV3 tree sizes, dead trees and logs are drawn by rule for "mature" and "old" stands; they are
@@ -123,14 +126,18 @@ def person(ax, x, z=60):
     ax.plot([x-0.18, x], [g, g+0.85], color=INK, lw=1.3, zorder=z); ax.plot([x+0.18, x], [g, g+0.85], color=INK, lw=1.3, zorder=z)
     ax.plot([x, x], [g+0.85, g+1.5], color=c, lw=2.4, zorder=z, solid_capstyle='round'); ax.add_patch(Circle((x, g+1.66), 0.14, fc='#e8c9a8', ec=INK, lw=.3, zorder=z))
 
-def scene(ax, x0, x1, top, rng, stream=True, floor='litter'):
-    """Sky, far ridges, soil and stream. GV4: scenery only."""
+def scene(ax, x0, x1, top, rng, stream=True, floor='litter', scenery=None):
+    """Sky, the place's own far ridges (GV5), soil and stream. GV4: scenery only."""
     xs = np.linspace(x0, x1, 900); gy = ground(xs)
     ax.imshow(np.linspace(0, 1, 96)[:, None], extent=(x0, x1, -3.4, top), cmap=LinearSegmentedColormap.from_list('sky', ['#f6f1df', '#e9efe6', '#cfe0ea']), aspect='auto', zorder=0, origin='lower')
     ax.add_patch(Circle((x0+(x1-x0)*0.22, top*0.80), top*0.20, fc='#fff7d6', ec='none', alpha=0.35, zorder=0.1)); ax.add_patch(Circle((x0+(x1-x0)*0.22, top*0.80), top*0.09, fc='#fffbe8', ec='none', alpha=0.6, zorder=0.11))
-    for k, (hgt, col) in enumerate(((0.46, '#c3d3cf'), (0.33, '#a9c0b5'))):                     # two far ridges
-        ry = top*hgt + top*0.07*np.sin(xs*0.035 + k*1.9 + rng.uniform(0, 3)) + top*0.03*np.sin(xs*0.11 + k)
-        ax.fill_between(xs, ry, gy, color=col, lw=0, zorder=0.2+k*0.1)
+    if scenery:                                         # GV5: the skyline and shoulder of the design's own ground
+        lo, hi = scenery['low'], scenery['high']; span = max(hi-lo, 1.0)
+        relief = min(1.0, span/900.0)                   # low country stays low: a prairie horizon is not drawn as mountains
+        for k, (key, col, base, amp) in enumerate((('skyline', '#c3d3cf', 0.20, 0.36), ('shoulder', '#a9c0b5', 0.14, 0.30))):
+            prof = np.asarray(scenery[key], float); px = np.linspace(x0, x1, len(prof))
+            ry = top*(base + amp*relief*(np.interp(xs, px, prof)-lo)/span)
+            ax.fill_between(xs, ry, gy, color=col, lw=0, zorder=0.2+k*0.1)
     for band, (dy, col) in enumerate(((0.0, '#3f5a2f'), (0.28, '#5a4630'), (0.95, '#6f5a42'), (2.0, '#85705a'))):   # litter, topsoil, subsoil, till
         ax.fill_between(xs, gy-dy, -3.4, color=col, lw=0, zorder=40+band*0.1)
     for k in range(int((x1-x0)*0.7)):                   # stones in the till
@@ -170,6 +177,8 @@ NAME = {'beech': 'Beech', 'maple': 'Maples', 'birch': 'Birches', 'oak': 'Oaks', 
 
 def check_forest(f):
     """GV1. Raises ValueError with the reason."""
+    sc = (f or {}).get('scenery') or {}
+    if f and not (isinstance(sc.get('skyline'), list) and len(sc['skyline']) >= 12 and len(sc.get('shoulder', [])) == len(sc['skyline']) and sc.get('high', 0) > sc.get('low', 0) and str(sc.get('view', '')).strip()): raise ValueError('the design has no scenery read from its own elevation data (forest.scenery): the background is never borrowed from another place')
     if not f or not str(f.get('bioregion', '')).strip(): raise ValueError('the design has no forest block with a named bioregion: do the research first (docs/FOREST_TRAJECTORY.md)')
     ids = {s['id'] for s in f.get('sources', [])}
     bases = [s.get('basis') for s in f.get('states', [])]
@@ -246,7 +255,7 @@ def draw_rotation(forest, out, width_m=115, rotation=60, years=(0, 20, 40, 60)):
     plt.rcParams.update({'font.size': 9, 'savefig.dpi': 220})
     fig = plt.figure(figsize=(11, 2.25*len(years)))
     for i, yr in enumerate(years):
-        rng = np.random.default_rng(100); ax = fig.add_axes([0.07, 1-(i+1)/len(years)+0.004, 0.925, 1/len(years)-0.012]); scene(ax, x0, x1, top, rng, floor='grass')
+        rng = np.random.default_rng(100); ax = fig.add_axes([0.07, 1-(i+1)/len(years)+0.004, 0.925, 1/len(years)-0.012]); scene(ax, x0, x1, top, rng, floor='grass', scenery=forest['scenery'])
         ages = (yr % rotation, (yr + rotation//2) % rotation)
         for (xa, xb), age, side in (((x0, -half-1), ages[0], -1), ((half+1, x1), ages[1], 1)):
             kind, grow, words = stage(age); rng = np.random.default_rng(1000 + age*2 + (side > 0))   # one look per stand and age
@@ -280,7 +289,7 @@ def draw(forest, out):
     fig = plt.figure(figsize=(7.2, 4.0))
     gs = fig.add_gridspec(2, len(states), height_ratios=[1, 0.58], left=0.005, right=0.995, top=0.86, bottom=0.01, wspace=0.03, hspace=0.04)
     for i, s in enumerate(states):
-        rng = np.random.default_rng(s.get('seed', i)); ax = fig.add_subplot(gs[0, i]); scene(ax, -34, 34, 41, rng, floor='litter')
+        rng = np.random.default_rng(s.get('seed', i)); ax = fig.add_subplot(gs[0, i]); scene(ax, -34, 34, 41, rng, floor='litter', scenery=forest['scenery'])
         stand2(ax, -34, 34, s['structure'], s['mix'], rng); person(ax, -9)
         ax.text(0, 1.14, s['title'], transform=ax.transAxes, fontsize=9, va='bottom'); ax.text(0, 1.03, s['note'], transform=ax.transAxes, fontsize=7, color='#6B6B6B', va='bottom')
         ax.plot([-31, -21], [-2.5, -2.5], color='white', lw=1.2, zorder=80); ax.text(-19.5, -2.5, '10 m', color='white', fontsize=7, ha='left', va='center', zorder=80)
@@ -293,7 +302,7 @@ def draw_section(forest, out, width_m=115):
     check_forest(forest); now = next(s for s in forest['states'] if s['basis'] == 'inventory')['mix']; nxt = forest['states'][-1]['mix']
     half = width_m/2; x0, x1, top = -165, 105, 46; rng = np.random.default_rng(7)
     plt.rcParams.update({'font.size': 9, 'savefig.dpi': 240})
-    fig = plt.figure(figsize=(11, 3.0)); ax = fig.add_axes([0.005, 0.02, 0.99, 0.96]); scene(ax, x0, x1, top, rng, floor='grass')
+    fig = plt.figure(figsize=(11, 3.0)); ax = fig.add_axes([0.005, 0.02, 0.99, 0.96]); scene(ax, x0, x1, top, rng, floor='grass', scenery=forest['scenery'])
     stand2(ax, -165, -122, 'young', now, rng); stand2(ax, -121, -half-1, 'mature', now, rng); stand2(ax, -half+1, half-1, 'old', nxt, rng); stand2(ax, half+1, 105, 'pole', now, rng)
     for x in np.arange(-160, -124, 9): ax.add_patch(Rectangle((x-0.3, float(ground(x))), 0.6, 0.45, fc=BARKL, ec='none', zorder=37))    # stumps
     person(ax, -half-3); person(ax, -140)

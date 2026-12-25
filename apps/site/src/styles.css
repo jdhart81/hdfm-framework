@@ -886,3 +886,4 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .forest-table th,.forest-table td{padding:.3rem .8rem;border-bottom:1px solid var(--rule);text-align:right;vertical-align:bottom}
 .forest-table th[scope=row],.forest-table thead th:first-child{text-align:left}
 .forest-table thead span{font-weight:400;font-size:.8rem}
+.forest-table td.note{text-align:left;font-size:.85rem;max-width:26rem}

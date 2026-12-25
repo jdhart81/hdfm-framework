@@ -238,6 +238,300 @@
       1600,
       1258
     ],
-    "rotationAlt": "Four drawn side views of the same ground at years 0, 20, 40 and 60. In the middle of each is a band of very large old trees 115 metres across on a stream, the same in every view. To its left, stand A is freshly harvested with a stack of logs, then regrows to a mature stand, and is harvested again at year 60. To its right, stand B is 30 years old, then nearly ready, then young growth after its own harvest, then 30 years old again."
+    "rotationAlt": "Four drawn side views of the same ground at years 0, 20, 40 and 60. In the middle of each is a band of very large old trees 115 metres across on a stream, the same in every view. To its left, stand A is freshly harvested with a stack of logs, then regrows to a mature stand, and is harvested again at year 60. To its right, stand B is 30 years old, then nearly ready, then young growth after its own harvest, then 30 years old again.",
+    "scenery": {
+      "view": "looking north up the valley; the far line is the highest ground in each strip of the design's map area, the nearer line its upper slopes, from USGS elevation data",
+      "low": 99,
+      "high": 1240,
+      "skyline": [
+        1157,
+        1220,
+        1240,
+        1198,
+        1127,
+        1035,
+        1055,
+        1004,
+        1032,
+        1231,
+        1233,
+        1057,
+        992,
+        957,
+        935,
+        813,
+        764,
+        790,
+        775,
+        768,
+        742,
+        807,
+        927,
+        956,
+        975,
+        926,
+        889,
+        871,
+        830,
+        852,
+        854,
+        877,
+        769,
+        724,
+        731,
+        728,
+        777,
+        733,
+        703,
+        687,
+        653,
+        659,
+        703,
+        690,
+        676,
+        669,
+        643,
+        612
+      ],
+      "shoulder": [
+        829,
+        903,
+        969,
+        917,
+        842,
+        803,
+        781,
+        739,
+        732,
+        707,
+        707,
+        694,
+        660,
+        643,
+        595,
+        521,
+        510,
+        533,
+        514,
+        487,
+        488,
+        518,
+        582,
+        647,
+        703,
+        682,
+        662,
+        657,
+        650,
+        638,
+        592,
+        543,
+        500,
+        498,
+        478,
+        456,
+        426,
+        427,
+        463,
+        475,
+        483,
+        497,
+        515,
+        505,
+        478,
+        475,
+        464,
+        449
+      ]
+    }
+  },
+  "income": {
+    "place": "Mad River region, Vermont",
+    "horizonYears": 60,
+    "image": "mad-river-income.png",
+    "imageSize": [
+      1802,
+      952
+    ],
+    "alt": "A line chart of income per acre added up over 60 years. Timber on a working acre reaches about $1,170, inside a shaded range from $540 to $2,100. Carbon credits at today's price reach about $494. A carbon programme reaches $300 at year 20, where its first contract ends, and $900 if renewed twice. Carbon credits at a forecast higher price reach about $1,879.",
+    "inputs": {
+      "sequestrationStart": {
+        "value": 1.142,
+        "unit": "tonnes of CO2 per acre a year",
+        "basis": "measured",
+        "sources": [
+          "vtfci2025"
+        ],
+        "note": "Vermont average in live trees and roots, 2022 (0.969 above ground and 0.173 below)"
+      },
+      "sequestrationLate": {
+        "value": 0.39,
+        "unit": "tonnes of CO2 per acre a year",
+        "basis": "derived",
+        "sources": [
+          "keeton2011"
+        ],
+        "note": "from live wood of 195 tonnes per hectare in mature stands to 266 in old growth, taken over about 135 years, half of it carbon"
+      },
+      "decayYears": {
+        "value": 40,
+        "unit": "years",
+        "basis": "assumption",
+        "note": "how fast growth slows from today's rate toward the old-growth rate"
+      },
+      "creditPrice": {
+        "value": 17.5,
+        "unit": "dollars per tonne",
+        "basis": "market",
+        "sources": [
+          "fastmarkets"
+        ],
+        "note": "US improved-forest-management removal credits, $17.10 in November 2025 and $18.25 in November 2026"
+      },
+      "creditPriceForecast": {
+        "value": 73,
+        "unit": "dollars per tonne",
+        "basis": "forecast",
+        "sources": [
+          "carbonpulse"
+        ],
+        "yearsFromNow": 9,
+        "note": "analysts' view for 2035"
+      },
+      "ownerShare": {
+        "value": 0.6,
+        "unit": "share",
+        "basis": "assumption",
+        "note": "what reaches the owner after the buffer pool, verification and a developer's share"
+      },
+      "programPerAcreYear": {
+        "value": 15,
+        "unit": "dollars per acre a year",
+        "basis": "programme",
+        "sources": [
+          "ffcp"
+        ],
+        "guaranteedYears": 20,
+        "note": "Family Forest Carbon Program, Grow Older Forests, as offered in Vermont in 2022: $300 an acre over a 20-year contract"
+      },
+      "timberLow": {
+        "value": 9,
+        "unit": "dollars per acre a year",
+        "basis": "market",
+        "sources": [
+          "northernwoodlands"
+        ],
+        "note": "a published long-run average for Vermont woodland"
+      },
+      "timberMid": {
+        "value": 19.5,
+        "unit": "dollars per acre a year",
+        "basis": "derived",
+        "sources": [
+          "fia2022",
+          "stumpage2022"
+        ],
+        "note": "Vermont net growth of 44 cubic feet an acre a year; 30% as sawlogs at $250 a thousand board feet, the rest at $8 a cord"
+      },
+      "timberHigh": {
+        "value": 35,
+        "unit": "dollars per acre a year",
+        "basis": "assumption",
+        "note": "a productive, well-run sugar maple stand"
+      }
+    },
+    "sources": [
+      {
+        "id": "vtfci2025",
+        "cite": "Vermont Forest Carbon Inventory, 2025.",
+        "url": "https://www.uvm.edu/d10-files/documents/2025-03/VTForestCarbonInventory2025.pdf"
+      },
+      {
+        "id": "keeton2011",
+        "cite": "Keeton, Whitman, McGee and Goodale 2011, Forest Science 57(6): 489–505.",
+        "url": "https://doi.org/10.1093/forestscience/57.6.489"
+      },
+      {
+        "id": "fastmarkets",
+        "cite": "Fastmarkets voluntary carbon assessments, November 2025 and November 2026.",
+        "url": "https://www.fastmarkets.com/insights/older-redd-project-credits-soften-as-ifm-supply-surges/"
+      },
+      {
+        "id": "carbonpulse",
+        "cite": "Carbon Pulse, IFM carbon credits to exceed $73/t by 2035 (analysts).",
+        "url": "https://carbon-pulse.com/415962/"
+      },
+      {
+        "id": "ffcp",
+        "cite": "VTDigger, 14 July 2022: new programme offers funds to landowners who manage forests for carbon.",
+        "url": "https://vtdigger.org/2022/07/14/new-program-offers-funds-to-landowners-who-manage-forests-for-carbon/"
+      },
+      {
+        "id": "northernwoodlands",
+        "cite": "Northern Woodlands, Money doesn't grow on trees.",
+        "url": "https://northernwoodlands.org/articles/article/money-doesnt-grow-on-trees"
+      },
+      {
+        "id": "fia2022",
+        "cite": "Vermont Forest Inventory and Analysis resource update, 2022.",
+        "url": "https://fpr.vermont.gov/sites/fpr/files/documents/VT2022resourceUpdateFIA.pdf"
+      },
+      {
+        "id": "stumpage2022",
+        "cite": "Vermont Stumpage Report, third quarter 2022.",
+        "url": "https://fpr.vermont.gov/dec/sites/fpr/files/doc_library/stmpg_22Q3_RPT.pdf"
+      }
+    ],
+    "results": {
+      "firstYear": {
+        "creditsToday": 12.0,
+        "creditsRising": 12.0,
+        "programme": 15.0,
+        "programmeRenewed": 15.0,
+        "timberLow": 9.0,
+        "timberMid": 19.5,
+        "timberHigh": 35.0
+      },
+      "runningTotal": {
+        "10": {
+          "creditsToday": 112,
+          "creditsRising": 284,
+          "programme": 150,
+          "programmeRenewed": 150,
+          "timberLow": 90,
+          "timberMid": 195,
+          "timberHigh": 350
+        },
+        "20": {
+          "creditsToday": 208,
+          "creditsRising": 684,
+          "programme": 300,
+          "programmeRenewed": 300,
+          "timberLow": 180,
+          "timberMid": 390,
+          "timberHigh": 700
+        },
+        "40": {
+          "creditsToday": 366,
+          "creditsRising": 1344,
+          "programme": 300,
+          "programmeRenewed": 600,
+          "timberLow": 360,
+          "timberMid": 780,
+          "timberHigh": 1400
+        },
+        "60": {
+          "creditsToday": 494,
+          "creditsRising": 1879,
+          "programme": 300,
+          "programmeRenewed": 900,
+          "timberLow": 540,
+          "timberMid": 1170,
+          "timberHigh": 2100
+        }
+      },
+      "carbonTonnesOverHorizon": 47,
+      "breakEvenCreditPrice": 28.5
+    }
   }
 }
