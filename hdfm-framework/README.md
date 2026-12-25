@@ -400,7 +400,7 @@ MIT License - see `LICENSE` file for details.
 ## Contact
 
 **Justin Hart**  
-Viridis LLC  
+Viridis North LLC  
 viridisnorthllc@gmail.com
 
 ## Acknowledgments

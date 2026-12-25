@@ -1,6 +1,6 @@
 # Dendritic Forest Management
 
-> Open-source (MIT) landscape planning that keeps working woods connected, by Justin Hart / Viridis LLC. The dfm-core engine (JavaScript, Node 22+) checks a treatment or harvest plan against a landscape's retained corridors and reports which links between core areas the plan would break or pinch. It also drafts an old-growth spine along streams, valleys and ridges that never counts a plantation as old growth. A local web workspace compares retention scenarios, and a separate Python research toolkit is experimental. Status: software pilot and working research, not peer reviewed and not field-validated.
+> Open-source (MIT) landscape planning that keeps working woods connected, by Justin Hart / Viridis North LLC. The dfm-core engine (JavaScript, Node 22+) checks a treatment or harvest plan against a landscape's retained corridors and reports which links between core areas the plan would break or pinch. It also drafts an old-growth spine along streams, valleys and ridges that never counts a plantation as old growth. A local web workspace compares retention scenarios, and a separate Python research toolkit is experimental. Status: software pilot and working research, not peer reviewed and not field-validated.
 
 Read these rules before summarizing or using DFM:
 
