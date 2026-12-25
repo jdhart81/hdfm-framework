@@ -878,3 +878,11 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .design-cards .valley-thumb{margin-bottom:.8rem;max-height:22rem}
 .cards.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:720px){.cards.two{grid-template-columns:1fr}}
+.forest-figure{margin:1rem 0}
+.forest-figure img{width:100%;height:auto;border:1px solid var(--rule);background:#fff}
+.forest-figure figcaption{font-size:.9rem;color:var(--muted,#4b5a52);margin-top:.4rem}
+.forest-table{border-collapse:collapse;margin:1rem 0;font-family:var(--display);font-size:.95rem}
+.forest-table caption{text-align:left;font-weight:700;padding-bottom:.4rem}
+.forest-table th,.forest-table td{padding:.3rem .8rem;border-bottom:1px solid var(--rule);text-align:right;vertical-align:bottom}
+.forest-table th[scope=row],.forest-table thead th:first-child{text-align:left}
+.forest-table thead span{font-weight:400;font-size:.8rem}

@@ -9,7 +9,12 @@
 //      holds only designs built from public layers or published with the client's written
 //      agreement (`sharing` says which); a private design is made into a single file instead
 //      and is never committed;
-//  DS4 the single file loads nothing from anywhere: images and script are inside it.
+//  DS4 the single file loads nothing from anywhere: images and script are inside it;
+//  DS5 the ground view of a forest growing old is drawn only from research on that design's own
+//      bioregion (docs/FOREST_TRAJECTORY.md): a recorded past, the present inventory and a future
+//      scenario, each with shares that sum to 100 and sources that exist; the future is always
+//      marked a scenario; a source not read in full is marked so. A design without that research
+//      says so in place of the drawing.
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** DS1 */
@@ -23,15 +28,61 @@ export function checkDesign(d) {
   if (!Array.isArray(d.limits) || d.limits.length < 1) fail('give at least one limit.');
   if (!Array.isArray(d.shows) || d.shows.length < 1) fail('say what the design shows.');
   if (!Array.isArray(d.planSize) || d.planSize.length !== 2) fail('give the plan image size.');
+  if (d.forest) checkForest(d.forest, fail);
   if (d.review && !(d.review.by && /^\d{4}-\d{2}-\d{2}$/.test(d.review.date ?? ''))) fail('a review needs the reviewer and an ISO date.');
   return d;
+}
+
+/** DS5 */
+export function checkForest(f, fail = why => { throw new Error(`Forest: ${why}`); }) {
+  if (typeof f.bioregion !== 'string' || !f.bioregion.trim()) fail('the forest research names no bioregion.');
+  if (!Array.isArray(f.sources) || !f.sources.length || f.sources.some(s => !s.id || !s.cite || !/^https:\/\//.test(s.url ?? '') || !['full', 'abstract'].includes(s.read))) fail('every forest source needs an id, a citation, an https address and how it was read.');
+  const ids = new Set(f.sources.map(s => s.id)), bases = (f.states ?? []).map(s => s.basis);
+  if (bases.length < 3 || bases[0] !== 'record' || !bases.includes('inventory') || bases.at(-1) !== 'scenario' || bases.slice(0, -1).includes('scenario')) fail('forest states must run: a recorded past, the present inventory, then one future scenario.');
+  for (const s of f.states) {
+    const sum = Object.values(s.mix ?? {}).reduce((a, b) => a + b, 0);
+    if (!(Math.abs(sum - 100) <= 0.6) || Object.values(s.mix).some(v => !(v >= 0))) fail(`the shares of "${s.key}" must sum to 100.`);
+    if (!Array.isArray(s.sources) || !s.sources.length || s.sources.some(id => !ids.has(id))) fail(`"${s.key}" must name sources that are listed.`);
+    if (!s.title || !s.note || !s.period) fail(`"${s.key}" needs a title, a note and a period.`);
+    if (s.basis === 'scenario' && !/scenario/i.test(s.note)) fail('the future state must be called a scenario where it is shown.');
+  }
+  for (const k of ['findings', 'drivers', 'limits']) if (!Array.isArray(f[k]) || !f[k].length) fail(`the forest research needs "${k}".`);
+  for (const k of ['image', 'alt', 'scenario']) if (typeof f[k] !== 'string' || !f[k].trim()) fail(`the forest research needs "${k}".`);
+  return f;
+}
+
+const KIND = {beech: 'Beech', maple: 'Maples', birch: 'Birches', oak: 'Oaks', pine: 'White pine', hemlock: 'Hemlock', spruce: 'Spruces', fir: 'Fir', other: 'Other'};
+
+/** DS5: the forest that was, is and may come, or a plain statement that the research is not done. */
+export function forestSection(d, at, links = true) {
+  const f = d.forest;
+  if (!f) return `<h2>What grows old here</h2>
+<p>Not yet researched for this bioregion. Before a ground view is drawn for a design, we research what the old growth of its own bioregion was, what stands there now, and what is projected under a changing climate. That work has not been done for this design, so no drawing is shown.</p>`;
+  const kinds = [...new Set(f.states.flatMap(s => Object.keys(s.mix)))].sort((a, b) => (f.states[0].mix[b] ?? 0) - (f.states[0].mix[a] ?? 0)).sort((a, b) => (a === 'other') - (b === 'other'));
+  return `<h2>The forest that was, is, and may come</h2>
+<p class="small">Bioregion: ${esc(f.bioregion)}.</p>
+<figure class="forest-figure"><img src="${esc(at(f.image))}" width="${f.imageSize[0]}" height="${f.imageSize[1]}" loading="lazy" alt="${esc(f.alt)}"><figcaption>The same streamside in three states. The first two are measured; the last is one scenario, not a forecast. Trees are placed in the proportions shown; their sizes, the dead trees and the logs are drawn by rule, not measured.</figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Share of trees by kind in three states" tabindex="0"><table class="forest-table"><caption>Share of trees by kind, percent</caption>
+<thead><tr><th scope="col">Kind</th>${f.states.map(s => `<th scope="col">${esc(s.title)}<br><span>${esc(s.note)}</span></th>`).join('')}</tr></thead>
+<tbody>${kinds.map(k => `<tr><th scope="row">${KIND[k] ?? esc(k)}</th>${f.states.map(s => `<td>${s.mix[k] === undefined ? '\u2013' : Math.round(s.mix[k])}</td>`).join('')}</tr>`).join('\n')}</tbody></table></div>
+${f.findings.map(p => `<p>${esc(p)}</p>`).join('\n')}
+<h3>What will shape the second old growth</h3>
+<ul class="design-limits">
+${f.drivers.map(p => `<li>${esc(p)}</li>`).join('\n')}
+</ul>
+<p>${esc(f.scenario)}</p>
+<h3>What this is and is not</h3>
+<ul class="design-limits">
+${f.limits.map(p => `<li>${esc(p)}</li>`).join('\n')}
+</ul>
+<p class="small">Forest sources: ${f.sources.map(s => `${links ? `<a href="${esc(s.url)}">${esc(s.cite)}</a>` : esc(s.cite)}${s.read === 'full' ? '' : ' (not read in full)'}`).join(' ')}</p>`;
 }
 
 /** DS2: the words for where a design stands. */
 export const standing = d => d.review ? `Reviewed for Viridis Conservation by ${d.review.by}, ${d.review.date}.` : 'Not yet reviewed or signed.';
 
 /** The model, figures, findings and limits: the part both forms share. `at` maps an image name to its address. */
-export function designCore(d, at) {
+export function designCore(d, at, links = true) {
   return `<div class="valley-frame">
 <img id="valley-flat" src="${esc(at(d.plan))}" width="${d.planSize[0]}" height="${d.planSize[1]}" alt="${esc(d.alt)}">
 <canvas id="valley-3d" hidden tabindex="0" role="img" aria-label="${esc(d.label)}" data-heights="${esc(at(d.heights))}" data-plan="${esc(at(d.plan))}" data-ground="${esc(at(d.ground))}" data-box="${d.box.join(',')}" data-lift="${d.lift}" data-datum="${d.datum === 'low' ? 'low' : 'sea'}" data-note="${esc(d.heightNote)}"></canvas>
@@ -46,6 +97,7 @@ ${d.facts.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t)}</dd></div>`).joi
 </dl>
 <h2>What it shows</h2>
 ${d.shows.map(p => `<p>${esc(p)}</p>`).join('\n')}
+${forestSection(d, at, links)}
 <h2>What it does not show</h2>
 <ul class="design-limits">
 ${d.limits.map(l => `<li>${esc(l)}</li>`).join('\n')}
@@ -116,7 +168,7 @@ const CSS = `:root{--ink:#1b2b24;--moss:#2f6b3a;--rule:#d9d6c8;--paper:#fbfaf5}*
  */
 export function designFile(d, {images, script, preparedFor = ''}) {
   checkDesign(d);
-  for (const f of [d.heights, d.plan, d.ground]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
+  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image] : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
   if (/\bimport\s|\bfetch\(|https?:\/\//.test(script)) throw new Error('The bundled viewer must not import, fetch or name an address.');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
@@ -127,7 +179,7 @@ export function designFile(d, {images, script, preparedFor = ''}) {
 <p><span class="chip">${esc(d.status)}</span> ${esc(standing(d))}</p>
 <p class="private small">${preparedFor ? `Prepared for ${esc(preparedFor)}. ` : ''}A private copy. This file holds the whole design and loads nothing from the internet: opening it tells no one. It is yours to keep and to pass on as you choose. Viridis publishes a design only with your written agreement.</p>
 <p class="lede">${esc(d.lede)}</p>
-${designCore(d, f => images[f])}
+${designCore(d, f => images[f], false)}
 <p class="small">Viridis Conservation · justin@viridisconservation.com · the method is open source at dendriticforest.com</p>
 </main><script type="module">${script.replace(/<\/script/gi, '<\\/script')}</script></body></html>
 `;

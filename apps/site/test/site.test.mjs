@@ -1391,7 +1391,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
     const data = Object.fromEntries([...h.match(/<canvas id="valley-3d"[^>]+>/)[0].matchAll(/data-(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
     const set = settingsOf(data);
     assert.deepEqual(set.box, d.box); assert.equal(set.lift, d.lift); assert.equal(set.heights, `/img/${d.heights}`);
-    for (const f of [d.heights, d.plan, d.ground]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
+    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
   }
   // the prairie page states its own limits, by hand from the run: 364 road crossings, 48 blocks, 3 outlets
   const f = html['designs/flint-hills/index.html'];
@@ -1418,7 +1418,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
   assert.ok(designPage(mad).meta.path === '/designs/mad-river/');
   // DS4: the single file holds its images and script, names no address, and refuses anything else
   const px = 'data:image/png;base64,AAAA', jp = 'data:image/jpeg;base64,AAAA';
-  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp};
+  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px};
   const file = designFile(mad, {images, script: 'console.log(1)', preparedFor: 'Example Land Trust (fictional)'});
   assert.match(file, /Prepared for Example Land Trust \(fictional\)\. A private copy\. This file holds the whole design and loads nothing from the internet/);
   assert.match(file, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">/);
@@ -1433,4 +1433,47 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
   assert.deepEqual([sea.pos[1], sea.pos[10]].map(v => +v.toFixed(6)), [1, 1.5]);
   assert.deepEqual([low.pos[1], low.pos[10]].map(v => +v.toFixed(6)), [0, 0.5]);
   assert.equal(low.lowM, 100); assert.equal(low.highM, 150);
+});
+
+test('DS5: a ground view of the forest grown old is shown only from research on the design\'s own bioregion', async () => {
+  const {checkForest, checkDesign, forestSection} = await import('../scripts/design-page.mjs');
+  const root = path.dirname(dist);
+  const mad = JSON.parse(await readFile(path.join(root, 'designs', 'mad-river.json'), 'utf8')), f = mad.forest;
+  const h = html['designs/mad-river/index.html'], k = html['designs/flint-hills/index.html'];
+  // the researched design: bioregion, drawing, the three states, measured apart from scenario
+  assert.ok(h.includes('<p class="small">Bioregion: Adirondack and New England mixed forest (Green Mountains).</p>'));
+  assert.match(h, /<img src="\/img\/mad-river-forest\.png" width="1602" height="763" loading="lazy" alt="[^"]{150,}">/);
+  assert.ok(h.includes('The first two are measured; the last is one scenario, not a forecast.'));
+  assert.deepEqual(f.states.map(s => s.basis), ['record', 'inventory', 'scenario']);
+  // by hand from the source table (Thompson and others 2013, Table 3, Adirondack-New England Mixed Forest):
+  // beech 30.3 then 9.9; maple 12.2 then 32.4; spruce 15.4 then 6.6. The table rounds to whole percent.
+  assert.match(h, /<tr><th scope="row">Beech<\/th><td>30<\/td><td>10<\/td><td>14<\/td><\/tr>/);
+  assert.match(h, /<tr><th scope="row">Maples<\/th><td>12<\/td><td>32<\/td><td>36<\/td><\/tr>/);
+  assert.match(h, /<tr><th scope="row">Spruces<\/th><td>15<\/td><td>7<\/td><td>3<\/td><\/tr>/);
+  assert.match(h, /<tr><th scope="row">White pine<\/th><td>\u2013<\/td><td>\u2013<\/td><td>5<\/td><\/tr>/);
+  for (const s of f.states) assert.ok(Math.abs(Object.values(s.mix).reduce((a, b) => a + b, 0) - 100) <= 0.6, s.key);
+  // what is not known is said: the scenario's shares are ours, beech is the unknown, sources read by abstract are marked
+  for (const text of ['The third state is a scenario with shares we chose.', 'covers the southeast of the state, not this watershed, and gives directions, not these shares.', 'In Vermont\'s own 97 surveyed towns beech was 36%', 'Beech is the largest unknown', 'Tree sizes, dead trees and logs in the drawing are drawn by rule, not measured.']) assert.ok(h.includes(text), text);
+  assert.equal((h.match(/\(not read in full\)/g) ?? []).length, f.sources.filter(s => s.read !== 'full').length);
+  assert.equal(f.sources.filter(s => s.read !== 'full').length, 5);
+  assert.doesNotMatch(h, /species (will|do) move|genes (will )?(move|flow) along/i);
+  // the design without the research says so and shows no drawing
+  assert.ok(k.includes('<h2>What grows old here</h2>\n<p>Not yet researched for this bioregion.'));
+  assert.doesNotMatch(k, /forest-figure|forest-table/);
+  // each fault is refused for its own reason
+  const bad = change => () => checkForest({...f, ...change});
+  assert.throws(bad({bioregion: ' '}), /bioregion/);
+  assert.throws(bad({states: [f.states[1], f.states[0], f.states[2]]}), /recorded past/);
+  assert.throws(bad({states: [f.states[0], f.states[1]]}), /recorded past/);
+  assert.throws(bad({states: [f.states[0], f.states[1], {...f.states[2], note: 'forecast'}]}), /called a scenario/);
+  assert.throws(bad({states: [{...f.states[0], mix: {...f.states[0].mix, beech: 50}}, f.states[1], f.states[2]]}), /sum to 100/);
+  assert.throws(bad({states: [{...f.states[0], sources: ['nobody1900']}, f.states[1], f.states[2]]}), /sources that are listed/);
+  assert.throws(bad({sources: [{...f.sources[0], read: 'skimmed'}]}), /how it was read/);
+  assert.throws(bad({limits: []}), /limits/);
+  assert.throws(() => checkDesign({...mad, forest: {...f, bioregion: ''}}), /Design mad-river: the forest research names no bioregion/);
+  // the private file carries the research without any address
+  assert.doesNotMatch(forestSection(mad, x => x, false), /https?:\/\/|href=/);
+  // the method is written down and names the owner's three questions
+  const doc = await readFile(path.join(root, '..', '..', 'docs', 'FOREST_TRAJECTORY.md'), 'utf8');
+  for (const text of ['what the traditional old-growth', 'in light of climate change', 'second old growth', 'It is\n   always labelled a scenario']) assert.ok(doc.includes(text), text);
 });
