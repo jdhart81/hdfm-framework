@@ -1,5 +1,14 @@
 # Releases
 
+## dfm-core 0.4.17: connected area
+
+A reserve of 100 ha in one block and 100 ha in twenty scattered pieces are the same area and not the same thing. `connectedArea` gives the equivalent connected area: the size of one unbroken patch that would be as well joined as the patches given (Saura and Pascual-Hortal 2007; Saura and others 2011). `connectedAreaChange` gives the same measure before and after a change.
+
+- A patch is an id and hectares, with an optional condition. A link is a corridor that passes the corridor check (`joined`), a stated probability, or a gap passed through a kernel that is echoed back. Two patches are as well joined as their best path. Rules CA1 to CA7 in `src/connected.mjs`.
+- Ten tests on patches small enough to work by hand: 3 ha and 4 ha apart score 5, joined 7; twenty 5 ha pieces score 22.4 ha, and 110 ha once a 10 ha corridor joins them.
+- It gives the same answer as `vef-method/0.1.0` in viridis-eco-funding on that package's woodland example (11.981 ha), and on the Mad River watershed's protected land (6,641.891 ha today in 83 units; 18,253.436 ha with the design's corridor reserved, a hypothetical).
+- Structure only: it does not show that any plant or animal moves along a link. Nothing else in the engine changed.
+
 ## dfm-core 0.4.16: a whole watershed runs
 
 Found on the first whole watershed run (the Mad River, Vermont: 372 km2, 1,152 stream lines). Two faults, neither a change to any rule or result on smaller ground.
