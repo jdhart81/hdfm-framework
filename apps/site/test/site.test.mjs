@@ -1391,7 +1391,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
     const data = Object.fromEntries([...h.match(/<canvas id="valley-3d"[^>]+>/)[0].matchAll(/data-(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
     const set = settingsOf(data);
     assert.deepEqual(set.box, d.box); assert.equal(set.lift, d.lift); assert.equal(set.heights, `/img/${d.heights}`);
-    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
+    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage, d.forest.rotationImage] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
   }
   // the prairie page states its own limits, by hand from the run: 364 road crossings, 48 blocks, 3 outlets
   const f = html['designs/flint-hills/index.html'];
@@ -1418,7 +1418,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
   assert.ok(designPage(mad).meta.path === '/designs/mad-river/');
   // DS4: the single file holds its images and script, names no address, and refuses anything else
   const px = 'data:image/png;base64,AAAA', jp = 'data:image/jpeg;base64,AAAA';
-  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px, [mad.forest.sectionImage]: px};
+  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px, [mad.forest.sectionImage]: px, [mad.forest.rotationImage]: jp};
   const file = designFile(mad, {images, script: 'console.log(1)', preparedFor: 'Example Land Trust (fictional)'});
   assert.match(file, /Prepared for Example Land Trust \(fictional\)\. A private copy\. This file holds the whole design and loads nothing from the internet/);
   assert.match(file, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">/);
@@ -1449,6 +1449,12 @@ test('DS5: a ground view of the forest grown old is shown only from research on 
   assert.ok(h.indexOf('mad-river-section.png') < h.indexOf('mad-river-forest.png'));
   assert.ok(h.includes("Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages, tree sizes and scenery are drawn by rule, not measured."));
   assert.throws(() => checkForest({...f, sectionSize: undefined}), /cross-section needs its size/);
+  // the rotation drawing: the woodlot keeps working. Figures by hand: 100 ha, a quarter kept, 60 years:
+  // 75 ha worked, 75 / 60 = 1.25 ha a year, 75 x 6 = 450 m3 against 100 x 6 = 600. No yield gain is claimed.
+  assert.match(h, new RegExp(`<img src="/img/mad-river-rotation\\.jpg" width="${f.rotationSize[0]}" height="${f.rotationSize[1]}" loading="lazy" alt="[^"]{200,}">`));
+  for (const text of ['<h3>The working woodlot keeps working</h3>', '75 hectares stay in production and about 1.25 hectares are harvested each year', 'that is 450 cubic metres a year, against 600 if every hectare were worked', 'These are example figures; <a href="/why/#rotation">set your own</a>.', 'Each age is drawn by rule, not from growth measurements, and no shelter effect is drawn.', 'Whether a retained corridor changes the growth of the forest stands beside it has not been measured.']) assert.ok(h.includes(text), text);
+  assert.throws(() => checkForest({...f, rotationAlt: ''}), /rotation drawing needs its size/);
+  assert.doesNotMatch(k, /The working woodlot keeps working/);
   assert.deepEqual(f.states.map(s => s.basis), ['record', 'inventory', 'scenario']);
   // by hand from the source table (Thompson and others 2013, Table 3, Adirondack-New England Mixed Forest):
   // beech 30.3 then 9.9; maple 12.2 then 32.4; spruce 15.4 then 6.6. The table rounds to whole percent.
