@@ -100,6 +100,14 @@ export function checkIncome(n, fail = why => { throw new Error(`Income: ${why}`)
     if (!['measured', 'market', 'programme', 'derived', 'assumption', 'forecast'].includes(v.basis)) fail(`income input "${k}" does not say what it rests on.`);
     if (v.basis !== 'assumption' && !((v.sources ?? []).length && v.sources.every(id => ids.has(id)))) fail(`income input "${k}" names no listed source.`);
   }
+  for (const v of n.services ?? []) {
+    if (!['paid today', 'tax treatment', 'not paid today'].includes(v.status)) fail(`service "${v.key}" does not say whether it is paid today.`);
+    if (!v.label || !v.note || !['forest corridor', 'farmland crossing'].includes(v.appliesTo)) fail(`service "${v.key}" needs a label, a note and the ground it applies to.`);
+    if (!((v.sources ?? []).length && v.sources.every(id => ids.has(id)))) fail(`service "${v.key}" names no listed source.`);
+    if (v.status === 'not paid today' && ('low' in v || 'high' in v)) fail(`service "${v.key}" is not paid today, so it carries no rate.`);
+    if (v.status === 'paid today' && !(v.high >= v.low && v.low >= 0)) fail(`service "${v.key}" needs a low and a high rate.`);
+  }
+  if (n.services && !n.results?.services) fail('run tools/land_income.py --write so the page prints the services result.');
   if (Object.keys(n.inputs ?? {}).length < 10) fail('the income comparison is missing inputs.');
   if (!n.results?.runningTotal?.[String(n.horizonYears)]) fail('run tools/land_income.py --write so the page prints the results of the tool.');
   for (const k of ['image', 'alt']) if (typeof n[k] !== 'string' || !n[k].trim()) fail(`the income comparison needs "${k}".`);
@@ -109,6 +117,17 @@ export function checkIncome(n, fail = why => { throw new Error(`Income: ${why}`)
 const BASIS = {measured: 'measured', market: 'market price', programme: 'programme terms', derived: 'worked out from sources', assumption: 'our assumption', forecast: 'a forecast'};
 const INPUT = {sequestrationStart: 'Carbon taken up today', sequestrationLate: 'Carbon taken up in old growth', decayYears: 'Slowing of growth', creditPrice: 'Carbon credit price', creditPriceForecast: 'Carbon credit price, forecast', ownerShare: 'Share reaching the owner', programPerAcreYear: 'Carbon programme payment', timberLow: 'Timber, low', timberMid: 'Timber, average', timberHigh: 'Timber, high'};
 const money = v => `$${Math.round(v).toLocaleString('en-US')}`;
+
+/** LI6: payments for ecological services, by whether anyone pays them today. */
+function servicesBlock(n) {
+  const sv = n.results.services, WHERE = {'forest corridor': 'Forest corridor', 'farmland crossing': 'Where a corridor crosses farmland'}, STATUS = {'paid today': 'Paid today', 'tax treatment': 'Tax treatment', 'not paid today': 'Not paid today'};
+  return `<h3>Payments for ecological services</h3>
+<p>A corridor does work a timber sale does not pay for: it shades and filters streams, slows floodwater, and gives plants and animals old forest to live in and move through. This is what is paid for that work here today, and what is not.</p>
+<div class="table-scroll" role="region" aria-label="Payments for ecological services" tabindex="0"><table class="forest-table"><caption>Ecological services: what is paid today</caption>
+<thead><tr><th scope="col">Payment</th><th scope="col">Ground</th><th scope="col">Status</th><th scope="col">Per acre a year</th><th scope="col">Notes</th></tr></thead>
+<tbody>${n.services.map(v => `<tr><th scope="row">${esc(v.label)}</th><td>${WHERE[v.appliesTo]}</td><td>${STATUS[v.status]}</td><td>${v.status === 'paid today' ? `$${v.low} to $${v.high}` : 'none'}</td><td class="note">${esc(v.note)}.</td></tr>`).join('\n')}</tbody></table></div>
+<p>${sv.paidTodayHigh > 0 ? `Payments made today on a forest corridor acre come to $${sv.paidTodayLow} to $${sv.paidTodayHigh} an acre a year.` : 'Nothing is paid today for these services on a forest corridor acre, so none is counted above.'} ${sv.gapOverHorizon > 0 ? `For a corridor acre earning carbon credits at today's price to match an average working acre, a payment for ecological services would need to be about $${sv.neededPerAcreYear} an acre a year (about $${sv.neededPerHectareYear} a hectare), every year for ${n.horizonYears} years. No such payment exists here yet; the figure is the size of the gap, not a price anyone has offered.` : 'Carbon and the payments made today already match an average working acre.'}</p>`;
+}
 
 /** DS6: what a corridor acre may earn from carbon against a working acre's timber. */
 export function incomeSection(d, at, links = true) {
@@ -130,6 +149,7 @@ ${row('Carbon programme, if renewed', 'programmeRenewed')}
 ${row('Carbon credits if the price rises as forecast', 'creditsRising')}</tbody></table></div>
 <p>At today's prices a corridor acre's carbon earns less than an average working acre's timber: ${money(end.creditsToday)} against ${money(end.timberMid)} over ${H} years. The first year is ${money(r.firstYear.creditsToday)} from credits or ${money(r.firstYear.programme)} from a programme, against ${money(r.firstYear.timberMid)} from timber. Carbon on new growth alone would match average timber at a credit price of about $${r.breakEvenCreditPrice} a tonne.</p>
 <p>What is not counted: carbon payments come every year while timber comes at harvest, some corridor ground is hard to log in any case, a corridor acre still earns its share of a co-op's programme income, and no value is put on the habitat itself. Timber prices, carbon prices and programme terms all change.</p>
+${n.services ? servicesBlock(n) : ''}
 <div class="table-scroll" role="region" aria-label="Inputs to the income comparison" tabindex="0"><table class="forest-table"><caption>What the comparison rests on</caption>
 <thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Rests on</th></tr></thead>
 <tbody>${Object.entries(n.inputs).map(([k, v]) => `<tr><th scope="row">${INPUT[k] ?? esc(k)}</th><td>${v.value} ${esc(v.unit)}</td><td class="note">${BASIS[v.basis]}: ${esc(v.note)}</td></tr>`).join('\n')}</tbody></table></div>

@@ -353,7 +353,7 @@
       1802,
       952
     ],
-    "alt": "A line chart of income per acre added up over 60 years. Timber on a working acre reaches about $1,170, inside a shaded range from $540 to $2,100. Carbon credits at today's price reach about $494. A carbon programme reaches $300 at year 20, where its first contract ends, and $900 if renewed twice. Carbon credits at a forecast higher price reach about $1,879.",
+    "alt": "A line chart of income per acre added up over 60 years. Timber on a working acre reaches about $1,170, inside a shaded range from $540 to $2,100. Carbon credits at today's price reach about $494. A carbon programme reaches $300 at year 20, where its first contract ends, and $900 if renewed twice. Carbon credits at a forecast higher price reach about $1,879. An arrow marks the gap between carbon credits at today's price and average timber, which a payment for ecological services of about $11 an acre a year would fill.",
     "inputs": {
       "sequestrationStart": {
         "value": 1.142,
@@ -480,6 +480,31 @@
         "id": "stumpage2022",
         "cite": "Vermont Stumpage Report, third quarter 2022.",
         "url": "https://fpr.vermont.gov/dec/sites/fpr/files/doc_library/stmpg_22Q3_RPT.pdf"
+      },
+      {
+        "id": "uva2026",
+        "cite": "Vermont Department of Taxes, Current Use: use values for the 2026 tax year.",
+        "url": "https://tax.vermont.gov/property/current-use"
+      },
+      {
+        "id": "reserve2023",
+        "cite": "Vermont Department of Forests, Parks and Recreation, Use Value Appraisal of Reserve Forestland, 2023.",
+        "url": "https://fpr.vermont.gov/sites/fpr/files/doc_library/Reserve%20Supplement%202023_1.pdf"
+      },
+      {
+        "id": "pes2023",
+        "cite": "Vermont Payment for Ecosystem Services and Soil Health Working Group, final report, January 2023.",
+        "url": "https://agriculture.vermont.gov/sites/agriculture/files/doc_library/PES-Working-Group-Final-Report-15Jan2023_0.pdf"
+      },
+      {
+        "id": "vbm2026",
+        "cite": "Carbon Pulse, 8 April 2026: voluntary biodiversity credit sales edge down in March (Bloomlabs report).",
+        "url": "https://carbon-pulse.com/500727/"
+      },
+      {
+        "id": "crep",
+        "cite": "Vermont Agency of Agriculture, Food and Markets, Conservation Reserve Enhancement Program factsheet.",
+        "url": "https://agriculture.vermont.gov/sites/agriculture/files/Water%20Quality/CREP_Factsheet.pdf"
       }
     ],
     "results": {
@@ -531,7 +556,51 @@
         }
       },
       "carbonTonnesOverHorizon": 47,
-      "breakEvenCreditPrice": 28.5
-    }
+      "breakEvenCreditPrice": 28.5,
+      "services": {
+        "paidTodayLow": 0,
+        "paidTodayHigh": 0,
+        "gapOverHorizon": 676,
+        "neededPerAcreYear": 11.3,
+        "neededPerHectareYear": 28.0
+      }
+    },
+    "services": [
+      {
+        "key": "currentUse",
+        "label": "Current Use tax treatment",
+        "status": "tax treatment",
+        "appliesTo": "forest corridor",
+        "sources": [
+          "uva2026",
+          "reserve2023"
+        ],
+        "note": "A corridor acre can stay enrolled without being harvested, as Reserve Forestland or an ecologically significant treatment area, and is then taxed at use value as forest land like a working acre ($208 an acre assessed in 2026). Eligibility thresholds apply. It keeps the tax saving; it is not extra income"
+      },
+      {
+        "key": "forestServices",
+        "label": "Payment for water, habitat or biodiversity on forest",
+        "status": "not paid today",
+        "appliesTo": "forest corridor",
+        "sources": [
+          "pes2023",
+          "vbm2026"
+        ],
+        "note": "No programme pays Vermont forest owners by the acre for these services. The State's payment-for-ecosystem-services work is for farms, and the voluntary biodiversity credit market is very small (about $31,000 of sales worldwide in March 2026)"
+      },
+      {
+        "key": "crep",
+        "label": "Streamside buffer on farmland (CREP)",
+        "status": "paid today",
+        "appliesTo": "farmland crossing",
+        "low": 80,
+        "high": 120,
+        "unit": "dollars per acre a year",
+        "sources": [
+          "crep"
+        ],
+        "note": "Where a corridor crosses pasture or hayfield, as the joins between forest blocks on the valley floor do: yearly rent for 15 years plus $415 an acre at signing. Cropland is paid more. Rates are from the State's factsheet, which carries no date"
+      }
+    ]
   }
 }

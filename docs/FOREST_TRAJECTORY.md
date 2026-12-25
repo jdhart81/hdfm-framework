@@ -60,3 +60,7 @@ A ground view is part of the deliverable engine, so nothing in it is stock. The 
 ## The income comparison (DS6, LI1 to LI5)
 
 `apps/site/tools/land_income.py` compares what a corridor acre left to grow old may earn from carbon with what a working acre earns from timber. Its inputs live in the design's `income` block and are the place's own: carbon uptake, credit price, programme terms, growth and stumpage. Each input names its source or is marked an assumption or a forecast; without that the tool refuses. Figures are per acre, in today's dollars, undiscounted. Credits are counted on new growth only and only the owner's share. The page says the comparison is not an offer, a valuation or a forecast of income, and that the corridor check does not establish carbon outcomes.
+
+### Ecological services (LI6)
+
+The `income.services` list records each payment for ecological services with its status: `paid today`, `tax treatment` or `not paid today`, the ground it applies to, and a source. Only a sourced payment made today on a forest corridor acre enters a total. Where nothing is paid, no rate is invented: the tool reports the payment per acre a year that would close the gap between carbon at today's price and average timber. A score-based payment (a biodiversity or condition score times a rate per point) enters the same way once it has a published method, a measured score for the place and a payer.
