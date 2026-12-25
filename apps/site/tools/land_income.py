@@ -10,6 +10,10 @@ Invariants:
   LI3 carbon credits are counted on new growth only, never on the standing stock, and only the share
       that reaches the owner is counted;
   LI4 a programme payment is drawn solid only for the years its first contract covers;
+  LI6 a payment for ecological services (water, habitat, a biodiversity score) is listed with its
+      status: 'paid today', 'tax treatment' or 'not paid today'. Only a sourced line that is paid
+      today on a forest corridor acre enters a total. Where nothing is paid, no rate is invented:
+      the tool reports the payment that would be needed to match average timber;
   LI5 nothing here is an offer, a valuation or a forecast of income: the page that shows it says so.
 """
 import json, sys
@@ -28,6 +32,12 @@ def check_income(inc):
         if not v or not isinstance(v.get('value'), (int, float)): raise ValueError(f'input "{k}" is missing')
         if v.get('basis') not in ('measured', 'market', 'programme', 'derived', 'assumption', 'forecast'): raise ValueError(f'input "{k}" does not say what it rests on')
         if v['basis'] not in ('assumption',) and not (set(v.get('sources', [])) and set(v['sources']) <= ids): raise ValueError(f'input "{k}" names no listed source')
+    for v in inc.get('services', []):
+        if v.get('status') not in ('paid today', 'tax treatment', 'not paid today'): raise ValueError(f"service \"{v.get('key')}\" does not say whether it is paid today")
+        if not (v.get('label') and v.get('note') and v.get('appliesTo') in ('forest corridor', 'farmland crossing')): raise ValueError(f"service \"{v.get('key')}\" needs a label, a note and what ground it applies to")
+        if not (set(v.get('sources', [])) and set(v['sources']) <= ids): raise ValueError(f"service \"{v.get('key')}\" names no listed source")
+        if v['status'] == 'not paid today' and ('low' in v or 'high' in v): raise ValueError(f"service \"{v.get('key')}\" is not paid today, so it carries no rate (LI6)")
+        if v['status'] == 'paid today' and not (isinstance(v.get('low'), (int, float)) and isinstance(v.get('high'), (int, float)) and v['high'] >= v['low'] >= 0): raise ValueError(f"service \"{v.get('key')}\" needs a low and a high rate per acre a year")
     if not (10 <= inc.get('horizonYears', 0) <= 150): raise ValueError('the horizon must be 10 to 150 years')
     return inc
 
@@ -50,7 +60,16 @@ def results(inc):
     return {'firstYear': {k: round(float(v[0]), 1) for k, v in ann.items()},
             'runningTotal': {str(y): {k: int(round(float(v[y]))) for k, v in cum.items()} for y in marks},
             'carbonTonnesOverHorizon': int(round(float(seq[:n].sum()))),
-            'breakEvenCreditPrice': round(i['timberMid']/(i['sequestrationStart']*i['ownerShare']), 1)}
+            'breakEvenCreditPrice': round(i['timberMid']/(i['sequestrationStart']*i['ownerShare']), 1),
+            **services(inc, n, float(cum['timberMid'][n]), float(cum['creditsToday'][n]))}
+
+def services(inc, n, timber, credits):
+    """LI6. What is paid today on a forest corridor acre, and the payment that would close the gap to average timber."""
+    if 'services' not in inc: return {}
+    paid = [v for v in inc['services'] if v['status'] == 'paid today' and v['appliesTo'] == 'forest corridor']
+    lo, hi = sum(v['low'] for v in paid), sum(v['high'] for v in paid); gap = max(0.0, timber - credits - hi*n)
+    return {'services': {'paidTodayLow': round(lo, 1), 'paidTodayHigh': round(hi, 1), 'gapOverHorizon': int(round(gap)),
+                         'neededPerAcreYear': round(gap/n, 1), 'neededPerHectareYear': round(gap/n*2.47105, 0)}}
 
 def draw(inc, out):
     check_income(inc); t, seq, ann, c = model(inc); n = inc['horizonYears']; i = {k: v['value'] for k, v in inc['inputs'].items()}; g = inc['inputs']['programPerAcreYear']['guaranteedYears']
@@ -74,6 +93,11 @@ def draw(inc, out):
     lab(c['programmeRenewed'][n], f"Carbon programme, if renewed  ${c['programmeRenewed'][n]:,.0f}", f"${i['programPerAcreYear']*g:,.0f} an acre per {g}-year contract; only the first is sure", AQUA, dy=2)
     lab(c['creditsToday'][n], f"Carbon credits, today's price  ${c['creditsToday'][n]:,.0f}", f"${i['creditPrice']:g} a tonne on new growth, {i['ownerShare']:.0%} reaching the owner", BLUE, dy=-6)
     ax.annotate('first contract ends here', (g, c['programme'][g]), (10, -24), textcoords='offset points', ha='left', fontsize=8.5, color=MUTE)
+    sv = results(inc).get('services')
+    if sv and sv['gapOverHorizon'] > 0:   # LI6: the gap, never a rate we made up
+        x = n*0.9; y0, y1 = c['creditsToday'][int(x)], c['timberMid'][int(x)]
+        ax.annotate('', (x, y1), (x, y0), arrowprops=dict(arrowstyle='<->', color=INK, lw=1.1, shrinkA=3, shrinkB=3))
+        ax.annotate(f"gap a payment for ecological services\nwould have to fill: about ${sv['neededPerAcreYear']:g} an acre a year", (x, y0), (18, -30), textcoords='offset points', ha='right', va='top', fontsize=8.5, color=INK)
     fig.text(0.075, 0.94, 'A corridor acre left to grow old against a working acre', fontsize=13.5, fontweight='bold', color=INK)
     fig.text(0.075, 0.895, f"Running total of income per acre over {n} years, {inc['place']}. Today's dollars, not discounted. Shaded: timber from ${i['timberLow']:g} to ${i['timberHigh']:g} a year.", fontsize=9, color=MUTE)
     fig.savefig(out); plt.close(fig)

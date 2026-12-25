@@ -1531,3 +1531,23 @@ test('GV5, DS5: a ground view is drawn against the place\'s own skyline, or not 
   const tool = await readFile(path.join(dist, '..', 'tools', 'ground_view.py'), 'utf8');
   assert.match(tool, /GV5/);
 });
+
+
+test('LI6: ecological services are listed by whether anyone pays them, and nothing unpaid carries a rate', async () => {
+  const {checkIncome} = await import('../scripts/design-page.mjs');
+  const d = JSON.parse(await readFile(path.join(dist, '..', 'designs', 'mad-river.json'), 'utf8'));
+  const sec = html['designs/mad-river/index.html'].match(/<section class="land-income">[\s\S]*?<\/section>/)[0];
+  assert.match(sec, /<h3>Payments for ecological services<\/h3>/);
+  assert.match(sec, /Nothing is paid today for these services on a forest corridor acre, so none is counted above\./);
+  assert.match(sec, /the figure is the size of the gap, not a price anyone has offered/);
+  const sv = d.income.results.services, r = d.income.results.runningTotal['60'];
+  // Hand check: the gap is average timber less carbon credits at today's price, spread over the horizon.
+  assert.equal(sv.gapOverHorizon, r.timberMid - r.creditsToday);
+  assert.equal(sv.neededPerAcreYear, Math.round((r.timberMid - r.creditsToday) / 60 * 10) / 10);
+  assert.ok(sec.includes(`about $${sv.neededPerAcreYear} an acre a year`));
+  assert.equal(sv.paidTodayHigh, 0, 'a farmland payment is not counted on a forest acre');
+  const made = structuredClone(d.income); made.services.find(v => v.status === 'not paid today').low = 10;
+  assert.throws(() => checkIncome(made), /carries no rate/);
+  const bare = structuredClone(d.income); bare.services[0].sources = [];
+  assert.throws(() => checkIncome(bare), /names no listed source/);
+});
