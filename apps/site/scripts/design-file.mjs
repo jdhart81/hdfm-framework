@@ -10,7 +10,7 @@ if (!json || !imgDir || !out) { console.error('Usage: node scripts/design-file.m
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const d = JSON.parse(await readFile(json, 'utf8'));
 const images = {};
-for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image] : [])]) images[f] = `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${(await readFile(path.join(imgDir, path.basename(f)))).toString('base64')}`;
+for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage].filter(Boolean) : [])]) images[f] = `data:image/${f.endsWith('.png') ? 'png' : 'jpeg'};base64,${(await readFile(path.join(imgDir, path.basename(f)))).toString('base64')}`;
 const bundle = await build({entryPoints: [path.join(root, 'src/js/design.js')], bundle: true, format: 'esm', minify: true, write: false, target: 'es2022'});
 await writeFile(out, designFile(d, {images, script: bundle.outputFiles[0].text, preparedFor}));
 console.log(`Wrote ${out}`);

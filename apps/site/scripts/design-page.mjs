@@ -47,6 +47,7 @@ export function checkForest(f, fail = why => { throw new Error(`Forest: ${why}`)
     if (s.basis === 'scenario' && !/scenario/i.test(s.note)) fail('the future state must be called a scenario where it is shown.');
   }
   for (const k of ['findings', 'drivers', 'limits']) if (!Array.isArray(f[k]) || !f[k].length) fail(`the forest research needs "${k}".`);
+  if (f.sectionImage && !(Array.isArray(f.sectionSize) && typeof f.sectionAlt === 'string' && f.sectionAlt.trim())) fail('the cross-section needs its size and a description.');
   for (const k of ['image', 'alt', 'scenario']) if (typeof f[k] !== 'string' || !f[k].trim()) fail(`the forest research needs "${k}".`);
   return f;
 }
@@ -61,7 +62,7 @@ export function forestSection(d, at, links = true) {
   const kinds = [...new Set(f.states.flatMap(s => Object.keys(s.mix)))].sort((a, b) => (f.states[0].mix[b] ?? 0) - (f.states[0].mix[a] ?? 0)).sort((a, b) => (a === 'other') - (b === 'other'));
   return `<h2>The forest that was, is, and may come</h2>
 <p class="small">Bioregion: ${esc(f.bioregion)}.</p>
-<figure class="forest-figure"><img src="${esc(at(f.image))}" width="${f.imageSize[0]}" height="${f.imageSize[1]}" loading="lazy" alt="${esc(f.alt)}"><figcaption>The same streamside in three states. The first two are measured; the last is one scenario, not a forecast. Trees are placed in the proportions shown; their sizes, the dead trees and the logs are drawn by rule, not measured.</figcaption></figure>
+${f.sectionImage ? `<figure class="forest-figure"><img src="${esc(at(f.sectionImage))}" width="${f.sectionSize[0]}" height="${f.sectionSize[1]}" loading="lazy" alt="${esc(f.sectionAlt)}"><figcaption>Walking across a first-order corridor, to scale: working stands at three points in their rotation beside old growth that is never cut. Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages, tree sizes and scenery are drawn by rule, not measured.</figcaption></figure>\n` : ''}<figure class="forest-figure"><img src="${esc(at(f.image))}" width="${f.imageSize[0]}" height="${f.imageSize[1]}" loading="lazy" alt="${esc(f.alt)}"><figcaption>The same streamside in three states. The first two are measured; the last is one scenario, not a forecast. Trees are placed in the proportions shown; their sizes, the dead trees and the logs are drawn by rule, not measured.</figcaption></figure>
 <div class="table-scroll" role="region" aria-label="Share of trees by kind in three states" tabindex="0"><table class="forest-table"><caption>Share of trees by kind, percent</caption>
 <thead><tr><th scope="col">Kind</th>${f.states.map(s => `<th scope="col">${esc(s.title)}<br><span>${esc(s.note)}</span></th>`).join('')}</tr></thead>
 <tbody>${kinds.map(k => `<tr><th scope="row">${KIND[k] ?? esc(k)}</th>${f.states.map(s => `<td>${s.mix[k] === undefined ? '\u2013' : Math.round(s.mix[k])}</td>`).join('')}</tr>`).join('\n')}</tbody></table></div>
@@ -168,7 +169,7 @@ const CSS = `:root{--ink:#1b2b24;--moss:#2f6b3a;--rule:#d9d6c8;--paper:#fbfaf5}*
  */
 export function designFile(d, {images, script, preparedFor = ''}) {
   checkDesign(d);
-  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image] : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
+  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage].filter(Boolean) : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
   if (/\bimport\s|\bfetch\(|https?:\/\//.test(script)) throw new Error('The bundled viewer must not import, fetch or name an address.');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

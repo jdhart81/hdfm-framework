@@ -58,8 +58,8 @@
     "bioregion": "Adirondack and New England mixed forest (Green Mountains)",
     "image": "mad-river-forest.png",
     "imageSize": [
-      1602,
-      763
+      1747,
+      856
     ],
     "alt": "Three drawn side views of the same streamside. Before 1800: very large beech, spruce and hemlock with dead trees and fallen logs. Today: even-sized maples and birches. After 2150: large maples and beech with oaks, some white pine and fewer hemlock and spruce, with dead trees and logs. Under each, bars give the share of trees by kind.",
     "states": [
@@ -226,6 +226,12 @@
         "url": "https://doi.org/10.1002/ecs2.1893",
         "read": "abstract"
       }
-    ]
+    ],
+    "sectionImage": "mad-river-section.png",
+    "sectionSize": [
+      2628,
+      513
+    ],
+    "sectionAlt": "A drawn side view across a stream corridor, to scale. From the left: young growth on ground cut about ten years ago, a working stand about 55 years old, a band of very large old trees 115 metres across with a stream at its centre, and a working stand about 30 years old. Two small figures of people give the scale."
   }
 }
