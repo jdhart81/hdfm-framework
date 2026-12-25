@@ -48,6 +48,7 @@ export function checkForest(f, fail = why => { throw new Error(`Forest: ${why}`)
   }
   for (const k of ['findings', 'drivers', 'limits']) if (!Array.isArray(f[k]) || !f[k].length) fail(`the forest research needs "${k}".`);
   if (f.sectionImage && !(Array.isArray(f.sectionSize) && typeof f.sectionAlt === 'string' && f.sectionAlt.trim())) fail('the cross-section needs its size and a description.');
+  if (f.rotationImage && !(Array.isArray(f.rotationSize) && typeof f.rotationAlt === 'string' && f.rotationAlt.trim())) fail('the rotation drawing needs its size and a description.');
   for (const k of ['image', 'alt', 'scenario']) if (typeof f[k] !== 'string' || !f[k].trim()) fail(`the forest research needs "${k}".`);
   return f;
 }
@@ -67,7 +68,10 @@ ${f.sectionImage ? `<figure class="forest-figure"><img src="${esc(at(f.sectionIm
 <thead><tr><th scope="col">Kind</th>${f.states.map(s => `<th scope="col">${esc(s.title)}<br><span>${esc(s.note)}</span></th>`).join('')}</tr></thead>
 <tbody>${kinds.map(k => `<tr><th scope="row">${KIND[k] ?? esc(k)}</th>${f.states.map(s => `<td>${s.mix[k] === undefined ? '\u2013' : Math.round(s.mix[k])}</td>`).join('')}</tr>`).join('\n')}</tbody></table></div>
 ${f.findings.map(p => `<p>${esc(p)}</p>`).join('\n')}
-<h3>What will shape the second old growth</h3>
+${f.rotationImage ? `<h3>The working woodlot keeps working</h3>
+<figure class="forest-figure"><img src="${esc(at(f.rotationImage))}" width="${f.rotationSize[0]}" height="${f.rotationSize[1]}" loading="lazy" alt="${esc(f.rotationAlt)}"><figcaption>The same ground through one 60-year rotation. Two working stands either side of the corridor are harvested 30 years apart and grow back; the corridor is never cut. Each age is drawn by rule, not from growth measurements, and no shelter effect is drawn.</figcaption></figure>
+<p>On a 100 hectare woodlot with a quarter kept as corridor and a 60-year rotation, 75 hectares stay in production and about 1.25 hectares are harvested each year. At a growth of 6 cubic metres per hectare a year that is 450 cubic metres a year, against 600 if every hectare were worked. These are example figures${links ? '; <a href="/why/#rotation">set your own</a>' : ''}.</p>
+<p>The corridor stands upwind or downwind of every stand beside it. On farmland, shelter from a belt of trees is strongest within about 10 tree heights and measurable to about 30. Whether a retained corridor changes the growth of the forest stands beside it has not been measured.</p>\n` : ''}<h3>What will shape the second old growth</h3>
 <ul class="design-limits">
 ${f.drivers.map(p => `<li>${esc(p)}</li>`).join('\n')}
 </ul>
@@ -169,7 +173,7 @@ const CSS = `:root{--ink:#1b2b24;--moss:#2f6b3a;--rule:#d9d6c8;--paper:#fbfaf5}*
  */
 export function designFile(d, {images, script, preparedFor = ''}) {
   checkDesign(d);
-  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage].filter(Boolean) : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
+  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage, d.forest.rotationImage].filter(Boolean) : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
   if (/\bimport\s|\bfetch\(|https?:\/\//.test(script)) throw new Error('The bundled viewer must not import, fetch or name an address.');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

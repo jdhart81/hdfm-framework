@@ -1,6 +1,6 @@
 """Ground view: draw one streamside in three states from a design's researched forest block.
 
-Usage: python3 tools/ground_view.py designs/<slug>.json src/img/<slug>-forest.png [src/img/<slug>-section.png]
+Usage: python3 tools/ground_view.py designs/<slug>.json src/img/<slug>-forest.png [src/img/<slug>-section.png [src/img/<slug>-rotation.png]]
 
 Invariants:
   GV1 nothing is drawn unless the design carries a `forest` block that passes the same checks as
@@ -186,9 +186,10 @@ def tree(ax, sp, x, h, d, rng, z, fade):
     if kind == 'con': conifer(ax, x, h*(1.1 if sp == 'pine' else 1), d*0.9, rng, z, pal, sp, fade)
     else: hardwood(ax, x, h, d, rng, z, pal, bark, fade, marks={'birch': 'birch', 'beech': 'smooth'}.get(sp, 'bark'))
 
-def stand2(ax, xa, xb, kind, mix, rng, stream_at=0.0, extras=True):
+def stand2(ax, xa, xb, kind, mix, rng, stream_at=0.0, extras=True, grow=1.0, top=41):
     """GV2: species drawn in proportion to `mix`. Structure by rule (GV3): young, pole, mature or old."""
     sp, hr, dr = {'young': (2.2, (5, 9), (0.08, 0.14)), 'pole': (2.9, (14, 18), (0.16, 0.24)), 'mature': (4.2, (21, 25), (0.3, 0.42)), 'old': (6.6, (20, 36), (0.5, 1.15))}[kind]
+    hr = (hr[0]*grow, hr[1]*grow); dr = (dr[0]*grow, dr[1]*grow)
     names = list(mix); p = np.array([mix[k] for k in names], float); p /= p.sum()
     for layer, fade, scale in ((-1, 0.62, 0.8), (0, 0.30, 0.93), (1, 0.0, 1.0)):     # far, middle and near ranks
         x = xa + rng.uniform(0, sp)
@@ -202,7 +203,7 @@ def stand2(ax, xa, xb, kind, mix, rng, stream_at=0.0, extras=True):
             x += sp*rng.uniform(0.6, 1.5)*(1.9 if layer < 1 else 1)
     if not extras: return
     if kind == 'old':
-        shafts(ax, xa, xb, 41, rng)
+        shafts(ax, xa, xb, top, rng)
         for k in range(int((xb-xa)/9)):
             x = rng.uniform(xa, xb-6)
             if abs(x+3-stream_at) >= 7: log(ax, x, rng.uniform(4, 9), rng.uniform(0.45, 0.85), 38, rng)
@@ -216,6 +217,54 @@ def stand2(ax, xa, xb, kind, mix, rng, stream_at=0.0, extras=True):
             if abs(x-stream_at) > 3: sapling(ax, x+rng.normal(0, 1), rng.uniform(0.6, 1.8), rng, 36, con=rng.random() < .3)
         for x in np.arange(xa+1.5, xb, 5.0):
             if abs(x-stream_at) > 2.8: fern(ax, x+rng.normal(0, .8), rng, 39.5, s=0.7)
+
+def stage(age):
+    """GV3: the drawing rule for a working stand of a given age. Returns (kind, growth factor, words)."""
+    if age < 5: return 'cut', 1.0, 'just harvested' if age == 0 else f'{age} years: seedlings'
+    if age < 15: return 'young', 0.75 + 0.05*(age-5), f'{age} years: young growth'
+    if age < 35: return 'pole', 0.80 + 0.02*(age-15), f'{age} years: growing'
+    return 'mature', min(1.0, 0.88 + 0.006*(age-35)), f'{age} years: nearly ready' if age >= 50 else f'{age} years: maturing'
+
+def cutover(ax, xa, xb, rng, road_side=1):
+    """A stand just harvested: stumps, tops left on the ground, seedlings, and logs stacked at the edge."""
+    for x in np.arange(xa+2, xb-1, 4.2):
+        xx = x + rng.normal(0, .6); g = float(ground(xx)); w = rng.uniform(0.35, 0.6)
+        ax.add_patch(Rectangle((xx-w/2, g-0.02), w, rng.uniform(0.3, 0.5), fc=BARKL, ec='none', zorder=37)); ax.add_patch(Ellipse((xx, g+0.42), w, 0.12, fc='#c9ad84', ec='none', zorder=37.1))
+    for x in np.arange(xa+1, xb, 2.6):                  # tops and branches left to rot
+        xx = x + rng.normal(0, .8); g = float(ground(xx))
+        for k in range(3): ax.plot([xx, xx+rng.uniform(-1.4, 1.4)], [g+0.05, g+rng.uniform(0.15, 0.6)], color='#8a7355', lw=0.5, zorder=36.5)
+    for x in np.arange(xa+0.8, xb, 1.3): sapling(ax, x+rng.normal(0, .3), rng.uniform(0.3, 1.3), rng, 36.8, con=rng.random() < .15)
+    px = (xb-9) if road_side > 0 else (xa+3); g = float(ground(px+3))
+    for row, n in enumerate((6, 5, 4)):                 # the log deck
+        for k in range(n): ax.add_patch(Circle((px + 0.5*row + k*1.0, g + 0.5 + row*0.86), 0.5, fc='#b89a73', ec='#7a6350', lw=0.4, zorder=38+row*0.01))
+
+def draw_rotation(forest, out, width_m=115, rotation=60, years=(0, 20, 40, 60)):
+    """The same cross-section through one rotation: two working stands cut half a rotation apart,
+    either side of a corridor that is never cut. Working stands carry today's shares (GV2)."""
+    check_forest(forest); now = next(s for s in forest['states'] if s['basis'] == 'inventory')['mix']; nxt = forest['states'][-1]['mix']
+    half = width_m/2; x0, x1, top = -140, 140, 46
+    plt.rcParams.update({'font.size': 9, 'savefig.dpi': 220})
+    fig = plt.figure(figsize=(11, 2.25*len(years)))
+    for i, yr in enumerate(years):
+        rng = np.random.default_rng(100); ax = fig.add_axes([0.07, 1-(i+1)/len(years)+0.004, 0.925, 1/len(years)-0.012]); scene(ax, x0, x1, top, rng, floor='grass')
+        ages = (yr % rotation, (yr + rotation//2) % rotation)
+        for (xa, xb), age, side in (((x0, -half-1), ages[0], -1), ((half+1, x1), ages[1], 1)):
+            kind, grow, words = stage(age); rng = np.random.default_rng(1000 + age*2 + (side > 0))   # one look per stand and age
+            if kind == 'cut': cutover(ax, xa, xb, rng, road_side=-side)
+            else: stand2(ax, xa, xb, kind, now, rng, grow=grow, top=top)
+            ax.plot([xa+1, xb-1], [top-4.4, top-4.4], color=INK, lw=.8, zorder=70)
+            ax.text((xa+xb)/2, top-4.0, f"Stand {'A' if side < 0 else 'B'}, {words}", ha='center', va='bottom', fontsize=7.4, color=INK, zorder=75)
+        stand2(ax, -half+1, half-1, 'old', nxt, np.random.default_rng(7), top=top)   # the corridor is the same old forest in every row
+        ax.plot([-half+1, half-1], [top-4.4, top-4.4], color=MOSS, lw=1.6, zorder=70)
+        ax.text(0, top-4.0, 'Old-growth corridor, never cut' + ('' if yr == 0 else f': {yr} years older'), ha='center', va='bottom', fontsize=7.4, color=MOSS, fontweight='bold', zorder=75)
+        person(ax, -half-3)
+        fig.text(0.005, 1-(i+0.5)/len(years), f'Year {yr}', fontsize=11, fontweight='bold', color=INK, va='center')
+        if i == 0:
+            ax.annotate('', (half+6, top-13), (x1-6, top-13), arrowprops=dict(arrowstyle='-|>', color='#4a6a8a', lw=1.2), zorder=76)
+            ax.text((half+x1)/2+3, top-12.3, 'wind', ha='center', va='bottom', fontsize=7, color='#4a6a8a', zorder=76)
+            ax.annotate('in the lee of the corridor', (-half-4, 9), (-half-48, 17), fontsize=7, color='#4a6a8a', zorder=76, arrowprops=dict(arrowstyle='-', color='#4a6a8a', lw=.6))
+        if i == len(years)-1: ax.plot([x0+5, x0+55], [-2.7, -2.7], color='white', lw=1.4, zorder=80); ax.text(x0+30, -2.55, '50 m', color='white', fontsize=6.5, ha='center', va='bottom', zorder=80)
+    fig.savefig(out, bbox_inches='tight', pad_inches=0.04); plt.close(fig)
 
 def bars(bx, mix, note=None):
     bx.axis('off'); bx.set_xlim(0, 100); rows = [k for k in ORDER if mix.get(k, 0) > 0]; bx.set_ylim(len(ORDER)-0.3, -0.6)
@@ -256,9 +305,10 @@ def draw_section(forest, out, width_m=115):
     fig.savefig(out, bbox_inches='tight', pad_inches=0.03); plt.close(fig)
 
 if __name__ == '__main__':
-    if len(sys.argv) not in (3, 4): sys.exit(__doc__)
+    if len(sys.argv) not in (3, 4, 5): sys.exit(__doc__)
     try:
         forest = json.load(open(sys.argv[1])).get('forest'); draw(forest, sys.argv[2])
-        if len(sys.argv) == 4: draw_section(forest, sys.argv[3])
+        if len(sys.argv) >= 4: draw_section(forest, sys.argv[3])
+        if len(sys.argv) == 5: draw_rotation(forest, sys.argv[4])
     except ValueError as e: sys.exit(f'Not drawn: {e}')
     print('drew', *sys.argv[2:])

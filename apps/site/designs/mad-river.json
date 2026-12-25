@@ -232,6 +232,12 @@
       2628,
       513
     ],
-    "sectionAlt": "A drawn side view across a stream corridor, to scale. From the left: young growth on ground cut about ten years ago, a working stand about 55 years old, a band of very large old trees 115 metres across with a stream at its centre, and a working stand about 30 years old. Two small figures of people give the scale."
+    "sectionAlt": "A drawn side view across a stream corridor, to scale. From the left: young growth on ground cut about ten years ago, a working stand about 55 years old, a band of very large old trees 115 metres across with a stream at its centre, and a working stand about 30 years old. Two small figures of people give the scale.",
+    "rotationImage": "mad-river-rotation.jpg",
+    "rotationSize": [
+      1600,
+      1258
+    ],
+    "rotationAlt": "Four drawn side views of the same ground at years 0, 20, 40 and 60. In the middle of each is a band of very large old trees 115 metres across on a stream, the same in every view. To its left, stand A is freshly harvested with a stack of logs, then regrows to a mature stand, and is harvested again at year 60. To its right, stand B is 30 years old, then nearly ready, then young growth after its own harvest, then 30 years old again."
   }
 }
