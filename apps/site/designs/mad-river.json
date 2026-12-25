@@ -6,21 +6,41 @@
   "status": "Draft on standard widths, version 1",
   "sharing": "A Viridis example, built only from public layers. No client and no landowner data.",
   "lede": "The Mad River watershed, 37,205 hectares of forested mountain country. Green is the corridor plan along all 1,152 mapped stream lines; gold marks the short links that give the network second ways round.",
-  "box": [-72.945, 44.02, -72.685, 44.31],
+  "box": [
+    -72.945,
+    44.02,
+    -72.685,
+    44.31
+  ],
   "lift": 2,
   "datum": "sea",
   "heights": "mad-river-heights.png",
   "plan": "mad-river-plan.jpg",
   "ground": "mad-river-ground.jpg",
-  "planSize": [1024, 1592],
+  "planSize": [
+    1024,
+    1592
+  ],
   "alt": "A shaded relief map of the Mad River watershed in Vermont with a green corridor drawn along every stream, short gold links between neighbouring branches, and public roads in grey.",
   "label": "A 3D model of the Mad River watershed in Vermont. Mountains rise on both sides of a long valley running north. A green corridor follows every stream down to the river, with short gold links between branches.",
   "heightNote": "heights are drawn twice as tall as they are",
   "facts": [
-    ["24.4%", "of the watershed is in the corridor plan, inside the 20 to 30 percent the method aims for"],
-    ["75%", "of that corridor already lies inside forest blocks the State has mapped"],
-    ["306", "places where a public road crosses the stream network: the real breaks"],
-    ["138", "short links that cut the corridor one break could cut off from 366 ha to 15 ha"]
+    [
+      "24.4%",
+      "of the watershed is in the corridor plan, inside the 20 to 30 percent the method aims for"
+    ],
+    [
+      "75%",
+      "of that corridor already lies inside forest blocks the State has mapped"
+    ],
+    [
+      "306",
+      "places where a public road crosses the stream network: the real breaks"
+    ],
+    [
+      "138",
+      "short links that cut the corridor one break could cut off from 366 ha to 15 ha"
+    ]
   ],
   "shows": [
     "The spine follows the streams, 719 km of them, from the headwaters on both ranges down to one outlet. Corridor widths grow with stream order.",
@@ -33,5 +53,179 @@
     "Nothing on it has been walked.",
     "Forest blocks stand in for old forest: there is no public map of forest age here."
   ],
-  "sources": "USGS (watershed, streams, elevation), Vermont Agency of Natural Resources (habitat blocks), Vermont Center for Geographic Information (roads, protected land)."
+  "sources": "USGS (watershed, streams, elevation), Vermont Agency of Natural Resources (habitat blocks), Vermont Center for Geographic Information (roads, protected land).",
+  "forest": {
+    "bioregion": "Adirondack and New England mixed forest (Green Mountains)",
+    "image": "mad-river-forest.png",
+    "imageSize": [
+      1602,
+      763
+    ],
+    "alt": "Three drawn side views of the same streamside. Before 1800: very large beech, spruce and hemlock with dead trees and fallen logs. Today: even-sized maples and birches. After 2150: large maples and beech with oaks, some white pine and fewer hemlock and spruce, with dead trees and logs. Under each, bars give the share of trees by kind.",
+    "states": [
+      {
+        "key": "then",
+        "title": "Before 1800: old growth",
+        "note": "survey witness trees",
+        "basis": "record",
+        "structure": "old",
+        "seed": 21,
+        "period": "about 1620 to 1825",
+        "sources": [
+          "thompson2013",
+          "cogbill2002",
+          "cogbill2000"
+        ],
+        "mix": {
+          "beech": 30.3,
+          "spruce": 15.4,
+          "hemlock": 12.8,
+          "maple": 12.2,
+          "birch": 10.1,
+          "oak": 3.8,
+          "fir": 3.7,
+          "other": 11.7
+        }
+      },
+      {
+        "key": "now",
+        "title": "Today: second growth",
+        "note": "forest inventory 2003–2008",
+        "basis": "inventory",
+        "structure": "mature",
+        "seed": 3,
+        "period": "2003 to 2008",
+        "sources": [
+          "thompson2013"
+        ],
+        "mix": {
+          "maple": 32.4,
+          "birch": 14.2,
+          "beech": 9.9,
+          "hemlock": 8.3,
+          "fir": 6.9,
+          "spruce": 6.6,
+          "oak": 4.3,
+          "other": 17.4
+        }
+      },
+      {
+        "key": "next",
+        "title": "After 2150: second old growth",
+        "note": "one scenario, not a forecast",
+        "basis": "scenario",
+        "structure": "old",
+        "seed": 8,
+        "period": "after about 2150",
+        "sources": [
+          "nevins2020",
+          "leak2009",
+          "climatehub2024",
+          "janowiak2018",
+          "morin2015",
+          "case2017",
+          "vtfpr2024",
+          "keeton2011"
+        ],
+        "mix": {
+          "maple": 36,
+          "beech": 14,
+          "birch": 9,
+          "oak": 9,
+          "hemlock": 6,
+          "pine": 5,
+          "spruce": 3,
+          "fir": 1,
+          "other": 17
+        }
+      }
+    ],
+    "findings": [
+      "The old growth that stood here was a beech forest: in this region's land-survey records beech was 30% of trees, spruces 15%, hemlock 13%, maples 12% and birches 10%. In Vermont's own 97 surveyed towns beech was 36%, maples 15%, spruces 12%, hemlock 11% and birches 9%, and hemlock was under 10% in the Green Mountains.",
+      "Today the same kinds of tree stand in different shares: maples 32%, birches 14%, beech 10%, hemlock 8%; spruce has more than halved to 7%.",
+      "Old-growth stands of this forest type, with dominant trees of 150 years and more, hold about 266 tonnes of live wood per hectare against 195 in mature stands of 80 to 150 years, and the amount is still rising at 350 to 400 years."
+    ],
+    "drivers": [
+      "Succession: left alone, these stands shift toward shade-tolerant trees. In a 70-year record in New Hampshire, beech rose to about half of understory stems at middle elevations and hemlock from 19% to 31%.",
+      "Climate, modelled in Vermont: a landscape simulation for southeastern Vermont found that today's stands and their succession drive composition for the next 100 years and climate matters more over 200; hemlock and red spruce lose ground, while beech and sugar maple persist and stay prominent.",
+      "Climate, by species: by 2070 to 2099 the Forest Service's Climate Change Tree Atlas projects more than 20% less suitable habitat in New England for red spruce, balsam fir and yellow birch, little change for sugar maple, red maple, beech, hemlock and white pine, and more for northern red oak, white oak, black cherry, basswood and hickories.",
+      "Pests and disease: beech bark disease was mapped on about 20,000 acres of Vermont in 2024 and beech leaf disease was first confirmed in the state in 2023. Across the region, hemlock woolly adelgid and beech scale act slowly but are changing which trees succeed. Where hemlock is lost, simulations in central Massachusetts have white pine, and to a lesser extent black birch and beech, taking its place."
+    ],
+    "scenario": "The scenario follows those directions: maples and beech lead, hemlock, spruce, fir and birch shrink, and oaks and white pine arrive as a minority.",
+    "limits": [
+      "The first two states are measurements for the region, 242 towns, not a survey of this watershed. Placing the Mad River in that region is our reading.",
+      "The third state is a scenario with shares we chose. The Vermont simulation it leans on covers the southeast of the state, not this watershed, and gives directions, not these shares.",
+      "Beech is the largest unknown: succession and the simulation favour it, and two diseases work against it as a canopy tree.",
+      "Survey records name kinds of tree, not their sizes, and the towns were not a random sample.",
+      "Tree sizes, dead trees and logs in the drawing are drawn by rule, not measured."
+    ],
+    "sources": [
+      {
+        "id": "thompson2013",
+        "cite": "Thompson, Carpenter, Cogbill and Foster 2013. Four centuries of change in northeastern United States forests. PLoS ONE 8(9): e72540.",
+        "url": "https://doi.org/10.1371/journal.pone.0072540",
+        "read": "full"
+      },
+      {
+        "id": "cogbill2002",
+        "cite": "Cogbill, Burk and Motzkin 2002. The forests of presettlement New England, USA: spatial and compositional patterns based on town proprietor surveys. Journal of Biogeography 29: 1279–1304.",
+        "url": "https://doi.org/10.1046/j.1365-2699.2002.00757.x",
+        "read": "full"
+      },
+      {
+        "id": "cogbill2000",
+        "cite": "Cogbill 2000. Vegetation of the presettlement forests of northern New England and New York. Rhodora 102: 250–276.",
+        "url": "https://doi.org/10.5281/zenodo.16297567",
+        "read": "abstract"
+      },
+      {
+        "id": "keeton2011",
+        "cite": "Keeton, Whitman, McGee and Goodale 2011. Late-successional biomass development in northern hardwood-conifer forests of the northeastern United States. Forest Science 57(6): 489–505.",
+        "url": "https://doi.org/10.1093/forestscience/57.6.489",
+        "read": "full"
+      },
+      {
+        "id": "leak2009",
+        "cite": "Leak 2009. Seventy years of understory development by elevation class in a New Hampshire mixed forest. Northern Journal of Applied Forestry 26(4): 164–166.",
+        "url": "https://doi.org/10.1093/njaf/26.4.164",
+        "read": "full"
+      },
+      {
+        "id": "climatehub2024",
+        "cite": "USDA Northern Forests Climate Hub 2024. Climate change projections for individual tree species: New England and northern New York (Climate Change Tree Atlas version 4).",
+        "url": "https://climatehubs.usda.gov/sites/default/files/NE_all_1x1_update_Oct24_508.pdf",
+        "read": "full"
+      },
+      {
+        "id": "janowiak2018",
+        "cite": "Janowiak and others 2018. New England and northern New York forest ecosystem vulnerability assessment and synthesis. USDA Forest Service Gen. Tech. Rep. NRS-173.",
+        "url": "https://doi.org/10.2737/NRS-GTR-173",
+        "read": "abstract"
+      },
+      {
+        "id": "vtfpr2024",
+        "cite": "Vermont Department of Forests, Parks and Recreation. Forest Health Highlights 2024; First confirmation of beech leaf disease in Vermont, 16 October 2023.",
+        "url": "https://fpr.vermont.gov/dec/node/3611",
+        "read": "full"
+      },
+      {
+        "id": "nevins2020",
+        "cite": "Nevins, D’Amato and Foster 2020. Future forest composition under a changing climate and adaptive forest management in southeastern Vermont, USA. Forest Ecology and Management.",
+        "url": "https://doi.org/10.1016/j.foreco.2020.118527",
+        "read": "abstract"
+      },
+      {
+        "id": "morin2015",
+        "cite": "Morin and Liebhold 2015. Invasions by two non-native insects alter regional forest species composition and successional trajectories. Forest Ecology and Management.",
+        "url": "https://doi.org/10.1016/j.foreco.2014.12.018",
+        "read": "abstract"
+      },
+      {
+        "id": "case2017",
+        "cite": "Case, Buckley, Barker Plotkin, Orwig and Ellison 2017. When a foundation crumbles: forecasting forest dynamics following the decline of the foundation species Tsuga canadensis. Ecosphere.",
+        "url": "https://doi.org/10.1002/ecs2.1893",
+        "read": "abstract"
+      }
+    ]
+  }
 }
