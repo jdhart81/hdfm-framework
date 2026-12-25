@@ -353,7 +353,7 @@
       1802,
       952
     ],
-    "alt": "A line chart of income per acre added up over 60 years. Timber on a working acre reaches about $1,170, inside a shaded range from $540 to $2,100. Carbon credits at today's price reach about $494. A carbon programme reaches $300 at year 20, where its first contract ends, and $900 if renewed twice. Carbon credits at a forecast higher price reach about $1,879. An arrow marks the gap between carbon credits at today's price and average timber, which a payment for ecological services of about $11 an acre a year would fill.",
+    "alt": "A line chart of income per acre added up over 60 years. Timber on a working acre reaches about $1,170, inside a shaded range from $540 to $2,100. Carbon credits at today's price reach about $494. A carbon programme reaches $300 at year 20, where its first contract ends, and $900 if renewed twice. Carbon credits at a forecast higher price reach about $1,879. A note and an arrow mark the gap between carbon credits at today's price and average timber, which a payment for ecological services of about $11 an acre a year would fill, or about $16 to out-earn timber by a quarter.",
     "inputs": {
       "sequestrationStart": {
         "value": 1.142,
@@ -557,6 +557,15 @@
       },
       "carbonTonnesOverHorizon": 47,
       "breakEvenCreditPrice": 28.5,
+      "premium": {
+        "margin": 0.25,
+        "parityPerAcreYear": 11.3,
+        "targetPerAcreYear": 16.1,
+        "targetPerHectareYear": 40.0,
+        "targetOverHorizon": 968,
+        "reservedAcreTotal": 1462,
+        "workingAcreTotal": 1170
+      },
       "services": {
         "paidTodayLow": 0,
         "paidTodayHigh": 0,
@@ -601,6 +610,11 @@
         ],
         "note": "Where a corridor crosses pasture or hayfield, as the joins between forest blocks on the valley floor do: yearly rent for 15 years plus $415 an acre at signing. Cropland is paid more. Rates are from the State's factsheet, which carries no date"
       }
-    ]
+    ],
+    "premiumMargin": {
+      "value": 0.25,
+      "basis": "assumption",
+      "note": "how far above the average working acre a reserved acre should earn, so that reserving land is the better choice and not merely an equal one; set by Viridis, 25 December 2026"
+    }
   }
 }

@@ -64,3 +64,7 @@ A ground view is part of the deliverable engine, so nothing in it is stock. The 
 ### Ecological services (LI6)
 
 The `income.services` list records each payment for ecological services with its status: `paid today`, `tax treatment` or `not paid today`, the ground it applies to, and a source. Only a sourced payment made today on a forest corridor acre enters a total. Where nothing is paid, no rate is invented: the tool reports the payment per acre a year that would close the gap between carbon at today's price and average timber. A score-based payment (a biodiversity or condition score times a rate per point) enters the same way once it has a published method, a measured score for the place and a payer.
+
+### The premium target (LI7)
+
+`income.premiumMargin` states, as an assumption, how far above the average working acre a reserved acre should earn. The tool then reports the payment per acre a year that would do it, on top of carbon at today's price and any payment made today. It is a goal for a funder, worked out from the place's own timber and carbon figures; it is never called a price or a valuation.

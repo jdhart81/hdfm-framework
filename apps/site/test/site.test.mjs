@@ -1551,3 +1551,22 @@ test('LI6: ecological services are listed by whether anyone pays them, and nothi
   const bare = structuredClone(d.income); bare.services[0].sources = [];
   assert.throws(() => checkIncome(bare), /names no listed source/);
 });
+
+
+test('LI7: the premium target follows from the place\'s own figures and a stated margin, and is called a goal', async () => {
+  const {checkIncome} = await import('../scripts/design-page.mjs');
+  const d = JSON.parse(await readFile(path.join(dist, '..', 'designs', 'mad-river.json'), 'utf8'));
+  const sec = html['designs/mad-river/index.html'].match(/<section class="land-income">[\s\S]*?<\/section>/)[0];
+  const p = d.income.results.premium, r = d.income.results.runningTotal['60'];
+  // Hand check: target = average timber x (1 + margin) less carbon credits at today's price, over the horizon.
+  // (within a dollar: the tool works from unrounded totals, the page prints rounded ones)
+  assert.ok(Math.abs(p.targetOverHorizon - (r.timberMid * (1 + d.income.premiumMargin.value) - r.creditsToday)) <= 1);
+  assert.equal(p.targetPerAcreYear, Math.round(p.targetOverHorizon / 60 * 10) / 10);
+  assert.ok(Math.abs(p.reservedAcreTotal - (r.creditsToday + p.targetOverHorizon)) <= 1);
+  assert.ok(p.reservedAcreTotal > p.workingAcreTotal, 'with the target met, the reserved acre out-earns the working acre');
+  assert.ok(sec.includes(`$${p.targetPerAcreYear} an acre a year`));
+  assert.match(sec, /It is not a price, a valuation of any land, or a payment anyone has agreed to make\./);
+  assert.match(sec, /margin over timber is our assumption/);
+  const bad = structuredClone(d.income); bad.premiumMargin.basis = 'measured';
+  assert.throws(() => checkIncome(bad), /marked as an assumption/);
+});
