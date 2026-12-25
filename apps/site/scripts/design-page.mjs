@@ -14,7 +14,12 @@
 //      bioregion (docs/FOREST_TRAJECTORY.md): a recorded past, the present inventory and a future
 //      scenario, each with shares that sum to 100 and sources that exist; the future is always
 //      marked a scenario; a source not read in full is marked so. A design without that research
-//      says so in place of the drawing.
+//      says so in place of the drawing. The background is the place's own (`forest.scenery`, read
+//      from the design's elevation data);
+//  DS6 the income comparison is shown only from the place's own inputs, each with a source or marked
+//      an assumption or a forecast (tools/land_income.py, LI1 to LI5); the page prints the tool's
+//      results, says they are per acre in today's dollars, and says they are not an offer, a valuation
+//      or a forecast of income.
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** DS1 */
@@ -29,6 +34,7 @@ export function checkDesign(d) {
   if (!Array.isArray(d.shows) || d.shows.length < 1) fail('say what the design shows.');
   if (!Array.isArray(d.planSize) || d.planSize.length !== 2) fail('give the plan image size.');
   if (d.forest) checkForest(d.forest, fail);
+  if (d.income) checkIncome(d.income, fail);
   if (d.review && !(d.review.by && /^\d{4}-\d{2}-\d{2}$/.test(d.review.date ?? ''))) fail('a review needs the reviewer and an ISO date.');
   return d;
 }
@@ -48,6 +54,8 @@ export function checkForest(f, fail = why => { throw new Error(`Forest: ${why}`)
   }
   for (const k of ['findings', 'drivers', 'limits']) if (!Array.isArray(f[k]) || !f[k].length) fail(`the forest research needs "${k}".`);
   if (f.sectionImage && !(Array.isArray(f.sectionSize) && typeof f.sectionAlt === 'string' && f.sectionAlt.trim())) fail('the cross-section needs its size and a description.');
+  const sc = f.scenery;
+  if (!sc || !Array.isArray(sc.skyline) || sc.skyline.length < 12 || !Array.isArray(sc.shoulder) || sc.shoulder.length !== sc.skyline.length || !(sc.high > sc.low) || typeof sc.view !== 'string' || !sc.view.trim()) fail('the ground view needs the place\'s own scenery (a skyline read from its elevation data), so the background is not a stock one.');
   if (f.rotationImage && !(Array.isArray(f.rotationSize) && typeof f.rotationAlt === 'string' && f.rotationAlt.trim())) fail('the rotation drawing needs its size and a description.');
   for (const k of ['image', 'alt', 'scenario']) if (typeof f[k] !== 'string' || !f[k].trim()) fail(`the forest research needs "${k}".`);
   return f;
@@ -63,7 +71,7 @@ export function forestSection(d, at, links = true) {
   const kinds = [...new Set(f.states.flatMap(s => Object.keys(s.mix)))].sort((a, b) => (f.states[0].mix[b] ?? 0) - (f.states[0].mix[a] ?? 0)).sort((a, b) => (a === 'other') - (b === 'other'));
   return `<h2>The forest that was, is, and may come</h2>
 <p class="small">Bioregion: ${esc(f.bioregion)}.</p>
-${f.sectionImage ? `<figure class="forest-figure"><img src="${esc(at(f.sectionImage))}" width="${f.sectionSize[0]}" height="${f.sectionSize[1]}" loading="lazy" alt="${esc(f.sectionAlt)}"><figcaption>Walking across a first-order corridor, to scale: working stands at three points in their rotation beside old growth that is never cut. Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages, tree sizes and scenery are drawn by rule, not measured.</figcaption></figure>\n` : ''}<figure class="forest-figure"><img src="${esc(at(f.image))}" width="${f.imageSize[0]}" height="${f.imageSize[1]}" loading="lazy" alt="${esc(f.alt)}"><figcaption>The same streamside in three states. The first two are measured; the last is one scenario, not a forecast. Trees are placed in the proportions shown; their sizes, the dead trees and the logs are drawn by rule, not measured.</figcaption></figure>
+${f.sectionImage ? `<figure class="forest-figure"><img src="${esc(at(f.sectionImage))}" width="${f.sectionSize[0]}" height="${f.sectionSize[1]}" loading="lazy" alt="${esc(f.sectionAlt)}"><figcaption>Walking across a first-order corridor, to scale: working stands at three points in their rotation beside old growth that is never cut. Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages and tree sizes are drawn by rule, not measured. The far ridges are this place's own: ${esc(f.scenery.view)}.</figcaption></figure>\n` : ''}<figure class="forest-figure"><img src="${esc(at(f.image))}" width="${f.imageSize[0]}" height="${f.imageSize[1]}" loading="lazy" alt="${esc(f.alt)}"><figcaption>The same streamside in three states. The first two are measured; the last is one scenario, not a forecast. Trees are placed in the proportions shown; their sizes, the dead trees and the logs are drawn by rule, not measured.</figcaption></figure>
 <div class="table-scroll" role="region" aria-label="Share of trees by kind in three states" tabindex="0"><table class="forest-table"><caption>Share of trees by kind, percent</caption>
 <thead><tr><th scope="col">Kind</th>${f.states.map(s => `<th scope="col">${esc(s.title)}<br><span>${esc(s.note)}</span></th>`).join('')}</tr></thead>
 <tbody>${kinds.map(k => `<tr><th scope="row">${KIND[k] ?? esc(k)}</th>${f.states.map(s => `<td>${s.mix[k] === undefined ? '\u2013' : Math.round(s.mix[k])}</td>`).join('')}</tr>`).join('\n')}</tbody></table></div>
@@ -81,6 +89,52 @@ ${f.drivers.map(p => `<li>${esc(p)}</li>`).join('\n')}
 ${f.limits.map(p => `<li>${esc(p)}</li>`).join('\n')}
 </ul>
 <p class="small">Forest sources: ${f.sources.map(s => `${links ? `<a href="${esc(s.url)}">${esc(s.cite)}</a>` : esc(s.cite)}${s.read === 'full' ? '' : ' (not read in full)'}`).join(' ')}</p>`;
+}
+
+/** DS6 */
+export function checkIncome(n, fail = why => { throw new Error(`Income: ${why}`); }) {
+  const ids = new Set((n.sources ?? []).map(s => s.id));
+  if (!n.place || !(n.horizonYears >= 10)) fail('the income comparison needs its place and horizon.');
+  for (const [k, v] of Object.entries(n.inputs ?? {})) {
+    if (typeof v.value !== 'number' || !v.unit || !v.note) fail(`income input "${k}" needs a value, a unit and a note.`);
+    if (!['measured', 'market', 'programme', 'derived', 'assumption', 'forecast'].includes(v.basis)) fail(`income input "${k}" does not say what it rests on.`);
+    if (v.basis !== 'assumption' && !((v.sources ?? []).length && v.sources.every(id => ids.has(id)))) fail(`income input "${k}" names no listed source.`);
+  }
+  if (Object.keys(n.inputs ?? {}).length < 10) fail('the income comparison is missing inputs.');
+  if (!n.results?.runningTotal?.[String(n.horizonYears)]) fail('run tools/land_income.py --write so the page prints the results of the tool.');
+  for (const k of ['image', 'alt']) if (typeof n[k] !== 'string' || !n[k].trim()) fail(`the income comparison needs "${k}".`);
+  return n;
+}
+
+const BASIS = {measured: 'measured', market: 'market price', programme: 'programme terms', derived: 'worked out from sources', assumption: 'our assumption', forecast: 'a forecast'};
+const INPUT = {sequestrationStart: 'Carbon taken up today', sequestrationLate: 'Carbon taken up in old growth', decayYears: 'Slowing of growth', creditPrice: 'Carbon credit price', creditPriceForecast: 'Carbon credit price, forecast', ownerShare: 'Share reaching the owner', programPerAcreYear: 'Carbon programme payment', timberLow: 'Timber, low', timberMid: 'Timber, average', timberHigh: 'Timber, high'};
+const money = v => `$${Math.round(v).toLocaleString('en-US')}`;
+
+/** DS6: what a corridor acre may earn from carbon against a working acre's timber. */
+export function incomeSection(d, at, links = true) {
+  const n = d.income; if (!n) return '';
+  const r = n.results, H = String(n.horizonYears), end = r.runningTotal[H], marks = Object.keys(r.runningTotal);
+  const row = (name, k) => `<tr><th scope="row">${name}</th>${marks.map(y => `<td>${money(r.runningTotal[y][k])}</td>`).join('')}</tr>`;
+  return `<section class="land-income">
+<h2>What a corridor acre may earn against a working acre</h2>
+<p class="small">${esc(n.place)}. Per acre, in today's dollars, not discounted. This is a comparison of published prices and growth, not an offer, a valuation or a forecast of income. The corridor check does not establish carbon outcomes: these are state averages and market prices, not measurements of this land.</p>
+<figure class="forest-figure"><img src="${esc(at(n.image))}" width="${n.imageSize[0]}" height="${n.imageSize[1]}" loading="lazy" alt="${esc(n.alt)}"><figcaption>Running total of income per acre. Carbon is counted on new growth only and only the share reaching the owner; the carbon programme line is solid only for the years its first contract covers.</figcaption></figure>
+<div class="table-scroll" role="region" aria-label="Running total of income per acre by year" tabindex="0"><table class="forest-table"><caption>Dollars received per acre by the end of the year shown</caption>
+<thead><tr><th scope="col">Income</th>${marks.map(y => `<th scope="col">Year ${y}</th>`).join('')}</tr></thead>
+<tbody>${row('Timber, working acre (average)', 'timberMid')}
+${row('Timber, poorer acre', 'timberLow')}
+${row('Timber, productive acre', 'timberHigh')}
+${row('Carbon credits at today\u2019s price', 'creditsToday')}
+${row('Carbon programme, first contract only', 'programme')}
+${row('Carbon programme, if renewed', 'programmeRenewed')}
+${row('Carbon credits if the price rises as forecast', 'creditsRising')}</tbody></table></div>
+<p>At today's prices a corridor acre's carbon earns less than an average working acre's timber: ${money(end.creditsToday)} against ${money(end.timberMid)} over ${H} years. The first year is ${money(r.firstYear.creditsToday)} from credits or ${money(r.firstYear.programme)} from a programme, against ${money(r.firstYear.timberMid)} from timber. Carbon on new growth alone would match average timber at a credit price of about $${r.breakEvenCreditPrice} a tonne.</p>
+<p>What is not counted: carbon payments come every year while timber comes at harvest, some corridor ground is hard to log in any case, a corridor acre still earns its share of a co-op's programme income, and no value is put on the habitat itself. Timber prices, carbon prices and programme terms all change.</p>
+<div class="table-scroll" role="region" aria-label="Inputs to the income comparison" tabindex="0"><table class="forest-table"><caption>What the comparison rests on</caption>
+<thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Rests on</th></tr></thead>
+<tbody>${Object.entries(n.inputs).map(([k, v]) => `<tr><th scope="row">${INPUT[k] ?? esc(k)}</th><td>${v.value} ${esc(v.unit)}</td><td class="note">${BASIS[v.basis]}: ${esc(v.note)}</td></tr>`).join('\n')}</tbody></table></div>
+<p class="small">Income sources: ${n.sources.map(s => links ? `<a href="${esc(s.url)}">${esc(s.cite)}</a>` : esc(s.cite)).join(' ')}</p>
+</section>`;
 }
 
 /** DS2: the words for where a design stands. */
@@ -103,6 +157,7 @@ ${d.facts.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t)}</dd></div>`).joi
 <h2>What it shows</h2>
 ${d.shows.map(p => `<p>${esc(p)}</p>`).join('\n')}
 ${forestSection(d, at, links)}
+${incomeSection(d, at, links)}
 <h2>What it does not show</h2>
 <ul class="design-limits">
 ${d.limits.map(l => `<li>${esc(l)}</li>`).join('\n')}
@@ -173,7 +228,7 @@ const CSS = `:root{--ink:#1b2b24;--moss:#2f6b3a;--rule:#d9d6c8;--paper:#fbfaf5}*
  */
 export function designFile(d, {images, script, preparedFor = ''}) {
   checkDesign(d);
-  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage, d.forest.rotationImage].filter(Boolean) : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
+  for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage, d.forest.rotationImage].filter(Boolean) : []), ...(d.income ? [d.income.image] : [])]) if (!/^data:image\/(png|jpeg);base64,/.test(images[f] ?? '')) throw new Error(`Design ${d.slug}: ${f} must be given as a data: address.`);
   if (/\bimport\s|\bfetch\(|https?:\/\//.test(script)) throw new Error('The bundled viewer must not import, fetch or name an address.');
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">

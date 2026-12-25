@@ -52,3 +52,11 @@ inventory, a future scenario, each with `mix` shares summing to 100, a `period` 
 |---|---|---|
 | Mad River, Vermont | Adirondack and New England mixed forest | Done 25 Dec 2026, eleven sources, five by abstract only |
 | Diamond Creek and Cottonwood River, Kansas | Flint Hills tallgrass prairie | Not done. The drawing vocabulary is trees only; a grassland view is not built |
+
+## The place's own background and trees (GV5)
+
+A ground view is part of the deliverable engine, so nothing in it is stock. The far ridges are read from the design's own elevation data and stored in `forest.scenery` (`skyline`, `shoulder`, `low`, `high`, and a `view` sentence saying which way the drawing looks and where the line came from). The trees are drawn in the shares the research gives, in forms kept per kind of tree in `tools/ground_view.py`. A design with no `forest.scenery`, or with a kind of tree the tool has no form for, is refused: add the form first, with a note of what it was drawn from.
+
+## The income comparison (DS6, LI1 to LI5)
+
+`apps/site/tools/land_income.py` compares what a corridor acre left to grow old may earn from carbon with what a working acre earns from timber. Its inputs live in the design's `income` block and are the place's own: carbon uptake, credit price, programme terms, growth and stumpage. Each input names its source or is marked an assumption or a forecast; without that the tool refuses. Figures are per acre, in today's dollars, undiscounted. Credits are counted on new growth only and only the owner's share. The page says the comparison is not an offer, a valuation or a forecast of income, and that the corridor check does not establish carbon outcomes.

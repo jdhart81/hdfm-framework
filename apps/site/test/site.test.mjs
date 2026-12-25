@@ -291,7 +291,11 @@ test('every page links the related open projects and one labelled mapping servic
     const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole landscape. The first fit check is free.';
     const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : name === 'mapping/index.html' ? h.replace('<p class="chip live">$1,500</p>', '').replace('<p class="chip live">From $4,000</p>', '') : h;
     if (name === 'index.html') assert.equal(h.split(PRICE_LINE).length, 2, 'the price line appears exactly once');
-    assert.doesNotMatch(rest, /[$€£]\s?\d|per month|subscribe|buy now|checkout/i, `${name}: no other price or purchase language`);
+    // A design page may carry one income comparison (DS6): published prices and growth for the
+    // place, not a price of ours. It is checked on its own below; everything outside it stays price-free.
+    const outside = rest.replace(/<section class="land-income">[\s\S]*?<\/section>/, '');
+    if (outside !== rest) assert.ok(name.startsWith('designs/'), `${name}: only a design page carries an income comparison`);
+    assert.doesNotMatch(outside, /[$€£]\s?\d|per month|subscribe|buy now|checkout/i, `${name}: no other price or purchase language`);
     assert.doesNotMatch(foot, /[?&]utm_|[?&]ref=/, `${name}: footer links carry no tracking`);
   }
 });
@@ -1386,12 +1390,12 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
     assert.match(h, /not evidence that any species moves along these lines/);
     // DS3: says whose design it is; no parcel or owner detail; no price and no form
     assert.ok(h.includes('A Viridis example, built only from public layers. No client and no landowner data.'));
-    assert.doesNotMatch(h, /\$\d|<form|parcel/i);
+    assert.doesNotMatch(h.replace(/<section class="land-income">[\s\S]*?<\/section>/, ''), /\$\d|<form|parcel/i);
     // the canvas carries what the viewer needs, and the settings read back
     const data = Object.fromEntries([...h.match(/<canvas id="valley-3d"[^>]+>/)[0].matchAll(/data-(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
     const set = settingsOf(data);
     assert.deepEqual(set.box, d.box); assert.equal(set.lift, d.lift); assert.equal(set.heights, `/img/${d.heights}`);
-    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage, d.forest.rotationImage] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
+    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage, d.forest.rotationImage] : []), ...(d.income ? [d.income.image] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
   }
   // the prairie page states its own limits, by hand from the run: 364 road crossings, 48 blocks, 3 outlets
   const f = html['designs/flint-hills/index.html'];
@@ -1418,7 +1422,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
   assert.ok(designPage(mad).meta.path === '/designs/mad-river/');
   // DS4: the single file holds its images and script, names no address, and refuses anything else
   const px = 'data:image/png;base64,AAAA', jp = 'data:image/jpeg;base64,AAAA';
-  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px, [mad.forest.sectionImage]: px, [mad.forest.rotationImage]: jp};
+  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px, [mad.forest.sectionImage]: px, [mad.forest.rotationImage]: jp, [mad.income.image]: px};
   const file = designFile(mad, {images, script: 'console.log(1)', preparedFor: 'Example Land Trust (fictional)'});
   assert.match(file, /Prepared for Example Land Trust \(fictional\)\. A private copy\. This file holds the whole design and loads nothing from the internet/);
   assert.match(file, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">/);
@@ -1447,7 +1451,7 @@ test('DS5: a ground view of the forest grown old is shown only from research on 
   // the cross-section comes first, says what its trees are drawn from, and claims no measurement
   assert.match(h, /<img src="\/img\/mad-river-section\.png" width="2628" height="513" loading="lazy" alt="[^"]{150,}">/);
   assert.ok(h.indexOf('mad-river-section.png') < h.indexOf('mad-river-forest.png'));
-  assert.ok(h.includes("Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages, tree sizes and scenery are drawn by rule, not measured."));
+  assert.ok(h.includes("Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages and tree sizes are drawn by rule, not measured. The far ridges are this place's own: looking north up the valley"));
   assert.throws(() => checkForest({...f, sectionSize: undefined}), /cross-section needs its size/);
   // the rotation drawing: the woodlot keeps working. Figures by hand: 100 ha, a quarter kept, 60 years:
   // 75 ha worked, 75 / 60 = 1.25 ha a year, 75 x 6 = 450 m3 against 100 x 6 = 600. No yield gain is claimed.
@@ -1488,4 +1492,42 @@ test('DS5: a ground view of the forest grown old is shown only from research on 
   // (the site's container build has only apps/site, so the repository's docs are checked where they exist)
   const doc = await readFile(path.join(root, '..', '..', 'docs', 'FOREST_TRAJECTORY.md'), 'utf8').catch(() => null);
   if (doc !== null) for (const text of ['what the traditional old-growth', 'in light of climate change', 'second old growth', 'It is\n   always labelled a scenario']) assert.ok(doc.includes(text), text);
+});
+
+
+test('DS6, LI1 to LI5: an income comparison is the place\'s own, sourced, and says what it is not', async () => {
+  const {checkIncome, incomeSection} = await import('../scripts/design-page.mjs');
+  const d = JSON.parse(await readFile(path.join(dist, '..', 'designs', 'mad-river.json'), 'utf8'));
+  const h = html['designs/mad-river/index.html'];
+  const sec = h.match(/<section class="land-income">[\s\S]*?<\/section>/)?.[0];
+  assert.ok(sec, 'the Mad River page carries the comparison');
+  assert.match(sec, /not an offer, a valuation or a forecast of income/);
+  assert.match(sec, /Per acre, in today's dollars, not discounted/);
+  assert.match(sec, /our assumption/);
+  assert.match(sec, /a forecast/);
+  assert.doesNotMatch(sec, /guarantee|will earn|you will|per month|subscribe|buy now|checkout/i);
+  const r = d.income.results.runningTotal['60'];
+  assert.ok(sec.includes(`$${r.creditsToday}`) && sec.includes('$1,170'), 'the page prints the results of the tool');
+  assert.ok(r.creditsToday < r.timberMid, 'the page does not hide that carbon earns less than timber at current prices');
+  assert.ok(!html['designs/flint-hills/index.html'].includes('land-income'), 'a design with no income block shows none');
+  assert.equal(incomeSection({}, x => x), '');
+  // LI1: an input with no source, or no results, is refused.
+  const bad = structuredClone(d.income); bad.inputs.creditPrice.sources = [];
+  assert.throws(() => checkIncome(bad), /names no listed source/);
+  const bare = structuredClone(d.income); delete bare.results;
+  assert.throws(() => checkIncome(bare), /land_income/);
+});
+
+
+test('GV5, DS5: a ground view is drawn against the place\'s own skyline, or not at all', async () => {
+  const {checkForest} = await import('../scripts/design-page.mjs');
+  const d = JSON.parse(await readFile(path.join(dist, '..', 'designs', 'mad-river.json'), 'utf8'));
+  const sc = d.forest.scenery;
+  assert.ok(sc.skyline.length >= 12 && sc.shoulder.length === sc.skyline.length && sc.high > sc.low);
+  assert.match(sc.view, /elevation data/);
+  assert.ok(html['designs/mad-river/index.html'].includes(sc.view.split(';')[0]), 'the page says where the view looks');
+  const none = structuredClone(d.forest); delete none.scenery;
+  assert.throws(() => checkForest(none), /scenery/);
+  const tool = await readFile(path.join(dist, '..', 'tools', 'ground_view.py'), 'utf8');
+  assert.match(tool, /GV5/);
 });
