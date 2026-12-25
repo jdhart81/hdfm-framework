@@ -14,6 +14,9 @@ Invariants:
       status: 'paid today', 'tax treatment' or 'not paid today'. Only a sourced line that is paid
       today on a forest corridor acre enters a total. Where nothing is paid, no rate is invented:
       the tool reports the payment that would be needed to match average timber;
+  LI7 the premium target is what a reserved acre must be paid, on top of carbon at today's price and any
+      payment made today, to out-earn the average working acre beside it by a stated margin. The margin
+      is an input marked as an assumption. The target is a goal for a funder, never a price or a value;
   LI5 nothing here is an offer, a valuation or a forecast of income: the page that shows it says so.
 """
 import json, sys
@@ -68,7 +71,14 @@ def services(inc, n, timber, credits):
     if 'services' not in inc: return {}
     paid = [v for v in inc['services'] if v['status'] == 'paid today' and v['appliesTo'] == 'forest corridor']
     lo, hi = sum(v['low'] for v in paid), sum(v['high'] for v in paid); gap = max(0.0, timber - credits - hi*n)
-    return {'services': {'paidTodayLow': round(lo, 1), 'paidTodayHigh': round(hi, 1), 'gapOverHorizon': int(round(gap)),
+    m = inc.get('premiumMargin')
+    prem = {}
+    if m is not None:
+        if not (isinstance(m.get('value'), (int, float)) and 0 <= m['value'] <= 2 and m.get('basis') == 'assumption' and m.get('note')): raise ValueError('the premium margin must be a share from 0 to 2, marked as an assumption, with a note (LI7)')
+        need = max(0.0, timber*(1 + m['value']) - credits - hi*n)
+        prem = {'premium': {'margin': m['value'], 'parityPerAcreYear': round(gap/n, 1), 'targetPerAcreYear': round(need/n, 1), 'targetPerHectareYear': round(need/n*2.47105, 0),
+                            'targetOverHorizon': int(round(need)), 'reservedAcreTotal': int(round(credits + hi*n + need)), 'workingAcreTotal': int(round(timber))}}
+    return {**prem, 'services': {'paidTodayLow': round(lo, 1), 'paidTodayHigh': round(hi, 1), 'gapOverHorizon': int(round(gap)),
                          'neededPerAcreYear': round(gap/n, 1), 'neededPerHectareYear': round(gap/n*2.47105, 0)}}
 
 def draw(inc, out):
@@ -97,7 +107,8 @@ def draw(inc, out):
     if sv and sv['gapOverHorizon'] > 0:   # LI6: the gap, never a rate we made up
         x = n*0.9; y0, y1 = c['creditsToday'][int(x)], c['timberMid'][int(x)]
         ax.annotate('', (x, y1), (x, y0), arrowprops=dict(arrowstyle='<->', color=INK, lw=1.1, shrinkA=3, shrinkB=3))
-        ax.annotate(f"gap a payment for ecological services\nwould have to fill: about ${sv['neededPerAcreYear']:g} an acre a year", (x, y0), (18, -30), textcoords='offset points', ha='right', va='top', fontsize=8.5, color=INK)
+        pm = results(inc).get('premium')
+        ax.text(0.03, 0.95, f"Arrow: the gap a payment for ecological services would have to fill,\nabout ${sv['neededPerAcreYear']:g} an acre a year" + (f"; ${pm['targetPerAcreYear']:g} for a reserved acre to out-earn timber by {pm['margin']:.0%}" if pm else ''), transform=ax.transAxes, ha='left', va='top', fontsize=8.5, color=INK)
     fig.text(0.075, 0.94, 'A corridor acre left to grow old against a working acre', fontsize=13.5, fontweight='bold', color=INK)
     fig.text(0.075, 0.895, f"Running total of income per acre over {n} years, {inc['place']}. Today's dollars, not discounted. Shaded: timber from ${i['timberLow']:g} to ${i['timberHigh']:g} a year.", fontsize=9, color=MUTE)
     fig.savefig(out); plt.close(fig)

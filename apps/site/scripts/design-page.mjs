@@ -107,6 +107,8 @@ export function checkIncome(n, fail = why => { throw new Error(`Income: ${why}`)
     if (v.status === 'not paid today' && ('low' in v || 'high' in v)) fail(`service "${v.key}" is not paid today, so it carries no rate.`);
     if (v.status === 'paid today' && !(v.high >= v.low && v.low >= 0)) fail(`service "${v.key}" needs a low and a high rate.`);
   }
+  if (n.premiumMargin && !(n.premiumMargin.basis === 'assumption' && n.premiumMargin.note && n.premiumMargin.value >= 0 && n.premiumMargin.value <= 2)) fail('the premium margin must be marked as an assumption, with a note.');
+  if (n.premiumMargin && !n.results?.premium) fail('run tools/land_income.py --write so the page prints the premium target.');
   if (n.services && !n.results?.services) fail('run tools/land_income.py --write so the page prints the services result.');
   if (Object.keys(n.inputs ?? {}).length < 10) fail('the income comparison is missing inputs.');
   if (!n.results?.runningTotal?.[String(n.horizonYears)]) fail('run tools/land_income.py --write so the page prints the results of the tool.');
@@ -127,6 +129,14 @@ function servicesBlock(n) {
 <thead><tr><th scope="col">Payment</th><th scope="col">Ground</th><th scope="col">Status</th><th scope="col">Per acre a year</th><th scope="col">Notes</th></tr></thead>
 <tbody>${n.services.map(v => `<tr><th scope="row">${esc(v.label)}</th><td>${WHERE[v.appliesTo]}</td><td>${STATUS[v.status]}</td><td>${v.status === 'paid today' ? `$${v.low} to $${v.high}` : 'none'}</td><td class="note">${esc(v.note)}.</td></tr>`).join('\n')}</tbody></table></div>
 <p>${sv.paidTodayHigh > 0 ? `Payments made today on a forest corridor acre come to $${sv.paidTodayLow} to $${sv.paidTodayHigh} an acre a year.` : 'Nothing is paid today for these services on a forest corridor acre, so none is counted above.'} ${sv.gapOverHorizon > 0 ? `For a corridor acre earning carbon credits at today's price to match an average working acre, a payment for ecological services would need to be about $${sv.neededPerAcreYear} an acre a year (about $${sv.neededPerHectareYear} a hectare), every year for ${n.horizonYears} years. No such payment exists here yet; the figure is the size of the gap, not a price anyone has offered.` : 'Carbon and the payments made today already match an average working acre.'}</p>`;
+}
+
+/** LI7: what a reserved acre would have to be paid to out-earn the working acre beside it. */
+function premiumBlock(n) {
+  const p = n.results.premium, pct = Math.round(p.margin * 100);
+  return `<h3>The premium target for a reserved acre</h3>
+<p>Land reserved to grow old should earn more than the working acre beside it, or reserving it will always be the harder choice. On the figures above, that takes a payment of about <strong>$${p.targetPerAcreYear} an acre a year</strong> (about $${p.targetPerHectareYear} a hectare) on top of carbon credits at today's price, every year for ${n.horizonYears} years: $${p.reservedAcreTotal.toLocaleString('en-US')} an acre for the reserved acre against $${p.workingAcreTotal.toLocaleString('en-US')} for the working one. Matching timber exactly takes about $${p.parityPerAcreYear}.</p>
+<p class="small">The ${pct}% margin over timber is our assumption: ${esc(n.premiumMargin.note)}. The target is a goal for a funder to meet, worked out from this place's own timber and carbon figures. It is not a price, a valuation of any land, or a payment anyone has agreed to make.</p>`;
 }
 
 /** DS6: what a corridor acre may earn from carbon against a working acre's timber. */
@@ -150,6 +160,7 @@ ${row('Carbon credits if the price rises as forecast', 'creditsRising')}</tbody>
 <p>At today's prices a corridor acre's carbon earns less than an average working acre's timber: ${money(end.creditsToday)} against ${money(end.timberMid)} over ${H} years. The first year is ${money(r.firstYear.creditsToday)} from credits or ${money(r.firstYear.programme)} from a programme, against ${money(r.firstYear.timberMid)} from timber. Carbon on new growth alone would match average timber at a credit price of about $${r.breakEvenCreditPrice} a tonne.</p>
 <p>What is not counted: carbon payments come every year while timber comes at harvest, some corridor ground is hard to log in any case, a corridor acre still earns its share of a co-op's programme income, and no value is put on the habitat itself. Timber prices, carbon prices and programme terms all change.</p>
 ${n.services ? servicesBlock(n) : ''}
+${n.results.premium ? premiumBlock(n) : ''}
 <div class="table-scroll" role="region" aria-label="Inputs to the income comparison" tabindex="0"><table class="forest-table"><caption>What the comparison rests on</caption>
 <thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Rests on</th></tr></thead>
 <tbody>${Object.entries(n.inputs).map(([k, v]) => `<tr><th scope="row">${INPUT[k] ?? esc(k)}</th><td>${v.value} ${esc(v.unit)}</td><td class="note">${BASIS[v.basis]}: ${esc(v.note)}</td></tr>`).join('\n')}</tbody></table></div>
