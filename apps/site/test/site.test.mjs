@@ -1391,7 +1391,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
     const data = Object.fromEntries([...h.match(/<canvas id="valley-3d"[^>]+>/)[0].matchAll(/data-(\w+)="([^"]*)"/g)].map(m => [m[1], m[2]]));
     const set = settingsOf(data);
     assert.deepEqual(set.box, d.box); assert.equal(set.lift, d.lift); assert.equal(set.heights, `/img/${d.heights}`);
-    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
+    for (const f of [d.heights, d.plan, d.ground, ...(d.forest ? [d.forest.image, d.forest.sectionImage] : [])]) { const size = (await stat(path.join(dist, 'img', f))).size; assert.ok(size > 50_000 && size < 600_000, `${f}: ${size}`); }
   }
   // the prairie page states its own limits, by hand from the run: 364 road crossings, 48 blocks, 3 outlets
   const f = html['designs/flint-hills/index.html'];
@@ -1418,7 +1418,7 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
   assert.ok(designPage(mad).meta.path === '/designs/mad-river/');
   // DS4: the single file holds its images and script, names no address, and refuses anything else
   const px = 'data:image/png;base64,AAAA', jp = 'data:image/jpeg;base64,AAAA';
-  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px};
+  const images = {[mad.heights]: px, [mad.plan]: jp, [mad.ground]: jp, [mad.forest.image]: px, [mad.forest.sectionImage]: px};
   const file = designFile(mad, {images, script: 'console.log(1)', preparedFor: 'Example Land Trust (fictional)'});
   assert.match(file, /Prepared for Example Land Trust \(fictional\)\. A private copy\. This file holds the whole design and loads nothing from the internet/);
   assert.match(file, /<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">/);
@@ -1442,8 +1442,13 @@ test('DS5: a ground view of the forest grown old is shown only from research on 
   const h = html['designs/mad-river/index.html'], k = html['designs/flint-hills/index.html'];
   // the researched design: bioregion, drawing, the three states, measured apart from scenario
   assert.ok(h.includes('<p class="small">Bioregion: Adirondack and New England mixed forest (Green Mountains).</p>'));
-  assert.match(h, /<img src="\/img\/mad-river-forest\.png" width="1602" height="763" loading="lazy" alt="[^"]{150,}">/);
+  assert.match(h, /<img src="\/img\/mad-river-forest\.png" width="1747" height="856" loading="lazy" alt="[^"]{150,}">/);
   assert.ok(h.includes('The first two are measured; the last is one scenario, not a forecast.'));
+  // the cross-section comes first, says what its trees are drawn from, and claims no measurement
+  assert.match(h, /<img src="\/img\/mad-river-section\.png" width="2628" height="513" loading="lazy" alt="[^"]{150,}">/);
+  assert.ok(h.indexOf('mad-river-section.png') < h.indexOf('mad-river-forest.png'));
+  assert.ok(h.includes("Working stands carry today's shares of trees; the corridor carries the scenario's. Stand ages, tree sizes and scenery are drawn by rule, not measured."));
+  assert.throws(() => checkForest({...f, sectionSize: undefined}), /cross-section needs its size/);
   assert.deepEqual(f.states.map(s => s.basis), ['record', 'inventory', 'scenario']);
   // by hand from the source table (Thompson and others 2013, Table 3, Adirondack-New England Mixed Forest):
   // beech 30.3 then 9.9; maple 12.2 then 32.4; spruce 15.4 then 6.6. The table rounds to whole percent.
