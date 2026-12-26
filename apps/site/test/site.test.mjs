@@ -1219,7 +1219,7 @@ test('the mapping service page: prices, a request by email, a real draft shown f
   assert.equal(h.match(/href="mailto:justin@viridisconservation\.com\?subject=Corridor%20map%3A%20free%20fit%20check"/g).length, 2);
   assert.doesNotMatch(h, /<form|stripe|payment link/i);
   // the example is real ground, public layers only, and is called a draft
-  assert.match(h, /This example is shown as a draft\. Its corridor widths are our standard starting widths for temperate forest \(<a href="https:\/\/github\.com\/jdhart81\/hdfm-framework\/blob\/main\/docs\/CORRIDOR_WIDTHS\.md">version 1<\/a>\), a floor not yet set for this landscape by a reviewer, and nothing on it has been walked\./);
+  assert.match(h, /This example has been reviewed and signed by Viridis\. Its corridor widths are our standard starting widths for temperate forest \(<a href="https:\/\/github\.com\/jdhart81\/hdfm-framework\/blob\/main\/docs\/CORRIDOR_WIDTHS\.md">version 1<\/a>\), a floor not tuned to this landscape, and nothing on it has been walked\./);
   assert.match(h, /carries no parcel lines: it asks nothing of any landowner/);
   assert.match(h, /not evidence that any species moves along these lines/);
   // Owner decision, 24 December 2026: Viridis is the reviewer; a client may commission a cross-check.
@@ -1273,7 +1273,7 @@ test('UX review, 24 December 2026: the home page shows the real valley early, an
   const valley = h.slice(h.indexOf('<section id="valley"'), h.indexOf('<section id="scales">'));
   assert.match(valley, /The whole Mad River watershed in Vermont, planned from public maps/);
   assert.ok(valley.includes('href="/mapping/#model"') && valley.includes('href="/landscape/"'));
-  assert.match(valley, /A draft on our standard corridor widths, built from public layers with no parcel lines\. Nothing on it has been walked\./);
+  assert.match(valley, /Reviewed and signed by Viridis, on our standard corridor widths, built from public layers with no parcel lines\. Nothing on it has been walked\./);
   assert.match(valley, /<img src="\/img\/mad-river-plan\.jpg" width="1024" height="1592" loading="lazy" alt="[^"]{80,}"/);
   // the hero says what is being built in under 90 words, and keeps the field-study caveat
   const lede = h.match(/<p class="lede">(Most old forest is gone[^<]+)<\/p>/)[1];
@@ -1384,9 +1384,10 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
     // DS2: status and standing, and never a claim of review
     // Owner decision, 24 December 2026: standard widths version 1 adopted for temperate forest only
     // (docs/CORRIDOR_WIDTHS.md). The forest design uses them; the prairie design stays on test widths.
-    assert.ok(h.includes(`<span class="chip">${d.slug === 'mad-river' ? 'Draft on standard widths, version 1' : 'Draft on test widths'}</span> Not yet reviewed or signed.`));
-    assert.doesNotMatch(h, /Reviewed for Viridis Conservation by/);
-    assert.match(h, d.slug === 'mad-river' ? /The corridor widths are Viridis standard widths, version 1: a floor drawn from published guidance, not yet set for this landscape by a reviewer\.<\/li>\n<li>At these widths a corridor is mostly edge\./ : /The corridor widths are test values, not yet set for this landscape\./);
+    assert.ok(h.includes(d.slug === 'mad-river' ? '<span class="chip">Reviewed on standard widths, version 1</span> Reviewed for Viridis Conservation by Justin Hart, 2026-12-26.' : '<span class="chip">Draft on test widths</span> Not yet reviewed or signed.'));
+    // DS2: only a design whose descriptor carries a review says so (the Mad River design, signed 26 December 2026).
+    if (d.slug !== 'mad-river') assert.doesNotMatch(h, /Reviewed for Viridis Conservation by/);
+    assert.match(h, d.slug === 'mad-river' ? /The corridor widths are Viridis standard widths, version 1: a floor drawn from published guidance, adopted for this design as they stand and not tuned to this landscape\.<\/li>\n<li>At these widths a corridor is mostly edge\./ : /The corridor widths are test values, not yet set for this landscape\./);
     assert.match(h, /not evidence that any species moves along these lines/);
     // DS3: says whose design it is; no parcel or owner detail; no price and no form
     assert.ok(h.includes('A Viridis example, built only from public layers. No client and no landowner data.'));
@@ -1417,7 +1418,9 @@ test('DS1 to DS4, DP1, T3-4: every design has a page built from its descriptor, 
   assert.throws(() => settingsOf({box: '1,2,3', lift: '2'}), /box/);
   assert.throws(() => settingsOf({box: '0,0,1,1', lift: '99'}), /lift/);
   // DS2: a review is stated only when the descriptor carries it (fictional reviewer)
-  assert.equal(standing(mad), 'Not yet reviewed or signed.');
+  // Owner decision, 26 December 2026: Justin Hart reviewed and signed the Mad River design.
+  assert.equal(standing(mad), 'Reviewed for Viridis Conservation by Justin Hart, 2026-12-26.');
+  assert.equal(standing({...mad, review: undefined}), 'Not yet reviewed or signed.');
   assert.equal(standing({...mad, review: {by: 'Example Reviewer', date: '2027-01-15'}}), 'Reviewed for Viridis Conservation by Example Reviewer, 2027-01-15.');
   assert.ok(designPage(mad).meta.path === '/designs/mad-river/');
   // DS4: the single file holds its images and script, names no address, and refuses anything else
