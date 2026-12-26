@@ -522,9 +522,9 @@
         "url": "https://earth-search.aws.element84.com/v1"
       },
       {
-        "id": "chm2024",
-        "cite": "Tolan and others 2024, global canopy height map, Meta and World Resources Institute.",
-        "url": "https://registry.opendata.aws/dataforgood-fb-forests/"
+        "id": "vtlidar2023",
+        "cite": "Vermont Center for Geographic Information, statewide lidar surface and bare-earth models, flown spring 2023.",
+        "url": "https://maps.vcgi.vermont.gov/arcgis/rest/services/EGC_services"
       }
     ],
     "results": {
@@ -648,46 +648,48 @@
           "read": "26 December 2026",
           "source": "inat2026"
         },
-        "value": 64,
+        "value": 73,
         "read": "26 December 2026",
-        "rule": "version 0.1 of the measured rule, on a circle of 10 km radius at the valley's centre",
+        "rule": "version 0.2 of the measured rule, on a circle of 10 km radius at the valley's centre",
         "parts": [
           {
             "name": "Species",
-            "value": 0.71,
+            "value": 0.707,
+            "weight": 0.375,
             "how": "kinds of living things expected in 500 verified, wild iNaturalist records, as a share of 500",
             "source": "inat2026"
           },
           {
             "name": "Plant growth",
-            "value": 0.92,
+            "value": 0.923,
+            "weight": 0.3125,
             "how": "greenness on the greenest clear summer day seen by satellite",
             "source": "s2"
           },
           {
             "name": "Canopy",
-            "value": 0.48,
-            "how": "mean canopy height of 12.9 m, open ground counted as zero",
-            "source": "chm2024"
-          },
-          {
-            "name": "Variety of vegetation",
-            "value": 0.38,
-            "how": "how much the land's colour signature varies across the circle",
-            "source": "s2"
+            "value": 0.571,
+            "weight": 0.3125,
+            "how": "mean top height of 16.9 m from Vermont's 2023 airborne laser survey, open ground included",
+            "source": "vtlidar2023"
           }
         ],
         "references": [
           {
-            "place": "Harvard Forest, Massachusetts",
-            "value": 64
+            "place": "Killington area",
+            "value": 70
           },
           {
-            "place": "Bartlett Experimental Forest, New Hampshire",
-            "value": 61
+            "place": "Groton State Forest area",
+            "value": 69
+          },
+          {
+            "place": "Middlebury area, Champlain Valley farm country",
+            "value": 64
           }
         ],
-        "limits": "The rule is our own first version and no one outside Viridis has reviewed it. It has not been shown to rise as a forest grows old: the canopy map it uses flattens tall canopy in eastern forests. Its variety part scores mixed land above unbroken forest. Scores a few points apart should be read as the same"
+        "limits": "The rule is our own second version and no one outside Viridis has reviewed it; the first version, which read 64 here, used a global canopy map that cannot see tall forest and a variety part that scored mixed land above unbroken forest. Scores from the two versions cannot be compared. The score describes a whole 10 km landscape: a valley that is half farmland reads only about ten points below one that is nine tenths forest, and one owner's reserve cannot move the species or growth parts. With laser survey, canopy height marks out documented old pine and hardwood stands in Vermont, but not old spruce and hemlock, and it has not been shown to track regrowth year by year. Scores a few points apart should be read as the same",
+        "what": "kinds of species recorded, plant growth, and the height of the canopy"
       },
       "connected": {
         "todayHa": 6642,
