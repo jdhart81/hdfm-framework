@@ -1564,9 +1564,36 @@ test('LI7: the premium target follows from the place\'s own figures and a stated
   assert.equal(p.targetPerAcreYear, Math.round(p.targetOverHorizon / 60 * 10) / 10);
   assert.ok(Math.abs(p.reservedAcreTotal - (r.creditsToday + p.targetOverHorizon)) <= 1);
   assert.ok(p.reservedAcreTotal > p.workingAcreTotal, 'with the target met, the reserved acre out-earns the working acre');
-  assert.ok(sec.includes(`$${p.targetPerAcreYear} an acre a year`));
+  assert.ok(sec.includes(`$${p.targetPerAcreYear.toFixed(2)} an acre a year`));
   assert.match(sec, /It is not a price, a valuation of any land, or a payment anyone has agreed to make\./);
   assert.match(sec, /margin over timber is our assumption/);
   const bad = structuredClone(d.income); bad.premiumMargin.basis = 'measured';
   assert.throws(() => checkIncome(bad), /marked as an assumption/);
+});
+
+test('LI8: the page says what closes the gap, names the biodiversity score, and prices nothing', async () => {
+  const {checkIncome} = await import('../scripts/design-page.mjs');
+  const d = JSON.parse(await readFile(path.join(dist, '..', 'designs', 'mad-river.json'), 'utf8'));
+  const sec = html['designs/mad-river/index.html'].match(/<section class="land-income">[\s\S]*?<\/section>/)[0];
+  const b = d.income.bridge;
+  assert.match(sec, /id="closing-the-gap"/);
+  for (const word of ['Connected', 'Biodiversity score', 'Held']) assert.ok(sec.includes(`<th scope="row">${word}</th>`), word);
+  assert.match(sec, /kinds of species recorded, plant growth, canopy height and layers, and variety of vegetation/);
+  assert.match(sec, /Not yet measured here\./, 'a score that has not been measured is not given a number');
+  assert.match(sec, /We state what was measured; the funder decides what it pays\./);
+  assert.match(sec, /nothing on this page is a price or an offer/);
+  assert.match(sec, /does not establish that species move along a corridor, that reserved ground is old, or any carbon outcome/);
+  assert.doesNotMatch(sec.replace(/<[^>]+>/g, ' '), /D-Score(?! biodiversity index)|complexity-ha/, 'the research name appears only in the source line');
+  // connected area can never exceed the area it is measured on
+  assert.ok(b.connected.todayHa <= b.connected.todayAreaHa && b.connected.withPlanHa <= b.connected.withPlanAreaHa && b.connected.withPlanHa > b.connected.todayHa);
+  const over = structuredClone(d.income); over.bridge.connected.todayHa = over.bridge.connected.todayAreaHa + 1;
+  assert.throws(() => checkIncome(over), /can never exceed the area/);
+  const made = structuredClone(d.income); made.bridge.score.value = 71;
+  assert.throws(() => checkIncome(made), /not yet measured carries no value/);
+  const measured = structuredClone(d.income); Object.assign(measured.bridge.score, {status: 'measured', value: 58, read: '1 March 2027'});
+  assert.doesNotThrow(() => checkIncome(measured));
+  const noTarget = structuredClone(d.income); delete noTarget.results.premium;
+  assert.throws(() => checkIncome(noTarget), /needs a premium target|prints the premium target/);
+  // the prairie design has no bridge and is not given one
+  assert.doesNotMatch(html['designs/flint-hills/index.html'], /closing-the-gap/);
 });

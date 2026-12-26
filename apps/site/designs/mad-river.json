@@ -505,6 +505,16 @@
         "id": "crep",
         "cite": "Vermont Agency of Agriculture, Food and Markets, Conservation Reserve Enhancement Program factsheet.",
         "url": "https://agriculture.vermont.gov/sites/agriculture/files/Water%20Quality/CREP_Factsheet.pdf"
+      },
+      {
+        "id": "inat2026",
+        "cite": "iNaturalist, observations and species counts read 26 December 2026.",
+        "url": "https://www.inaturalist.org/observations?nelat=44.2931&nelng=-72.6697&swlat=44.1373&swlng=-72.8452"
+      },
+      {
+        "id": "dscore2026",
+        "cite": "Hart 2026, D-Score biodiversity index: component data and validation for 10 NEON sites (Zenodo; manuscript under review).",
+        "url": "https://doi.org/10.5281/zenodo.19543988"
       }
     ],
     "results": {
@@ -615,6 +625,31 @@
       "value": 0.25,
       "basis": "assumption",
       "note": "how far above the average working acre a reserved acre should earn, so that reserving land is the better choice and not merely an equal one; set by Viridis, 25 December 2026"
+    },
+    "bridge": {
+      "score": {
+        "name": "biodiversity score",
+        "status": "not yet measured",
+        "method": "dscore2026",
+        "species": {
+          "kinds": 3405,
+          "observations": 22412,
+          "where": "the box around the valley's stream network",
+          "read": "26 December 2026",
+          "source": "inat2026"
+        }
+      },
+      "connected": {
+        "todayHa": 6642,
+        "todayAreaHa": 11814,
+        "withPlanHa": 18253,
+        "withPlanAreaHa": 18350,
+        "engine": "dfm-connected-0.1.0",
+        "note": "protected land as it stands, and the same with every corridor of this plan reserved, which is a what-if and not a commitment by any owner"
+      },
+      "held": {
+        "readings": 0
+      }
     }
   }
 }

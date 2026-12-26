@@ -109,6 +109,17 @@ export function checkIncome(n, fail = why => { throw new Error(`Income: ${why}`)
   }
   if (n.premiumMargin && !(n.premiumMargin.basis === 'assumption' && n.premiumMargin.note && n.premiumMargin.value >= 0 && n.premiumMargin.value <= 2)) fail('the premium margin must be marked as an assumption, with a note.');
   if (n.premiumMargin && !n.results?.premium) fail('run tools/land_income.py --write so the page prints the premium target.');
+  if (n.bridge) {
+    // LI8: how the gap is closed. Names what a reviewed reserve record states; never a price.
+    const b = n.bridge, sc = b.score ?? {}, cn = b.connected ?? {};
+    if (!n.results?.premium) fail('the bridge explains how the premium target is met, so the design needs a premium target.');
+    if (sc.name !== 'biodiversity score' || !ids.has(sc.method)) fail('the bridge needs the biodiversity score with its method listed as a source.');
+    if (!['not yet measured', 'measured'].includes(sc.status)) fail('the biodiversity score must say whether it has been measured here.');
+    if (sc.status === 'measured' ? !(sc.value >= 0 && sc.value <= 100 && sc.read) : 'value' in sc) fail('a measured biodiversity score needs a value from 0 to 100 and the date it was read; one not yet measured carries no value.');
+    if (sc.species && !(sc.species.kinds > 0 && sc.species.observations >= sc.species.kinds && sc.species.where && sc.species.read && ids.has(sc.species.source))) fail('the species count needs its kinds, observations, place, date and a listed source.');
+    if (!(cn.todayHa > 0 && cn.todayHa <= cn.todayAreaHa && cn.withPlanHa >= cn.todayHa && cn.withPlanHa <= cn.withPlanAreaHa && cn.engine && cn.note)) fail('connected area can never exceed the area it is measured on, and needs its engine and a note.');
+    if (!(Number.isInteger(b.held?.readings) && b.held.readings >= 0)) fail('the bridge needs the number of yearly readings on record.');
+  }
   if (n.services && !n.results?.services) fail('run tools/land_income.py --write so the page prints the services result.');
   if (Object.keys(n.inputs ?? {}).length < 10) fail('the income comparison is missing inputs.');
   if (!n.results?.runningTotal?.[String(n.horizonYears)]) fail('run tools/land_income.py --write so the page prints the results of the tool.');
@@ -135,8 +146,25 @@ function servicesBlock(n) {
 function premiumBlock(n) {
   const p = n.results.premium, pct = Math.round(p.margin * 100);
   return `<h3>The premium target for a reserved acre</h3>
-<p>Land reserved to grow old should earn more than the working acre beside it, or reserving it will always be the harder choice. On the figures above, that takes a payment of about <strong>$${p.targetPerAcreYear} an acre a year</strong> (about $${p.targetPerHectareYear} a hectare) on top of carbon credits at today's price, every year for ${n.horizonYears} years: $${p.reservedAcreTotal.toLocaleString('en-US')} an acre for the reserved acre against $${p.workingAcreTotal.toLocaleString('en-US')} for the working one. Matching timber exactly takes about $${p.parityPerAcreYear}.</p>
+<p>Land reserved to grow old should earn more than the working acre beside it, or reserving it will always be the harder choice. On the figures above, that takes a payment of about <strong>$${p.targetPerAcreYear.toFixed(2)} an acre a year</strong> (about $${p.targetPerHectareYear} a hectare) on top of carbon credits at today's price, every year for ${n.horizonYears} years: $${p.reservedAcreTotal.toLocaleString('en-US')} an acre for the reserved acre against $${p.workingAcreTotal.toLocaleString('en-US')} for the working one. Matching timber exactly takes about $${p.parityPerAcreYear.toFixed(2)}.</p>
 <p class="small">The ${pct}% margin over timber is our assumption: ${esc(n.premiumMargin.note)}. The target is a goal for a funder to meet, worked out from this place's own timber and carbon figures. It is not a price, a valuation of any land, or a payment anyone has agreed to make.</p>`;
+}
+
+/** LI8: what closes the gap between carbon alone and timber, in words a landowner can check. */
+function bridgeBlock(n) {
+  const b = n.bridge, sc = b.score, cn = b.connected, p = n.results.premium, end = n.results.runningTotal[String(n.horizonYears)], ha = v => v.toLocaleString('en-US');
+  const src = id => n.sources.find(s => s.id === id);
+  return `<h3 id="closing-the-gap">Closing the gap: what a reserve is paid for beyond carbon</h3>
+<p>A carbon credit pays for one thing an old forest does: taking up carbon. On the figures above that is ${money(end.creditsToday)} an acre over ${n.horizonYears} years against ${money(end.timberMid)} from timber, so carbon alone leaves reserved land the poorer choice. An old reserve does more than hold carbon. It holds more kinds of life, it joins forest into one piece, and it is the part of the landscape the working stands are regrown around. Nobody pays for that today, because nobody has stated it in a form a funder can check year after year.</p>
+<p>A reviewed reserve record states it as three measured things:</p>
+<div class="table-scroll" role="region" aria-label="What a reviewed reserve record states" tabindex="0"><table class="forest-table words"><caption>What a reviewed reserve record states, and where this valley stands</caption>
+<thead><tr><th scope="col">Measure</th><th scope="col">What it says</th><th scope="col">This valley</th></tr></thead>
+<tbody><tr><th scope="row">Connected</th><td>How many hectares of reserved ground work as one piece, not as scattered patches.</td><td>Protected land today: ${ha(cn.todayHa)} ha of ${ha(cn.todayAreaHa)} ha works as one piece. With this plan's corridors reserved: ${ha(cn.withPlanHa)} of ${ha(cn.withPlanAreaHa)} ha. Measured on ${esc(cn.note)}.</td></tr>
+<tr><th scope="row">Biodiversity score</th><td>How much life the ground holds, from 0 to 100: kinds of species recorded, plant growth, canopy height and layers, and variety of vegetation. Read from public species records and satellites, not a field survey.</td><td>${sc.status === 'measured' ? `${sc.value} of 100, read ${esc(sc.read)}.` : 'Not yet measured here.'}${sc.species ? ` Species records so far: ${ha(sc.species.kinds)} kinds of living things in ${ha(sc.species.observations)} observations in ${esc(sc.species.where)} (read ${esc(sc.species.read)}).` : ''}</td></tr>
+<tr><th scope="row">Held</th><td>How many years in a row the reading has stood. A gain counts only once it has lasted a year; a loss counts at once.</td><td>${b.held.readings === 0 ? 'No yearly reading has been recorded yet.' : `${b.held.readings} yearly reading${b.held.readings === 1 ? '' : 's'} on record.`}</td></tr></tbody></table></div>
+<p>A funder who wants old forest kept, such as a conservation fund, a town, a water utility or a company, pledges to a pool that pays reserved acres on those three numbers. The target above, about $${p.targetPerAcreYear.toFixed(2)} an acre a year, is what such a pool has to reach here for the reserved acre to out-earn the working acre beside it. We state what was measured; the funder decides what it pays.</p>
+<p><strong>Why the reserve should be worth more than the stands it anchors.</strong> A working stand can be cut and regrown in one rotation. An old reserve cannot be bought back in less than centuries, and the connected area in the table rests on it: take the reserved corridors away and the same forest goes back to working as scattered pieces. A timber price counts neither.</p>
+<p class="small">No pool pays on these measures here today, and nothing on this page is a price or an offer. Connected area is a measure of mapped shapes: it does not establish that species move along a corridor, that reserved ground is old, or any carbon outcome. The biodiversity score follows a method that is still under review (${esc(src(sc.method).cite)}); its species part rises with the number of people recording, so a score is read beside reference forests of the same region.</p>`;
 }
 
 /** DS6: what a corridor acre may earn from carbon against a working acre's timber. */
@@ -161,6 +189,7 @@ ${row('Carbon credits if the price rises as forecast', 'creditsRising')}</tbody>
 <p>What is not counted: carbon payments come every year while timber comes at harvest, some corridor ground is hard to log in any case, a corridor acre still earns its share of a co-op's programme income, and no value is put on the habitat itself. Timber prices, carbon prices and programme terms all change.</p>
 ${n.services ? servicesBlock(n) : ''}
 ${n.results.premium ? premiumBlock(n) : ''}
+${n.bridge ? bridgeBlock(n) : ''}
 <div class="table-scroll" role="region" aria-label="Inputs to the income comparison" tabindex="0"><table class="forest-table"><caption>What the comparison rests on</caption>
 <thead><tr><th scope="col">Input</th><th scope="col">Value</th><th scope="col">Rests on</th></tr></thead>
 <tbody>${Object.entries(n.inputs).map(([k, v]) => `<tr><th scope="row">${INPUT[k] ?? esc(k)}</th><td>${v.value} ${esc(v.unit)}</td><td class="note">${BASIS[v.basis]}: ${esc(v.note)}</td></tr>`).join('\n')}</tbody></table></div>

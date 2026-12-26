@@ -68,3 +68,16 @@ The `income.services` list records each payment for ecological services with its
 ### The premium target (LI7)
 
 `income.premiumMargin` states, as an assumption, how far above the average working acre a reserved acre should earn. The tool then reports the payment per acre a year that would do it, on top of carbon at today's price and any payment made today. It is a goal for a funder, worked out from the place's own timber and carbon figures; it is never called a price or a valuation.
+
+### Closing the gap: the biodiversity score (LI8)
+
+Carbon alone leaves a reserved acre earning less than the working acre beside it. The design page says what closes the gap in three measures a reviewed reserve record states: **connected** (hectares of reserved ground working as one piece, by the engine's `connectedArea`), the **biodiversity score** (0 to 100: kinds of species recorded, plant growth, canopy height and layers, variety of vegetation; from public species records and satellites, not a field survey) and **held** (yearly readings in a row). "Biodiversity score" is the public name; the method's research name, D-Score, appears only in the source line.
+
+Rules, checked when the page is built (`income.bridge`):
+
+- A score that has not been measured for the place carries no value and the page says "Not yet measured here". A measured one needs a value from 0 to 100 and the date it was read.
+- A species count needs its kinds, observations, place, date and a listed source.
+- Connected area can never exceed the area it is measured on, and names its engine.
+- The block prints only with a premium target, and repeats that nothing on the page is a price or an offer and that no pool pays on these measures today.
+- The page states the method's known weakness: its species part rises with the number of people recording, so a score is read beside reference forests of the same region.
+
