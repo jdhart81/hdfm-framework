@@ -806,7 +806,46 @@
       {
         "cite": "Mad River Valley Planning District, Forests, Wildlife and Communities project.",
         "url": "https://mrvpd.org/forests-wildlife-communities-project/"
+      },
+      {
+        "cite": "U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1, read 26 December 2026.",
+        "url": "https://www.usgs.gov/programs/gap-analysis-project/science/pad-us-data-overview"
       }
-    ]
+    ],
+    "land": {
+      "intro": "Who manages the ground was read from the national inventory of protected land, the U.S. Geological Survey's PAD-US 4.1, on a 50 m grid of points. It lists 11,852 ha in the watershed; Vermont's own protected lands database, which the design used, lists 11,814 ha.",
+      "areaHa": 37297,
+      "listedHa": 11852,
+      "planAreaHa": 9097,
+      "planListedHa": 2555,
+      "rows": [
+        {
+          "who": "U.S. Forest Service (Green Mountain National Forest)",
+          "ha": 5637,
+          "planHa": 1216
+        },
+        {
+          "who": "State land",
+          "ha": 1568,
+          "planHa": 299
+        },
+        {
+          "who": "Town and other local government land",
+          "ha": 171,
+          "planHa": 55
+        },
+        {
+          "who": "Private conservation land",
+          "ha": 201,
+          "planHa": 40
+        },
+        {
+          "who": "Private land under a conservation easement",
+          "ha": 4277,
+          "planHa": 944
+        }
+      ],
+      "note": "Of the listed land, 2,616 ha is designated wilderness and 4,519 ha is recorded as managed for biodiversity (GAP status 1 or 2). About 72% of the corridor, 6,542 ha, is on land the inventory does not list: private land with no recorded protection, where each owner decides."
+    }
   }
 }

@@ -1545,6 +1545,13 @@ test('DS7: checks by other software carry their date, agree as closely as the pa
   assert.throws(() => checkChecks(far), /cannot say they agree/);
   const big = structuredClone(c); big.connected.rows[1].todayHa = 12000; big.connected.rows[1].todayAreaHa = 11814;
   assert.throws(() => checkChecks(big), /no larger than the area/);
+  assert.match(sec, /Whose land it is/);
+  assert.match(sec, /U\.S\. Forest Service \(Green Mountain National Forest\)<\/th><td>5,637 ha<\/td><td>1,216 ha/);
+  assert.match(sec, /11,852 of 37,297 ha/);
+  const short = structuredClone(c); short.land.rows.pop();
+  assert.throws(() => checkChecks(short), /add up to the listed total/);
+  const over = structuredClone(c); over.land.rows[0].planHa = 9000;
+  assert.throws(() => checkChecks(over), /no more plan than land/);
   const other = structuredClone(d); other.checks.connected.rows[0].todayHa = 6641;
   assert.throws(() => checkDesign(other), /must be the connected area the design states/);
 });
