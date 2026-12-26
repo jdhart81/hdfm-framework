@@ -40,6 +40,7 @@ test('SH3: the page runs no script, loads nothing from another host, and asks no
   assert.match(html, /<a href="data%20pack\.zip" download>Data pack<\/a>/);
   assert.match(html, /PDF, 7\.1 MB/);
   assert.match(html, /One paragraph &amp; a half\./);
+  assert.ok(html.indexOf('<h2>Files</h2>') < html.indexOf('<figure>'), 'the downloads come before the map, so a reader on a phone meets them first');
 });
 
 test('SH4 and SH6: a spec is refused for private data, a missing part, or a file that is not a plain name of a listed kind', () => {
