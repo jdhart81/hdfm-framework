@@ -231,13 +231,20 @@ export function checkChecks(c, d = {}, fail = why => { throw new Error(`Checks: 
     if (cn && (first.todayHa !== cn.todayHa || first.todayAreaHa !== cn.todayAreaHa || first.withPlanHa !== cn.withPlanHa || first.withPlanAreaHa !== cn.withPlanAreaHa)) fail('the engine figure in the checks must be the connected area the design states.');
     if (!k.reach) fail('a connected-area check says what it does not settle.');
   }
+  const l = c.land;
+  if (l) {
+    const sum = k => (l.rows ?? []).reduce((t, r) => t + (r[k] ?? 0), 0);
+    if (!l.intro || !(l.rows ?? []).length || l.rows.some(r => !r.who || !(r.ha >= 0) || !(r.planHa >= 0 && r.planHa <= r.ha))) fail('an account of who manages the land needs an introduction and complete rows, with no more plan than land in any row.');
+    if (!(l.listedHa <= l.areaHa && l.planListedHa <= l.planAreaHa && l.planAreaHa <= l.areaHa)) fail('listed land cannot exceed the land it is part of.');
+    if (Math.abs(sum('ha') - l.listedHa) > 2 || Math.abs(sum('planHa') - l.planListedHa) > 2) fail('the rows of who manages the land must add up to the listed total.');
+  }
   if (c.state && !(c.state.intro && (c.state.rows ?? []).length && c.state.rows.every(r => r.layer && r.inWatershed && r.shows))) fail('a comparison with public maps needs an introduction and complete rows.');
 }
 
 /** DS7: what other software and other maps say about this design. */
 export function checksSection(d, links = true) {
   const c = d.checks; if (!c) return '';
-  const ha = v => v.toLocaleString('en-US'), k = c.connected, st = c.state;
+  const ha = v => v.toLocaleString('en-US'), k = c.connected, st = c.state, l = c.land;
   const of = (v, to, a) => `${ha(v)}${to !== undefined ? ` to ${ha(to)}` : ''} of ${ha(a)} ha`;
   return `<section class="design-checks" id="checks">
 <h2>How it was checked</h2>
@@ -248,6 +255,13 @@ ${st ? `<h3>Against the State's own maps</h3>
 <div class="table-scroll" role="region" aria-label="The corridor against State map layers" tabindex="0"><table class="forest-table words wrap"><caption>The corridor laid over State map layers</caption>
 <thead><tr><th scope="col">State layer</th><th scope="col">In the watershed</th><th scope="col">What the overlay shows</th></tr></thead>
 <tbody>${st.rows.map(r => `<tr><th scope="row">${esc(r.layer)}</th><td>${esc(r.inWatershed)}</td><td>${esc(r.shows)}</td></tr>`).join('\n')}</tbody></table></div>` : ''}
+${l ? `<h3>Whose land it is</h3>
+<p>${esc(l.intro)}</p>
+<div class="table-scroll" role="region" aria-label="Who manages the land" tabindex="0"><table class="forest-table words wrap"><caption>Who manages the protected land, and how much of the corridor is on it</caption>
+<thead><tr><th scope="col">Manager</th><th scope="col">In the watershed</th><th scope="col">Under the corridor</th></tr></thead>
+<tbody>${l.rows.map(r => `<tr><th scope="row">${esc(r.who)}</th><td>${ha(r.ha)} ha</td><td>${ha(r.planHa)} ha</td></tr>`).join('\n')}
+<tr><th scope="row">All listed land</th><td>${ha(l.listedHa)} of ${ha(l.areaHa)} ha</td><td>${ha(l.planListedHa)} of ${ha(l.planAreaHa)} ha</td></tr></tbody></table></div>
+${l.note ? `<p>${esc(l.note)}</p>` : ''}` : ''}
 ${k ? `<h3>Is the connected area worked out correctly?</h3>
 <p>The connected area is the size of one unbroken patch that would be as well joined as the patches measured. It was worked out again with software Viridis did not write.</p>
 <div class="table-scroll" role="region" aria-label="The connected area by other software" tabindex="0"><table class="forest-table words wrap"><caption>The connected area, worked out ${k.rows.length} ways</caption>
