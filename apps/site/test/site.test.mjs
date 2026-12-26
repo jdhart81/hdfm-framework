@@ -1579,7 +1579,23 @@ test('LI8: the page says what closes the gap, names the biodiversity score, and 
   assert.match(sec, /id="closing-the-gap"/);
   for (const word of ['Connected', 'Biodiversity score', 'Held']) assert.ok(sec.includes(`<th scope="row">${word}</th>`), word);
   assert.match(sec, /kinds of species recorded, plant growth, canopy height and layers, and variety of vegetation/);
-  assert.match(sec, /Not yet measured here\./, 'a score that has not been measured is not given a number');
+  const {incomeSection} = await import('../scripts/design-page.mjs');
+  // measured here: the number comes with its rule, its parts, reference places read the same way, and its limits
+  assert.equal(b.score.status, 'measured');
+  assert.ok(sec.includes(`<strong>${b.score.value} of 100</strong>`));
+  for (const q of b.score.references) assert.ok(sec.includes(`${q.place} ${q.value}`), q.place);
+  for (const q of b.score.parts) assert.ok(sec.includes(`${q.name.toLowerCase()} ${q.value.toFixed(2)}`), q.name);
+  assert.match(sec, /has not been shown to rise as a forest grows old/);
+  // hand check of the published weights: 0.30 species, 0.25 growth, 0.25 canopy, 0.20 variety
+  const [sp, gr, ca, va] = b.score.parts.map(q => q.value);
+  assert.ok(Math.abs(100 * (0.30 * sp + 0.25 * gr + 0.25 * ca + 0.20 * va) - b.score.value) <= 1, 'the parts add up to the score');
+  // not measured: no number is printed
+  const un = structuredClone(d); Object.assign(un.income.bridge.score, {status: 'not yet measured'}); for (const k of ['value', 'read', 'rule', 'parts', 'references', 'limits']) delete un.income.bridge.score[k];
+  assert.match(incomeSection(un, x => x), /Not yet measured here\./, 'a score that has not been measured is not given a number');
+  const noLimits = structuredClone(d.income); delete noLimits.bridge.score.limits;
+  assert.throws(() => checkIncome(noLimits), /needs its rule and its limits/);
+  const noRef = structuredClone(d.income); noRef.bridge.score.references = [];
+  assert.throws(() => checkIncome(noRef), /beside at least one reference place/);
   assert.match(sec, /We state what was measured; the funder decides what it pays\./);
   assert.match(sec, /nothing on this page is a price or an offer/);
   assert.match(sec, /does not establish that species move along a corridor, that reserved ground is old, or any carbon outcome/);
@@ -1588,10 +1604,8 @@ test('LI8: the page says what closes the gap, names the biodiversity score, and 
   assert.ok(b.connected.todayHa <= b.connected.todayAreaHa && b.connected.withPlanHa <= b.connected.withPlanAreaHa && b.connected.withPlanHa > b.connected.todayHa);
   const over = structuredClone(d.income); over.bridge.connected.todayHa = over.bridge.connected.todayAreaHa + 1;
   assert.throws(() => checkIncome(over), /can never exceed the area/);
-  const made = structuredClone(d.income); made.bridge.score.value = 71;
+  const made = structuredClone(d.income); made.bridge.score.status = 'not yet measured';
   assert.throws(() => checkIncome(made), /not yet measured carries no value/);
-  const measured = structuredClone(d.income); Object.assign(measured.bridge.score, {status: 'measured', value: 58, read: '1 March 2027'});
-  assert.doesNotThrow(() => checkIncome(measured));
   const noTarget = structuredClone(d.income); delete noTarget.results.premium;
   assert.throws(() => checkIncome(noTarget), /needs a premium target|prints the premium target/);
   // the prairie design has no bridge and is not given one

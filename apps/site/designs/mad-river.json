@@ -515,6 +515,16 @@
         "id": "dscore2026",
         "cite": "Hart 2026, D-Score biodiversity index: component data and validation for 10 NEON sites (Zenodo; manuscript under review).",
         "url": "https://doi.org/10.5281/zenodo.19543988"
+      },
+      {
+        "id": "s2",
+        "cite": "Copernicus Sentinel-2 Level-2A surface reflectance, 2023 to 2025, read through the Element 84 Earth Search catalogue.",
+        "url": "https://earth-search.aws.element84.com/v1"
+      },
+      {
+        "id": "chm2024",
+        "cite": "Tolan and others 2024, global canopy height map, Meta and World Resources Institute.",
+        "url": "https://registry.opendata.aws/dataforgood-fb-forests/"
       }
     ],
     "results": {
@@ -629,15 +639,55 @@
     "bridge": {
       "score": {
         "name": "biodiversity score",
-        "status": "not yet measured",
+        "status": "measured",
         "method": "dscore2026",
         "species": {
-          "kinds": 3405,
-          "observations": 22412,
-          "where": "the box around the valley's stream network",
+          "kinds": 2249,
+          "observations": 15170,
+          "where": "the same circle, verified records only",
           "read": "26 December 2026",
           "source": "inat2026"
-        }
+        },
+        "value": 64,
+        "read": "26 December 2026",
+        "rule": "version 0.1 of the measured rule, on a circle of 10 km radius at the valley's centre",
+        "parts": [
+          {
+            "name": "Species",
+            "value": 0.71,
+            "how": "kinds of living things expected in 500 verified, wild iNaturalist records, as a share of 500",
+            "source": "inat2026"
+          },
+          {
+            "name": "Plant growth",
+            "value": 0.92,
+            "how": "greenness on the greenest clear summer day seen by satellite",
+            "source": "s2"
+          },
+          {
+            "name": "Canopy",
+            "value": 0.48,
+            "how": "mean canopy height of 12.9 m, open ground counted as zero",
+            "source": "chm2024"
+          },
+          {
+            "name": "Variety of vegetation",
+            "value": 0.38,
+            "how": "how much the land's colour signature varies across the circle",
+            "source": "s2"
+          }
+        ],
+        "references": [
+          {
+            "place": "Harvard Forest, Massachusetts",
+            "value": 64
+          },
+          {
+            "place": "Bartlett Experimental Forest, New Hampshire",
+            "value": 61
+          }
+        ],
+        "limits": "The rule is our own first version and no one outside Viridis has reviewed it. It has not been shown to rise as a forest grows old: the canopy map it uses flattens tall canopy in eastern forests. Its variety part scores mixed land above unbroken forest. Scores a few points apart should be read as the same"
       },
       "connected": {
         "todayHa": 6642,

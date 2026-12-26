@@ -80,4 +80,4 @@ Rules, checked when the page is built (`income.bridge`):
 - Connected area can never exceed the area it is measured on, and names its engine.
 - The block prints only with a premium target, and repeats that nothing on the page is a price or an offer and that no pool pays on these measures today.
 - The page states the method's known weakness: its species part rises with the number of people recording, so a score is read beside reference forests of the same region.
-
+- A measured score says by what rule it was read, lists its parts (each 0 to 1, with a source), stands beside at least one reference place read the same way, and states its limits. The Mad River score (64, 26 December 2026) is version 0.1 of a rule written at Viridis: species from rarefied verified iNaturalist records, growth from Sentinel-2, canopy from the Meta and WRI canopy height map, variety from Sentinel-2 spectra. It is not yet shown to rise as a forest grows old.
