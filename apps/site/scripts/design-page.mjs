@@ -20,6 +20,10 @@
 //      an assumption or a forecast (tools/land_income.py, LI1 to LI5); the page prints the tool's
 //      results, says they are per acre in today's dollars, and says they are not an offer, a valuation
 //      or a forecast of income.
+//  DS7 checks of a design by other software are shown only with the date they were run, the engine's
+//      own figure first and at least one other method, every figure no larger than the area it is
+//      measured on and within the stated percentage of the engine's, and a list of what was not
+//      checked. Where the design also states a connected area (LI8), the two must be the same figures.
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
 /** DS1 */
@@ -35,6 +39,7 @@ export function checkDesign(d) {
   if (!Array.isArray(d.planSize) || d.planSize.length !== 2) fail('give the plan image size.');
   if (d.forest) checkForest(d.forest, fail);
   if (d.income) checkIncome(d.income, fail);
+  if (d.checks) checkChecks(d.checks, d, fail);
   if (d.review && !(d.review.by && /^\d{4}-\d{2}-\d{2}$/.test(d.review.date ?? ''))) fail('a review needs the reviewer and an ISO date.');
   return d;
 }
@@ -205,6 +210,59 @@ ${n.bridge ? bridgeBlock(n) : ''}
 </section>`;
 }
 
+/** DS7 */
+export function checkChecks(c, d = {}, fail = why => { throw new Error(`Checks: ${why}`); }) {
+  if (typeof c.read !== 'string' || !c.read.trim()) fail('checks need the date they were run.');
+  if (!Array.isArray(c.notDone) || !c.notDone.length) fail('checks must say what was not checked.');
+  if (!Array.isArray(c.sources) || c.sources.some(s => !s.cite || !/^https:\/\//.test(s.url ?? ''))) fail('every check source needs a citation and an https address.');
+  const k = c.connected;
+  if (k) {
+    const rows = k.rows ?? [], first = rows[0];
+    if (rows.length < 2) fail('a connected-area check needs the engine and at least one other method.');
+    if (!(k.withinPct > 0 && k.withinPct <= 5)) fail('a connected-area check states how closely the methods agree, as a percentage of at most 5.');
+    for (const r of rows) {
+      if (!r.how || !(r.todayHa > 0 && r.todayHa <= r.todayAreaHa)) fail(`check "${r.how ?? '?'}" needs a connected area no larger than the area it is measured on.`);
+      if (r.todayToHa !== undefined && !(r.todayToHa >= r.todayHa && r.todayToHa <= r.todayAreaHa)) fail(`check "${r.how}" gives a range that is not in order.`);
+      if (r.withPlanHa !== undefined && !(r.withPlanHa >= r.todayHa && r.withPlanHa <= r.withPlanAreaHa)) fail(`check "${r.how}" gives a with-plan figure out of range.`);
+      const off = (v, ref) => Math.abs(v - ref) / ref * 100;
+      if (off(r.todayHa, first.todayHa) > k.withinPct || (r.todayToHa !== undefined && off(r.todayToHa, first.todayHa) > k.withinPct) || (r.withPlanHa !== undefined && first.withPlanHa !== undefined && off(r.withPlanHa, first.withPlanHa) > k.withinPct)) fail(`check "${r.how}" is more than ${k.withinPct}% from the engine's figure, so the page cannot say they agree.`);
+    }
+    const cn = d.income?.bridge?.connected;
+    if (cn && (first.todayHa !== cn.todayHa || first.todayAreaHa !== cn.todayAreaHa || first.withPlanHa !== cn.withPlanHa || first.withPlanAreaHa !== cn.withPlanAreaHa)) fail('the engine figure in the checks must be the connected area the design states.');
+    if (!k.reach) fail('a connected-area check says what it does not settle.');
+  }
+  if (c.state && !(c.state.intro && (c.state.rows ?? []).length && c.state.rows.every(r => r.layer && r.inWatershed && r.shows))) fail('a comparison with public maps needs an introduction and complete rows.');
+}
+
+/** DS7: what other software and other maps say about this design. */
+export function checksSection(d, links = true) {
+  const c = d.checks; if (!c) return '';
+  const ha = v => v.toLocaleString('en-US'), k = c.connected, st = c.state;
+  const of = (v, to, a) => `${ha(v)}${to !== undefined ? ` to ${ha(to)}` : ''} of ${ha(a)} ha`;
+  return `<section class="design-checks" id="checks">
+<h2>How it was checked</h2>
+<p>These checks were run on ${esc(c.read)}. Each can be rerun from public data with the open engine.</p>
+${c.local ? `<p>${esc(c.local)}</p>` : ''}
+${st ? `<h3>Against the State's own maps</h3>
+<p>${esc(st.intro)}</p>
+<div class="table-scroll" role="region" aria-label="The corridor against State map layers" tabindex="0"><table class="forest-table words wrap"><caption>The corridor laid over State map layers</caption>
+<thead><tr><th scope="col">State layer</th><th scope="col">In the watershed</th><th scope="col">What the overlay shows</th></tr></thead>
+<tbody>${st.rows.map(r => `<tr><th scope="row">${esc(r.layer)}</th><td>${esc(r.inWatershed)}</td><td>${esc(r.shows)}</td></tr>`).join('\n')}</tbody></table></div>` : ''}
+${k ? `<h3>Is the connected area worked out correctly?</h3>
+<p>The connected area is the size of one unbroken patch that would be as well joined as the patches measured. It was worked out again with software Viridis did not write.</p>
+<div class="table-scroll" role="region" aria-label="The connected area by other software" tabindex="0"><table class="forest-table words wrap"><caption>The connected area, worked out ${k.rows.length} ways</caption>
+<thead><tr><th scope="col">How</th><th scope="col">Protected land today</th><th scope="col">With every corridor reserved</th></tr></thead>
+<tbody>${k.rows.map(r => `<tr><th scope="row">${esc(r.how)}</th><td>${of(r.todayHa, r.todayToHa, r.todayAreaHa)}</td><td>${r.withPlanHa !== undefined ? of(r.withPlanHa, undefined, r.withPlanAreaHa) : 'not run'}</td></tr>`).join('\n')}</tbody></table></div>
+<p>All ${k.rows.length} agree within ${k.withinPct}%. ${esc(k.why ?? '')}</p>
+<p><strong>What the checks do not settle.</strong> ${esc(k.reach)}</p>` : ''}
+<h3>Not yet checked</h3>
+<ul class="design-limits">
+${c.notDone.map(l => `<li>${esc(l)}</li>`).join('\n')}
+</ul>
+<p class="small">Sources for the checks: ${c.sources.map(s => links ? `<a href="${esc(s.url)}">${esc(s.cite)}</a>` : esc(s.cite)).join(' ')}</p>
+</section>`;
+}
+
 /** DS2: the words for where a design stands. */
 export const standing = d => d.review ? `Reviewed for Viridis Conservation by ${d.review.by}, ${d.review.date}.` : 'Not yet reviewed or signed.';
 
@@ -226,6 +284,7 @@ ${d.facts.map(([n, t]) => `<div><dt>${esc(n)}</dt><dd>${esc(t)}</dd></div>`).joi
 ${d.shows.map(p => `<p>${esc(p)}</p>`).join('\n')}
 ${forestSection(d, at, links)}
 ${incomeSection(d, at, links)}
+${checksSection(d, links)}
 <h2>What it does not show</h2>
 <ul class="design-limits">
 ${d.limits.map(l => `<li>${esc(l)}</li>`).join('\n')}

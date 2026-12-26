@@ -703,5 +703,110 @@
         "readings": 0
       }
     }
+  },
+  "checks": {
+    "read": "26 December 2026",
+    "connected": {
+      "withinPct": 1,
+      "rows": [
+        {
+          "how": "The DFM engine, as published",
+          "todayHa": 6642,
+          "todayAreaHa": 11814,
+          "withPlanHa": 18253,
+          "withPlanAreaHa": 18350
+        },
+        {
+          "how": "The same patches and gaps through SciPy's shortest-path routine",
+          "todayHa": 6642,
+          "todayAreaHa": 11814,
+          "withPlanHa": 18253,
+          "withPlanAreaHa": 18350
+        },
+        {
+          "how": "Areas and gaps measured afresh from the outlines with Shapely",
+          "todayHa": 6643,
+          "todayAreaHa": 11815,
+          "withPlanHa": 18307,
+          "withPlanAreaHa": 18342
+        },
+        {
+          "how": "Makurhini 3.0, the standard package for this index, from the outlines",
+          "todayHa": 6642,
+          "todayAreaHa": 11814,
+          "withPlanHa": 18307,
+          "withPlanAreaHa": 18342
+        },
+        {
+          "how": "grainscape 1.0.0: a minimum planar graph on 30 m cells, 59 patches and 117 links",
+          "todayHa": 6593,
+          "todayToHa": 6630,
+          "todayAreaHa": 11813
+        }
+      ],
+      "why": "With every corridor reserved, Makurhini and Shapely read 54 ha above the engine because they merge the corridor and the protected land it touches into single pieces before measuring. grainscape reads a little lower because a 30 m grid merges units that touch and rounds each gap to whole cells.",
+      "reach": "The checks show the arithmetic is right, not that the reach chosen is right. The engine treats a gap of 347 m as halving the chance of a link. If that distance were 100 m, protected land today would count as 6,261 ha connected (53%); at 1 km, 7,998 ha (68%); at 5 km, 10,554 ha (89%)."
+    },
+    "state": {
+      "intro": "The corridor was laid over the State's Vermont Conservation Design layers inside the watershed. The design did not use these layers; it was built from streams and stream order alone, so the overlap is a test and not a consequence.",
+      "rows": [
+        {
+          "layer": "Riparian wildlife connectivity",
+          "inWatershed": "3,342 ha",
+          "shows": "The corridor covers 3,141 ha of it, 94%."
+        },
+        {
+          "layer": "Highest priority connectivity blocks",
+          "inWatershed": "23,267 ha, 62% of the watershed",
+          "shows": "57% of the corridor lies inside them."
+        },
+        {
+          "layer": "Highest priority interior forest blocks",
+          "inWatershed": "16,260 ha, 44% of the watershed",
+          "shows": "38% of the corridor lies inside them."
+        },
+        {
+          "layer": "Wildlife road crossings: road segments the State rates priority or highest priority",
+          "inWatershed": "1,341 segments, 940 of them highest priority",
+          "shows": "The corridor meets 753 of them, 529 of the highest priority. The others lie away from mapped streams, where this design proposes nothing."
+        }
+      ]
+    },
+    "local": "The Valley already has ecological mapping of its own: the tiered ecological priorities map and conservation focus areas of the Forests, Wildlife and Communities project (2011), inventories of contiguous habitat, natural communities and special habitats, and Fayston's wildlife corridor model. This design is meant to add to that work: one continuous network along every stream at stated widths, and a number for how much reserved ground works as one piece.",
+    "notDone": [
+      "The corridor has not been laid over the Valley's own tiered priorities map, its focus areas or Fayston's corridor model, which are published as posters and a web map. Nothing here should be read as agreeing or disagreeing with them.",
+      "No resistance or circuit model has been run. Gaps are straight lines with no account of what lies in them.",
+      "No one outside Viridis has reviewed these checks."
+    ],
+    "sources": [
+      {
+        "cite": "Saura and Pascual-Hortal 2007, Landscape and Urban Planning 83: 91-103.",
+        "url": "https://doi.org/10.1016/j.landurbplan.2007.03.005"
+      },
+      {
+        "cite": "Saura and others 2011, Ecological Indicators 11: 407-416.",
+        "url": "https://doi.org/10.1016/j.ecolind.2010.06.011"
+      },
+      {
+        "cite": "Fall, Fortin, Manseau and O'Brien 2007, Ecosystems 10: 448-461.",
+        "url": "https://doi.org/10.1007/s10021-007-9038-7"
+      },
+      {
+        "cite": "grainscape: Chubaty, Galpern and Doctolero 2020, Methods in Ecology and Evolution 11: 591-595.",
+        "url": "https://doi.org/10.1111/2041-210X.13350"
+      },
+      {
+        "cite": "Makurhini 3.0, Godinez-Gomez and Correa Ayram.",
+        "url": "https://github.com/connectscape/Makurhini"
+      },
+      {
+        "cite": "Vermont Agency of Natural Resources, Vermont Conservation Design, read 26 December 2026.",
+        "url": "https://anrmaps.vermont.gov/arcgis/rest/services/Open_Data/OPENDATA_ANR_ECOLOGIC_SP_NOCACHE_v1/MapServer"
+      },
+      {
+        "cite": "Mad River Valley Planning District, Forests, Wildlife and Communities project.",
+        "url": "https://mrvpd.org/forests-wildlife-communities-project/"
+      }
+    ]
   }
 }

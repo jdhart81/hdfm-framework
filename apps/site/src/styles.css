@@ -888,3 +888,4 @@ select{width:100%;padding:.4rem;margin-top:.3rem;border:1px solid var(--rule);ba
 .forest-table thead span{font-weight:400;font-size:.8rem}
 .forest-table td.note{text-align:left;font-size:.85rem;max-width:26rem}
 .forest-table.words td{text-align:left;vertical-align:top;font-variant-numeric:normal}.forest-table.words th[scope=row]{vertical-align:top;white-space:nowrap}.forest-table.words thead th{text-align:left}.forest-table.words{min-width:36rem}
+.forest-table.words.wrap th[scope=row]{white-space:normal;min-width:11rem;max-width:22rem}.forest-table.words.wrap{min-width:32rem}
