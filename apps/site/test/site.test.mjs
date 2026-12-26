@@ -286,10 +286,10 @@ test('every page links the related open projects and one labelled mapping servic
     assert.equal(foot.match(/Commission a corridor map/g)?.length, 1, `${name}: one service link`);
     assert.ok(!h.includes('viridisconservation.com/organizations'), `${name}: paid work is no longer sent to the Viridis organizations page`);
     // Prices are stated in the home page's offer (owner decision, 19 December 2026) and on the
-    // mapping page (24 December 2026). No other page carries a price, and no page carries
+    // mapping page (24 December 2026). They match Viridis Conservation's price list (26 December 2026). No other page carries a price, and no page carries
     // purchase language.
-    const PRICE_LINE = 'A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole landscape. The first fit check is free.';
-    const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : name === 'mapping/index.html' ? h.replace('<p class="chip live">$1,500</p>', '').replace('<p class="chip live">From $4,000</p>', '') : h;
+    const PRICE_LINE = 'A reviewed design is $1,200 for one ownership up to 1,000 acres, $1,500 for one co-op, and from $4,000 for a whole landscape. The first fit check is free.';
+    const rest = name === 'index.html' ? h.replace(PRICE_LINE, '') : name === 'mapping/index.html' ? h.replace('<p class="chip live">$1,200 or $1,500</p>', '').replace('<p class="chip live">From $4,000</p>', '') : h;
     if (name === 'index.html') assert.equal(h.split(PRICE_LINE).length, 2, 'the price line appears exactly once');
     // A design page may carry one income comparison (DS6): published prices and growth for the
     // place, not a price of ours. It is checked on its own below; everything outside it stays price-free.
@@ -647,7 +647,7 @@ test('the zoom through the scales and the tour readouts say only what the exampl
   // The offer near the top sends paid work to the mapping service page and states its prices.
   const offer = h.slice(h.indexOf('<section class="offer"'), h.indexOf('</section>', h.indexOf('<section class="offer"')));
   assert.ok(offer.includes('href="/mapping/"'));
-  assert.ok(offer.includes('A reviewed design is $1,500 for one ownership or one co-op, and from $4,000 for a whole landscape. The first fit check is free.'));
+  assert.ok(offer.includes('A reviewed design is $1,200 for one ownership up to 1,000 acres, $1,500 for one co-op, and from $4,000 for a whole landscape. The first fit check is free.'));
   assert.ok(h.indexOf('<section id="valley"') < h.indexOf('<section class="offer"') && h.indexOf('<section class="offer"') < h.indexOf('<section id="scales">'), 'the offer comes straight after the real valley');
 
   // The tour's readouts, against the fixture and the engine.
@@ -1214,7 +1214,7 @@ test('LP1 to LP4: the landscape page prints what the engine returns on its ficti
 test('the mapping service page: prices, a request by email, a real draft shown for what it is, and how the three places fit', async () => {
   const h = html['mapping/index.html'];
   // prices once each, a free fit check, and no way to pay here
-  assert.equal(h.split('$1,500').length, 2); assert.equal(h.split('From $4,000').length, 2);
+  assert.equal(h.split('$1,200 or $1,500').length, 2); assert.equal(h.split('From $4,000').length, 2);
   assert.match(h, /Nothing is sold or paid for on this page: you write to us, and we reply with a quote\./);
   assert.equal(h.match(/href="mailto:justin@viridisconservation\.com\?subject=Corridor%20map%3A%20free%20fit%20check"/g).length, 2);
   assert.doesNotMatch(h, /<form|stripe|payment link/i);
