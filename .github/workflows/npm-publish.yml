@@ -1,0 +1,78 @@
+name: Publish to npm
+
+# Publishes one package from main to npm. Runs only by hand, from the Actions tab.
+# Uses npm trusted publishing (this repository's GitHub OIDC identity), so no npm
+# token is stored. Before the first run, the package owner adds this workflow file
+# as the package's Trusted Publisher on npmjs.com. See docs/RELEASE_PROCESS.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish
+        type: choice
+        required: true
+        options: [dfm-core, dfm-mcp]
+      version:
+        description: The version you expect to publish (must match package.json)
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PACKAGE: ${{ inputs.package }}
+      EXPECTED: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No registry-url: it would add a placeholder token that hides the OIDC login.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Check the version
+        run: |
+          set -euo pipefail
+          cd "packages/$PACKAGE"
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          if [ "$version" != "$EXPECTED" ]; then
+            echo "::error::package.json says $version, but you asked for $EXPECTED"; exit 1
+          fi
+          published=$(npm view "$name" versions --json | jq --arg v "$version" 'if type == "array" then index($v) != null else . == $v end')
+          if [ "$published" != "false" ]; then
+            echo "::error::$name $version is already on npm"; exit 1
+          fi
+
+      # dfm-mcp's tests load dfm-core from this checkout.
+      - run: npm ci
+        working-directory: packages/dfm-core
+
+      - name: Test the package
+        run: |
+          set -euo pipefail
+          cd "packages/$PACKAGE"
+          npm ci
+          npm test
+
+      - name: Publish with provenance
+        run: |
+          set -euo pipefail
+          cd "packages/$PACKAGE"
+          npm publish --access public --provenance
