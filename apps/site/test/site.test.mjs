@@ -1578,17 +1578,22 @@ test('LI8: the page says what closes the gap, names the biodiversity score, and 
   const b = d.income.bridge;
   assert.match(sec, /id="closing-the-gap"/);
   for (const word of ['Connected', 'Biodiversity score', 'Held']) assert.ok(sec.includes(`<th scope="row">${word}</th>`), word);
-  assert.match(sec, /kinds of species recorded, plant growth, canopy height and layers, and variety of vegetation/);
+  assert.match(sec, /kinds of species recorded, plant growth, and the height of the canopy/);
   const {incomeSection} = await import('../scripts/design-page.mjs');
   // measured here: the number comes with its rule, its parts, reference places read the same way, and its limits
   assert.equal(b.score.status, 'measured');
   assert.ok(sec.includes(`<strong>${b.score.value} of 100</strong>`));
   for (const q of b.score.references) assert.ok(sec.includes(`${q.place} ${q.value}`), q.place);
   for (const q of b.score.parts) assert.ok(sec.includes(`${q.name.toLowerCase()} ${q.value.toFixed(2)}`), q.name);
-  assert.match(sec, /has not been shown to rise as a forest grows old/);
-  // hand check of the published weights: 0.30 species, 0.25 growth, 0.25 canopy, 0.20 variety
-  const [sp, gr, ca, va] = b.score.parts.map(q => q.value);
-  assert.ok(Math.abs(100 * (0.30 * sp + 0.25 * gr + 0.25 * ca + 0.20 * va) - b.score.value) <= 1, 'the parts add up to the score');
+  assert.ok(sec.includes(b.score.limits.replace(/'/g, '&#39;')) || sec.includes(b.score.limits), 'the limits are printed whole');
+  assert.match(b.score.limits, /no one outside Viridis has reviewed it/);
+  // hand check: the weights add up to 1 and the score is the weighted sum of the parts
+  assert.ok(Math.abs(b.score.parts.reduce((t, q) => t + q.weight, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(100 * b.score.parts.reduce((t, q) => t + q.weight * q.value, 0) - b.score.value) <= 1, 'the parts add up to the score');
+  const off = structuredClone(d.income); off.bridge.score.value = b.score.value + 5;
+  assert.throws(() => checkIncome(off), /weighted sum of its parts/);
+  const heavy = structuredClone(d.income); heavy.bridge.score.parts[0].weight += 0.1;
+  assert.throws(() => checkIncome(heavy), /weights of the parts/);
   // not measured: no number is printed
   const un = structuredClone(d); Object.assign(un.income.bridge.score, {status: 'not yet measured'}); for (const k of ['value', 'read', 'rule', 'parts', 'references', 'limits']) delete un.income.bridge.score[k];
   assert.match(incomeSection(un, x => x), /Not yet measured here\./, 'a score that has not been measured is not given a number');
