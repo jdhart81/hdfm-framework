@@ -1273,7 +1273,7 @@ test('UX review, 24 December 2026: the home page shows the real valley early, an
   const valley = h.slice(h.indexOf('<section id="valley"'), h.indexOf('<section id="scales">'));
   assert.match(valley, /The whole Mad River watershed in Vermont, planned from public maps/);
   assert.ok(valley.includes('href="/mapping/#model"') && valley.includes('href="/landscape/"'));
-  assert.match(valley, /A draft on test corridor widths, built from public layers with no parcel lines\. Nothing on it has been walked\./);
+  assert.match(valley, /A draft on our standard corridor widths, built from public layers with no parcel lines\. Nothing on it has been walked\./);
   assert.match(valley, /<img src="\/img\/mad-river-plan\.jpg" width="1024" height="1592" loading="lazy" alt="[^"]{80,}"/);
   // the hero says what is being built in under 90 words, and keeps the field-study caveat
   const lede = h.match(/<p class="lede">(Most old forest is gone[^<]+)<\/p>/)[1];
@@ -1516,6 +1516,37 @@ test('DS6, LI1 to LI5: an income comparison is the place\'s own, sourced, and sa
   assert.throws(() => checkIncome(bad), /names no listed source/);
   const bare = structuredClone(d.income); delete bare.results;
   assert.throws(() => checkIncome(bare), /land_income/);
+});
+
+
+test('DS7: checks by other software carry their date, agree as closely as the page says, and say what was not checked', async () => {
+  const {checkChecks, checksSection, checkDesign} = await import('../scripts/design-page.mjs');
+  const d = JSON.parse(await readFile(path.join(dist, '..', 'designs', 'mad-river.json'), 'utf8'));
+  const h = html['designs/mad-river/index.html'];
+  const sec = h.match(/<section class="design-checks" id="checks">[\s\S]*?<\/section>/)?.[0];
+  assert.ok(sec, 'the Mad River page carries its checks');
+  assert.match(sec, /These checks were run on 26 December 2026/);
+  assert.match(sec, /6,642 of 11,814 ha/);
+  assert.match(sec, /6,593 to 6,630 of 11,813 ha/);
+  assert.match(sec, /All 5 agree within 1%/);
+  assert.match(sec, /What the checks do not settle/);
+  assert.match(sec, /Not yet checked/);
+  assert.match(sec, /94%/);
+  assert.doesNotMatch(sec, /\$\d/);
+  assert.ok(h.indexOf('id="checks"') < h.indexOf('What it does not show'), 'the checks come before the limits');
+  assert.ok(!html['designs/flint-hills/index.html'].includes('design-checks'), 'a design with no checks shows none');
+  assert.equal(checksSection({}), '');
+  assert.match(html['index.html'], /href="\/designs\/mad-river\/#checks"/);
+  const c = d.checks;
+  assert.throws(() => checkChecks({...c, read: ''}), /date they were run/);
+  assert.throws(() => checkChecks({...c, notDone: []}), /what was not checked/);
+  assert.throws(() => checkChecks({...c, connected: {...c.connected, rows: c.connected.rows.slice(0, 1)}}), /at least one other method/);
+  const far = structuredClone(c); far.connected.rows[2].todayHa = 7000;
+  assert.throws(() => checkChecks(far), /cannot say they agree/);
+  const big = structuredClone(c); big.connected.rows[1].todayHa = 12000; big.connected.rows[1].todayAreaHa = 11814;
+  assert.throws(() => checkChecks(big), /no larger than the area/);
+  const other = structuredClone(d); other.checks.connected.rows[0].todayHa = 6641;
+  assert.throws(() => checkDesign(other), /must be the connected area the design states/);
 });
 
 
