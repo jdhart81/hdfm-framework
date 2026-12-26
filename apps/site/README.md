@@ -31,6 +31,18 @@ Say what the corridor check establishes and nothing more: corridors kept connect
 
 The case for a spine (`/why/` and the ledgers on the home page) is a thesis, and the pages say so. Each claim there carries an evidence status (supported, mixed, a cost, depends, open) and, where it reports research, a numbered source. Costs and open questions are listed beside the gains. The 20 to 30 percent share is a design target, never an engine rule. The calculator predicts nothing. No price or purchase language appears on this site; paid work lives on viridisconservation.com. `test/site.test.mjs` fails on the most common overclaims and on a figure or worked example that no longer matches its arithmetic.
 
+## Private share links
+
+A finished deliverable (a design report, its data pack) can be handed to one person at an unlisted address, `/s/<token>/`, without publishing it and without the reader needing an account. `scripts/share.mjs` makes, lists and revokes shares; the rules are SH1 to SH6 at the top of that file, tested in `test/share.test.mjs`.
+
+- **One link per recipient.** Each share has its own 32-character random token (160 bits), so one link can be switched off without touching another. The manifest beside it records who it is for and each file's SHA-256.
+- **Not in this repository, not in the image.** Shares live on the server in `/opt/vergecommon/dfm-shares/` (`s/<token>/` served, `manifests/` never served); `s/` is mounted read-only into the container at `/srv/dfm/s`. A site release does not touch them.
+- **What the web server does.** Only `/s/<token>/...` is answered. `/s/`, a bare token, a wrong token and anything else give the same 404; nothing is listed. Every response says `noindex`, `no-store` and `no-referrer`, and the page runs no script.
+- **What it is not.** An unlisted link is not a lock: anyone the address is passed to can open it, and the page says so. It is for material built from public layers only (`"publicLayersOnly": true` is required in the spec). A design that holds private parcel or landowner data needs a signed-in share, which this site does not have.
+- **Switching one off:** `node scripts/share.mjs revoke <token> --out /opt/vergecommon/dfm-shares`. There is no automatic expiry.
+
+A spec is a small JSON file: `title`, `for`, `status`, `contact`, `summary` (paragraphs), `files` (`file`, `label`, optional `note`), and optionally `eyebrow`, `facts`, `image` and `publicPage`. A co-op on VergeCommon can point its members at a design by its public page (`/designs/<name>/`) or, for members only, by a share address.
+
 ## Security policy
 
 `nginx.conf` sends `script-src 'self'; worker-src 'self'; connect-src 'none'`: first-party modules only, no inline script, no `eval`, and no network requests from scripts. `npm run serve` sends the same policy.
