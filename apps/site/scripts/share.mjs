@@ -82,11 +82,11 @@ export function sharePage(spec, sizes = {}) {
 <p class="private small">Shared privately with ${esc(spec.for)} by Viridis Conservation. This address is not listed or linked anywhere, and search engines are asked not to index it. Anyone you pass it to can open it. Write to <a href="mailto:${esc(spec.contact)}">${esc(spec.contact)}</a> to have it switched off.</p>
 ${spec.summary.map(p => `<p>${esc(p)}</p>`).join('\n')}
 ${(spec.facts ?? []).length ? `<dl class="facts">${spec.facts.map(f => `<div><dt>${esc(f.value)}</dt><dd>${esc(f.label)}</dd></div>`).join('')}</dl>` : ''}
-${image ? `<figure><img src="${encodeURI(image.name)}" alt="${esc(image.alt)}">${image.caption ? `<figcaption class="small">${esc(image.caption)}</figcaption>` : ''}</figure>` : ''}
 <h2>Files</h2>
 <ul class="files">
 ${files.map(link).join('\n')}
 </ul>
+${image ? `<figure><img src="${encodeURI(image.name)}" alt="${esc(image.alt)}">${image.caption ? `<figcaption class="small">${esc(image.caption)}</figcaption>` : ''}</figure>` : ''}
 ${spec.publicPage ? `<p>The short public page for this design, with a 3D model: <a href="${esc(spec.publicPage)}" rel="noreferrer">${esc(spec.publicPage.replace(/^https:\/\//, ''))}</a></p>` : ''}
 <p class="small">Viridis Conservation. Comments and corrections are welcome: <a href="mailto:${esc(spec.contact)}">${esc(spec.contact)}</a>.</p>
 </main></body></html>
