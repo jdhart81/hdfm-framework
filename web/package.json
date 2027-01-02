@@ -13,9 +13,9 @@
     "analyze": "node scripts/analyze.mjs"
   },
   "dependencies": {
-    "@turf/turf": "7.4.0",
+    "@turf/turf": "7.5.1",
     "@viridisconservation/dfm-core": "file:vendor/viridisconservation-dfm-core-0.4.18.tgz",
-    "maplibre-gl": "6.19.0",
+    "maplibre-gl": "6.23.1",
     "pg": "8.23.1",
     "sql.js": "1.17.0"
   },
