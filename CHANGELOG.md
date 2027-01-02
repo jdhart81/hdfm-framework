@@ -1,5 +1,12 @@
 # Releases
 
+## dfm-core 0.4.18: the farm tier
+
+The third tier of the system design (hedgerows, field margins, alley crops, stepping stones) had no code: farmland between the corridors was blank on every map. `farmNetwork` plans hedges and reserved corners across it, on a grid of what the ground is today.
+
+- Rules FM1 to FM9 in `src/farm.mjs`. The first is that a hedge is never corridor: the 20 to 30% share, the minimum width and every earlier function are unchanged.
+- Eleven tests, most on grids small enough to check by hand. Reach is checked from the drawn lines by a second method.
+
 ## dfm-core 0.4.0 on npm; dfm-mcp 0.2.0
 
 - `@viridisconservation/dfm-core` 0.4.0 was published to npm on 19 December 2026. The registry tarball has the SHA-256 both sites pin (`bbfda240...e226`).

@@ -12,4 +12,5 @@ export {loopDesign, BRANCHING_VERSION, BRANCHING_LIMITS} from './branching.mjs';
 export {nodeTieIn, TIEIN_VERSION, TIEIN_LIMITS} from './tiein.mjs';
 export {barrierCrossings, BARRIERS_VERSION, BARRIER_LIMITS} from './barriers.mjs';
 export {coreAccount, coreJoins, crossingPlaces, CORES_VERSION, CORE_JOINS_VERSION, CROSSING_PLACES_VERSION, CORE_LIMITS} from './cores.mjs';
+export {farmNetwork, FARM_VERSION, FARM_GROUND, FARM_LIMITS} from './farm.mjs';
 export {connectedArea, connectedAreaChange, CONNECTED_VERSION, CONNECTED_LIMITS, CONNECTED_KERNEL} from './connected.mjs';

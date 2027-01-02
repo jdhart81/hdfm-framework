@@ -76,6 +76,7 @@ A route is chosen over a cost surface built from the land and the people on it.
 | Dendritic hierarchy, width by order | Manuscript; 2025 planner | Yes, for streams |
 | Branches from streams | System map, September 2026 | Yes |
 | Branches from ridges, hedgerows, rights-of-way and other lines | System map | Yes, as links a person draws |
+| Hedges and reserved corners across open farmland | System map | Yes, `farmNetwork`, as a tier of its own that is never counted as backbone |
 | Least-cost routing over a cost surface | 2025 planner and prototype, on synthetic rasters, for access roads | No |
 | Habitat value in the cost surface | 2025 prototype, as one objective | No |
 | Homes, yards, farmland and consent in the cost surface | Not in the research | No |
